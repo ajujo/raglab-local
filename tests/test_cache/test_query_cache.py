@@ -21,6 +21,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from rag_lab.cache.query_cache import (
+    CorpusFingerprintError,
     QueryCache,
     get_corpus_fingerprint,
     make_cache_key,
@@ -242,14 +243,24 @@ class TestQueryCacheTTL:
 
 class TestCorpusFingerprint:
     def _make_docstore(self, tmp_path: Path) -> sqlite3.Connection:
-        """Build a minimal docstore with chunks and ingest_runs tables."""
+        """Build a minimal store with the real production schema for these tables."""
         db = tmp_path / "docstore.sqlite"
         conn = sqlite3.connect(str(db))
         conn.execute(
             "CREATE TABLE chunks (chunk_id TEXT PRIMARY KEY, doc_id TEXT, text TEXT)"
         )
         conn.execute(
-            "CREATE TABLE ingest_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, doc_id TEXT)"
+            "CREATE TABLE ingest_runs ("
+            "run_id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, "
+            "started_at TEXT, status TEXT NOT NULL DEFAULT 'IN_PROGRESS')"
+        )
+        conn.execute(
+            "CREATE TABLE cache_revision ("
+            "key TEXT PRIMARY KEY DEFAULT 'retrieval', "
+            "value INTEGER NOT NULL DEFAULT 0, updated_at TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO cache_revision (key, value) VALUES ('retrieval', 0)"
         )
         conn.commit()
         return conn
@@ -260,14 +271,18 @@ class TestCorpusFingerprint:
         parts = fp.split(":")
         assert len(parts) == 3
         assert parts[0].isdigit()
-        assert parts[1].isdigit()
+        assert len(parts[1]) == 64
+        int(parts[1], 16)
         assert parts[2].isdigit()
 
     def test_fingerprint_changes_after_ingest(self, tmp_path):
         conn = self._make_docstore(tmp_path)
         fp1 = get_corpus_fingerprint(conn)
         conn.execute("INSERT INTO chunks VALUES ('c1', 'doc1', 'text')")
-        conn.execute("INSERT INTO ingest_runs (doc_id) VALUES ('doc1')")
+        conn.execute(
+            "INSERT INTO ingest_runs (run_id, doc_id, status) "
+            "VALUES ('r1', 'doc1', 'COMMITTED')"
+        )
         conn.commit()
         fp2 = get_corpus_fingerprint(conn)
         assert fp1 != fp2
@@ -275,7 +290,10 @@ class TestCorpusFingerprint:
     def test_fingerprint_changes_after_delete(self, tmp_path):
         conn = self._make_docstore(tmp_path)
         conn.execute("INSERT INTO chunks VALUES ('c1', 'doc1', 'text')")
-        conn.execute("INSERT INTO ingest_runs (doc_id) VALUES ('doc1')")
+        conn.execute(
+            "INSERT INTO ingest_runs (run_id, doc_id, status) "
+            "VALUES ('r1', 'doc1', 'COMMITTED')"
+        )
         conn.commit()
         fp1 = get_corpus_fingerprint(conn)
         conn.execute("DELETE FROM chunks WHERE chunk_id = 'c1'")
@@ -286,17 +304,31 @@ class TestCorpusFingerprint:
     def test_fingerprint_stable_without_changes(self, tmp_path):
         conn = self._make_docstore(tmp_path)
         conn.execute("INSERT INTO chunks VALUES ('c1', 'doc1', 'text')")
-        conn.execute("INSERT INTO ingest_runs (doc_id) VALUES ('doc1')")
+        conn.execute(
+            "INSERT INTO ingest_runs (run_id, doc_id, status) "
+            "VALUES ('r1', 'doc1', 'COMMITTED')"
+        )
         conn.commit()
         fp1 = get_corpus_fingerprint(conn)
         fp2 = get_corpus_fingerprint(conn)
         assert fp1 == fp2
 
-    def test_fingerprint_handles_missing_table(self, tmp_path):
-        # Tables may not exist in very old schemas
+    def test_fingerprint_ignores_non_committed_runs(self, tmp_path):
+        conn = self._make_docstore(tmp_path)
+        fp1 = get_corpus_fingerprint(conn)
+        conn.execute(
+            "INSERT INTO ingest_runs (run_id, doc_id, status) "
+            "VALUES ('r1', 'doc1', 'FAILED')"
+        )
+        conn.commit()
+        assert get_corpus_fingerprint(conn) == fp1
+
+    def test_fingerprint_raises_on_missing_state(self, tmp_path):
+        # An unreadable fingerprint must be signalled, never converted into a
+        # shared/frozen fallback value.
         conn = sqlite3.connect(str(tmp_path / "bare.sqlite"))
-        fp = get_corpus_fingerprint(conn)
-        assert ":" in fp  # still returns a valid format
+        with pytest.raises(CorpusFingerprintError):
+            get_corpus_fingerprint(conn)
 
 
 # ---------------------------------------------------------------------------

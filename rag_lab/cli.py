@@ -120,21 +120,39 @@ def query(
     unique_results = []
 
     if use_cache:
-        corpus_fp = get_corpus_fingerprint(doc_store._conn)
-        cache_key = make_cache_key(
-            question,
-            top_k=top_k * 2,
-            corpus_fingerprint=corpus_fp,
-        )
-        _cache = get_cache()
-        cached = _cache.get(cache_key, corpus_fp)
-        if cached is not None:
-            unique_results = cached
-            cache_hit = True
-            console.print(
-                f"[dim]cache hit · key={cache_key[:12]}… · "
-                f"corpus={corpus_fp}[/dim]"
+        try:
+            corpus_fp = get_corpus_fingerprint(doc_store._conn)
+        except Exception as exc:
+            # Never serve a frozen fingerprint. A cache built on an unknown
+            # corpus state is worse than no cache; keep the retrieval path.
+            logger.warning(
+                "Query cache bypassed: corpus fingerprint unavailable (%s)", exc
             )
+            use_cache = False
+        else:
+            cache_key = make_cache_key(
+                question,
+                namespace="cli",
+                variant=None,
+                filters=None,
+                top_k=top_k * 2,
+                fast=fast,
+                reranking=not fast,
+                hyde_enabled=hyde,
+                rewrite=rewrite,
+                embedding_device=emb_device,
+                reranker_device=rerank_device,
+                corpus_fingerprint=corpus_fp,
+            )
+            _cache = get_cache()
+            cached = _cache.get(cache_key, corpus_fp)
+            if cached is not None:
+                unique_results = cached
+                cache_hit = True
+                console.print(
+                    f"[dim]cache hit · key={cache_key[:12]}… · "
+                    f"corpus={corpus_fp}[/dim]"
+                )
 
     if not cache_hit:
         # Process query

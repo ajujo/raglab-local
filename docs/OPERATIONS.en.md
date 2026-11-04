@@ -454,20 +454,26 @@ QUERY_CACHE_TTL_SECONDS: int = 604800     # 7 days; 0 = no TTL
 
 ### Cache key
 
-The key includes: normalized query, filters, top_k, rrf_k, dense/bm25/sparse weights,
-MMR, HyDE, reranker_heading_context, embedding model version, sparse format version,
-and **corpus fingerprint** (`n_chunks:max_ingest_run_id:revision`).
+The key signs the **effective request**, not just the question: namespace
+(`cli`/`benchmark`), runner variant, normalized query, filters (`None` and `{}` are
+different), top_k, rrf_k, dense/bm25/sparse weights, MMR and lambda, doc_cap,
+fast/reranking, HyDE, rewrite, query expansion, HyDE signal routes,
+embedding and reranker identities/versions, sparse format version, retrieval policy,
+and **corpus fingerprint**.
+
+The key also carries a format/policy revision: entries written by older versions are
+automatic misses, without migrating or deleting the cache table.
 
 The corpus fingerprint changes automatically when the corpus or its metadata changes.
 
 ### Automatic invalidation
 
-The fingerprint has three components:
+The fingerprint has three components (`n_chunks:runs_digest:revision`):
 
 | Component | Changes when |
 |-----------|-------------|
 | `n_chunks` | A document is ingested or deleted |
-| `max_ingest_run_id` | Any ingest/delete operation |
+| `runs_digest` | SHA-256 of the ordered set of `COMMITTED` runs (`run_id`, `doc_id`); a new, removed or rolled-back publication. It does not use `MAX(run_id)` because UUIDs are not a sequence |
 | `revision` | A tag is assigned, removed, renamed, or deleted; a document is deleted |
 
 The `revision` counter lives in `MetadataStore.cache_revision` and is incremented on
@@ -476,6 +482,10 @@ results after tagging changes.
 
 Old entries are not returned even if they exist physically (the fingerprint won't match).
 `rag-lab cache vacuum` removes entries expired by TTL or with TTL set to 0.
+
+If the state needed for the fingerprint cannot be read, a `warning` is logged and
+both cache reads and writes are skipped for that query. Retrieval continues normally:
+a frozen value is never used and the error is never converted into `0`.
 
 ### CLI commands
 
@@ -1030,7 +1040,7 @@ The table is created automatically on the first `feedback add`.
 - `query_hash` — SHA-256 of the normalized query. Allows grouping feedback for the
   same question regardless of case or extra whitespace.
 - `corpus_fingerprint` — captures the state of the corpus at the time of feedback
-  (`n_chunks:max_ingest_run_id:revision`). Useful for detecting whether feedback
+  (`n_chunks:runs_digest:revision`). Useful for detecting whether feedback
   was collected against a different corpus than the current one.
 - `retrieval_config_hash` — SHA-256 of retrieval parameters (top_k, rrf_k, weights,
   MMR, HNSW, etc.). Allows filtering out feedback taken with different configurations.

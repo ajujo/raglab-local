@@ -360,13 +360,17 @@ def test_feedback_does_not_alter_retrieval_results(tmp_path):
 
 def test_feedback_does_not_change_corpus_fingerprint(tmp_path):
     """FeedbackStore writes to feedback_events only — cache_revision unchanged."""
+    from rag_lab.storage.docstore import DocStore
     from rag_lab.storage.metadata_store import MetadataStore
     from rag_lab.cache.query_cache import get_corpus_fingerprint
 
     db = tmp_path / "docstore.sqlite"
-    meta = MetadataStore(db_path=db)
+    doc_store = DocStore(db_path=db)
+    doc_store.initialize()
+    meta = MetadataStore(conn=doc_store._conn)
     meta.initialize()
     meta.upsert_document("doc-a", title="Doc A")
+    doc_store._conn.commit()  # external-conn MetadataStore does not auto-commit
     fp_before = get_corpus_fingerprint(meta._conn)
 
     fb_store = FeedbackStore(db_path=db)
@@ -383,6 +387,7 @@ def test_feedback_does_not_change_corpus_fingerprint(tmp_path):
 
     fb_store.close()
     meta.close()
+    doc_store.close()
 
 
 # ---------------------------------------------------------------------------

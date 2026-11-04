@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.metadata_store import MetadataStore
 from rag_lab.cache.query_cache import get_corpus_fingerprint
 
@@ -20,12 +21,6 @@ from rag_lab.cache.query_cache import get_corpus_fingerprint
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def _make_store(db_path: Path) -> MetadataStore:
-    store = MetadataStore(db_path=db_path)
-    store.initialize()
-    return store
-
 
 def _fp(store: MetadataStore) -> str:
     """Get the corpus fingerprint via the store's connection."""
@@ -43,11 +38,17 @@ def _revision(store: MetadataStore) -> int:
 @pytest.fixture
 def tmp_store(tmp_path):
     db = tmp_path / "meta.sqlite"
-    store = _make_store(db)
+    # Use a real DocStore connection: the fingerprint needs both the chunks and
+    # ingest_runs tables, exactly as in production.
+    doc_store = DocStore(db_path=db)
+    doc_store.initialize()
+    store = MetadataStore(conn=doc_store._conn)
+    store.initialize()
     # Insert a document so tag operations have a valid doc_id FK target
     store.upsert_document("doc-a", title="Doc A")
     yield store
     store.close()
+    doc_store.close()
 
 
 # ---------------------------------------------------------------------------

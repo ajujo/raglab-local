@@ -159,14 +159,25 @@ class BenchmarkRunner:
         # Cache setup
         _query_cache = None
         _corpus_fp = None
+        _make_cache_key = None
         if use_cache:
             from rag_lab.cache.query_cache import (
                 QueryCache, make_cache_key, get_corpus_fingerprint,
             )
             from rag_lab.config import QUERY_CACHE_PATH
-            _query_cache = QueryCache(db_path=QUERY_CACHE_PATH)
-            _query_cache.initialize()
-            _corpus_fp = get_corpus_fingerprint(self.doc_store._conn)
+            try:
+                _corpus_fp = get_corpus_fingerprint(self.doc_store._conn)
+            except Exception as exc:
+                # Do not compare variants through a cache built on unknown state.
+                logger.warning(
+                    "Benchmark query cache bypassed: corpus fingerprint "
+                    "unavailable (%s)", exc,
+                )
+                _corpus_fp = None
+            else:
+                _query_cache = QueryCache(db_path=QUERY_CACHE_PATH)
+                _query_cache.initialize()
+                _make_cache_key = make_cache_key
 
         result = {
             "config": {
@@ -195,15 +206,29 @@ class BenchmarkRunner:
                 # Encode (excluded from retrieval latency; always needed for cache key)
                 q_dense, q_sparse = self._encode(qtext)
 
-                # Cache probe
+                # Cache probe — the key signs the variant's effective request,
+                # not just the query text and generic top_k/rrf_k.
                 cache_hit = False
                 chunks, stats = [], {}
+                ck = None
                 if _query_cache is not None and _corpus_fp is not None:
-                    from rag_lab.cache.query_cache import make_cache_key
-                    ck = make_cache_key(
+                    ck = _make_cache_key(
                         qtext,
+                        namespace="benchmark",
+                        variant=variant,
+                        filters=None,
                         top_k=self.top_k,
                         rrf_k=self.rrf_k,
+                        doc_cap=self.doc_cap,
+                        mmr_lambda=self.mmr_lambda,
+                        fast=variant not in ("full", "full_hyde"),
+                        reranking=variant in ("full", "full_hyde"),
+                        hyde_enabled=variant == "full_hyde",
+                        rewrite=False,
+                        query_variant_stopword=False,
+                        query_variant_last_terms=False,
+                        embedding_device=self.embedding_device,
+                        reranker_device=self.rerank_device,
                         corpus_fingerprint=_corpus_fp,
                     )
                     cached = _query_cache.get(ck, _corpus_fp)
@@ -230,15 +255,8 @@ class BenchmarkRunner:
                         logger.error(f"Variant {variant} failed on query {qid}: {exc}")
                         chunks, stats = [], {"latency_ms": 0, "candidate_pool_size": 0,
                                             "n_dense": 0, "n_bm25": 0, "n_sparse": 0}
-                    # Store in cache
+                    # Store in cache under the same effective-request key.
                     if _query_cache is not None and _corpus_fp is not None and chunks:
-                        from rag_lab.cache.query_cache import make_cache_key
-                        ck = make_cache_key(
-                            qtext,
-                            top_k=self.top_k,
-                            rrf_k=self.rrf_k,
-                            corpus_fingerprint=_corpus_fp,
-                        )
                         _query_cache.set(ck, _corpus_fp, chunks, query_norm=qtext.lower())
 
                 lat = stats.get("latency_ms", 0.0)
@@ -295,6 +313,8 @@ class BenchmarkRunner:
             }
 
         self._close_stores()
+        if _query_cache is not None:
+            _query_cache.close()
         return result
 
     # ------------------------------------------------------------------

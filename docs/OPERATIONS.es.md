@@ -456,20 +456,26 @@ QUERY_CACHE_TTL_SECONDS: int = 604800     # 7 días; 0 = sin TTL
 
 ### Cache key
 
-La clave incluye: query normalizada, filtros, top_k, rrf_k, pesos dense/bm25/sparse,
-MMR, HyDE, reranker_heading_context, versión del modelo de embedding, sparse format
-version, y **corpus fingerprint** (`n_chunks:max_ingest_run_id:revision`).
+La clave firma la **petición efectiva**, no solo la pregunta: namespace
+(`cli`/`benchmark`), variante del runner, query normalizada, filtros (`None` y `{}`
+son distintos), top_k, rrf_k, pesos dense/bm25/sparse, MMR y lambda, doc_cap,
+fast/reranking, HyDE, rewrite, expansión de variantes, rutas de señal HyDE,
+identidad/versión de embedding y reranker, sparse format version, política de
+retrieval y **corpus fingerprint**.
+
+La clave incluye además una revisión de formato/política: las entradas escritas por
+versiones anteriores son *miss* automáticamente, sin migrar ni borrar la tabla.
 
 El corpus fingerprint cambia automáticamente cuando el corpus o sus metadatos cambian.
 
 ### Invalidación automática
 
-El fingerprint tiene tres componentes:
+El fingerprint tiene tres componentes (`n_chunks:runs_digest:revision`):
 
 | Componente | Cambia cuando |
 |------------|---------------|
 | `n_chunks` | Se ingesta o elimina un documento |
-| `max_ingest_run_id` | Cualquier operación de ingest/delete |
+| `runs_digest` | SHA-256 del conjunto ordenado de runs `COMMITTED` (`run_id`, `doc_id`); una publicación nueva, eliminada o revertida. No usa `MAX(run_id)` porque los UUID no son una secuencia |
 | `revision` | Se asigna, desasigna, renombra o elimina un tag; se elimina un documento |
 
 El contador `revision` vive en `MetadataStore.cache_revision` y se incrementa en
@@ -478,6 +484,10 @@ filtradas por tag no devuelvan resultados obsoletos tras cambios en el tagging.
 
 Las entradas antiguas no se devuelven aunque existan físicamente (el fingerprint
 no coincide). `rag-lab cache vacuum` limpia entradas expiradas por TTL o con TTL 0.
+
+Si el estado necesario para calcular el fingerprint no se puede leer, se registra un
+`warning` y se omiten lectura y escritura de caché para esa consulta. El retrieval
+continúa normal: nunca se usa un valor congelado ni se convierte el error en `0`.
 
 ### Comandos CLI
 
@@ -1031,7 +1041,7 @@ La tabla se crea automáticamente en el primer `feedback add`.
 - `query_hash` — SHA-256 de la query normalizada. Permite agrupar feedback
   de la misma pregunta independientemente de mayúsculas o espacios extra.
 - `corpus_fingerprint` — captura el estado del corpus en el momento del feedback
-  (`n_chunks:max_ingest_run_id:revision`). Útil para detectar si el feedback es
+  (`n_chunks:runs_digest:revision`). Útil para detectar si el feedback es
   de un corpus diferente al actual.
 - `retrieval_config_hash` — SHA-256 de los parámetros de retrieval (top_k, rrf_k,
   pesos, MMR, HNSW, etc.). Permite filtrar feedback tomado con configuraciones distintas.
