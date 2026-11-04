@@ -2,21 +2,27 @@
 
 Two kinds of integration tests live here:
 
-1. **Read-only regression tests** (test_benchmarks.py):
-   Access production stores (DocStore, VectorStore, FTSStore) in READ-ONLY mode
-   to validate retrieval quality against the live corpus. They MUST NOT write.
+1. **Corpus regression tests** (test_benchmarks.py):
+   Read the full real corpus from the session-wide copy made by
+   ``tests/conftest.py`` to validate retrieval quality. They MUST NOT write to
+   the production stores.
 
 2. **Full-pipeline isolation tests** (test_full_pipeline.py):
    Ingest synthetic data into stores located under tmp_path, which are isolated
    from production. Writes to those stores are intentional.
 
 The `guard_read_only_integration` fixture (non-autouse) can be applied explicitly
-to TestBenchmarks to prevent accidental production writes.
+to TestBenchmarks as a second line of defence against accidental production
+writes.
 """
 
 import pytest
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH
+from rag_lab.config import DOCDSTORE_SQLITE_PATH, STORAGE_DIR as _PROD_STORAGE_DIR
+
+# Captured at import time, before the session fixture redirects the bindings:
+# these are the real production paths the guard must protect.
+_PROD_CHROMA_DIR = str(_PROD_STORAGE_DIR / "chroma_db")
 
 
 def pytest_collection_modifyitems(config, items):
@@ -52,9 +58,7 @@ def guard_read_only_integration(monkeypatch):
         return _orig_ds_add(self, chunks, *args, **kwargs)
 
     def _guarded_vs_add(self, chunks, *args, **kwargs):
-        from rag_lab.config import STORAGE_DIR
-        if "chroma_db" in str(getattr(self, "_persist_dir", "")) and \
-                str(STORAGE_DIR) in str(getattr(self, "_persist_dir", "")):
+        if str(getattr(self, "storage_path", "")) == _PROD_CHROMA_DIR:
             raise AssertionError(
                 "Integration test attempted to write vectors to the PRODUCTION VectorStore. "
                 "This test must be read-only."

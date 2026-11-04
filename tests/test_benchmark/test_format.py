@@ -202,7 +202,12 @@ class TestQueryNewFields:
 # ---------------------------------------------------------------------------
 
 class TestBenchmarkQueriesYaml:
-    YAML_PATH = "data/benchmark_queries.yaml"
+    @property
+    def YAML_PATH(self):
+        # Resolve through config so the session fixture's corpus copy is used
+        # instead of the production data/ directory.
+        from rag_lab.config import DATA_DIR
+        return str(DATA_DIR / "benchmark_queries.yaml")
 
     def test_file_loadable(self):
         queries = BenchmarkRunner.load_queries(self.YAML_PATH)
