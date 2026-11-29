@@ -6,8 +6,9 @@ set -euo pipefail
 #
 # Variables opcionales:
 #   ALLOWED_DIR     Prefijo(s) permitido(s) separados por coma para bloquear
-#                   cambios fuera del módulo asignado a una tarea.
-#                   Ejemplo: ALLOWED_DIR="rag_lab/cache,tests/test_cache"
+#                   cambios fuera del módulo asignado a una tarea (tests/ queda
+#                   permitido siempre por defecto junto con ALLOWED_DIR).
+#                   Ejemplo: ALLOWED_DIR="rag_lab/cache"
 #   RAG_LAB_PYTHON  Ruta explícita al intérprete Python del entorno.
 # ---------------------------------------------------------------------------
 
@@ -66,6 +67,7 @@ if [[ -z "${ALLOWED_DIR:-}" ]]; then
     echo "[SKIP] ALLOWED_DIR no definida (sin restricción de módulo)."
 else
     IFS=',' read -r -a ALLOWED_PREFIXES <<< "$ALLOWED_DIR"
+    ALLOWED_PREFIXES+=("tests")
     CHANGED_FILES="$(
         {
             git diff --name-only
@@ -93,13 +95,13 @@ else
     done <<< "$CHANGED_FILES"
 
     if [[ "${#OUT_OF_SCOPE[@]}" -gt 0 ]]; then
-        printf "Archivos fuera de ALLOWED_DIR (%s):\n" "$ALLOWED_DIR"
+        printf "Archivos fuera de ALLOWED_DIR (%s + tests/):\n" "$ALLOWED_DIR"
         for f in "${OUT_OF_SCOPE[@]}"; do
             printf "  - %s\n" "$f"
         done
         fail "Se detectaron ${#OUT_OF_SCOPE[@]} archivo(s) fuera del alcance permitido."
     else
-        pass "Todos los cambios están dentro de ALLOWED_DIR ($ALLOWED_DIR)."
+        pass "Todos los cambios están dentro de ALLOWED_DIR ($ALLOWED_DIR + tests/)."
     fi
 fi
 

@@ -96,7 +96,7 @@ pytest tests/integration/ -v
   ```
 
 ### F3. Embeddings densos y dispersos (BGE-M3)
-- **Carpeta(s) permitida(s):** `rag_lab/embedding/` *(sin directorio `tests/test_embedding/` actualmente)*
+- **Carpeta(s) permitida(s):** `rag_lab/embedding/`, `tests/test_embedding/`
 - **Punto de entrada:** `rag_lab.embedding.encoder:encode_chunks`, `load_embedding_model`, `reset_embedding_cache`
 - **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`
 - **Pasos exactos de verificación:**
