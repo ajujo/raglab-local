@@ -73,9 +73,10 @@ def migrate() -> dict:
 
     # Step 3: Migrate sparse vectors from sparse_index.json
     sparse_migrated = 0
-    if STORAGE_DIR / "sparse_index.json".exists():
-        print(f"\n  Reading {STORAGE_DIR / "sparse_index.json"}...")
-        with open(STORAGE_DIR / "sparse_index.json", encoding="utf-8") as f:
+    sparse_index_path = STORAGE_DIR / "sparse_index.json"
+    if sparse_index_path.exists():
+        print(f"\n  Reading {sparse_index_path}...")
+        with open(sparse_index_path, encoding="utf-8") as f:
             sparse_json = json.load(f)
 
         print(f"  Found {len(sparse_json)} entries in sparse_index.json")
@@ -109,7 +110,7 @@ def migrate() -> dict:
         else:
             print("  ✓ No new sparse vectors to migrate from JSON")
     else:
-        print(f"  (sparse_index.json not found at {STORAGE_DIR / "sparse_index.json"} — skipping)")
+        print(f"  (sparse_index.json not found at {sparse_index_path} — skipping)")
 
     # Step 4: Report remaining gaps
     no_sparse = conn.execute(

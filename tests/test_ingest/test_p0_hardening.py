@@ -292,12 +292,26 @@ def test_filter_fails_closed_when_docstore_unopened(tmp_path):
 # SOL-10 — conservative estimator for pathological (non-text) inputs
 # ---------------------------------------------------------------------------
 
-def test_estimate_tokens_conservative_for_emoji():
-    from rag_lab.utils.tokenizer import estimate_tokens, count_tokens
+def test_estimate_tokens_conservative_for_emoji(monkeypatch):
+    import rag_lab.utils.tokenizer as tok_mod
+
     emoji = "\U0001F9EC" * 5000
-    assert count_tokens(emoji) < 100  # embedding tokenizer collapses it
-    est = estimate_tokens(emoji)
-    assert est >= len(emoji.encode("utf-8")) // 2
+    tok_mod.reset_tokenizer_cache()
+    try:
+        if tok_mod._load_tokenizer() is None:
+            class _CollapsingTokenizer:
+                def encode(self, text: str, add_special_tokens: bool = False):
+                    return [3] * 10
+
+            monkeypatch.setattr(tok_mod, "_load_tokenizer", lambda: _CollapsingTokenizer())
+
+        collapsed = tok_mod.count_tokens(emoji)
+        assert collapsed < 100  # embedding tokenizer collapses it
+        est = tok_mod.estimate_tokens(emoji)
+        assert est >= len(emoji.encode("utf-8")) // 2
+        assert est > collapsed
+    finally:
+        tok_mod.reset_tokenizer_cache()
 
 
 # ---------------------------------------------------------------------------

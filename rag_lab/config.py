@@ -48,7 +48,7 @@ _load_dotenv()
 BASE_DIR = Path(__file__).parent.parent
 DATA_DIR = BASE_DIR / "data"
 STORAGE_DIR = BASE_DIR / "storage"
-SOURCES_DIR = BASE_DIR
+SOURCES_DIR = BASE_DIR / "corpus_referencia"
 
 # Fuentes de documentos — lista de rutas
 SOURCES = [

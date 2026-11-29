@@ -4,8 +4,10 @@ Provides commands to manage ingested documents, including listing,
 adding, deleting, tagging, and searching.
 """
 
-import typer
+import json
 from pathlib import Path
+
+import typer
 from rich.console import Console
 
 from rag_lab.config import (

@@ -29,6 +29,7 @@ from rag_lab.config import (
     LLM_MODEL,
     LLM_TEMPERATURE,
     RERANK_TOP_K,
+    RERANKER_DEVICE,
     RETRIEVAL_TOP_K,
     RRF_K,
     SOURCES,
@@ -66,7 +67,7 @@ class ChatSession:
         self.top_k: int = RETRIEVAL_TOP_K
         self.rerank_top_k: int = RERANK_TOP_K
         self.embedding_device: str = EMBEDDING_DEVICE
-        self.reranker_device: str = EMBEDDING_DEVICE
+        self.reranker_device: str = RERANKER_DEVICE
         self.profile: bool = profile
 
         # Flags de mejora del chat

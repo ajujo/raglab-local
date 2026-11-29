@@ -68,3 +68,7 @@ data/*.sqlite-wal
 
 # Artefactos de ejecución (perfilado) — no versionar
 performance/metrics.json
+
+# Local agent tooling
+.claude/
+.hermes/
