@@ -46,7 +46,7 @@ from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.fts_store import FTSStore
 from rag_lab.storage.vector_store import VectorStore
 
-logger = logging.getLogger("rag_lab")
+logger = logging.getLogger(__name__)
 
 DEFAULT_GRID = {
     "dense_k":       [30, 50, 100],
@@ -116,7 +116,8 @@ class CalibrationRunner:
         # ------------------------------------------------------------------
         # Step 1: Encode all queries
         # ------------------------------------------------------------------
-        print(f"  Encoding {len(queries)} queries…", flush=True)
+        # The calibration CLI defaults to WARNING, so keep progress visible at that level.
+        logger.warning("  Encoding %d queries…", len(queries))
         all_texts = [{"text": q.get("text", q.get("query", "")), "chunk_id": f"__q{i}__"}
                      for i, q in enumerate(queries)]
         dense_all, sparse_all = encode_chunks(
@@ -130,7 +131,7 @@ class CalibrationRunner:
         # ------------------------------------------------------------------
         # Step 2: Precompute candidates + sparse scores per query
         # ------------------------------------------------------------------
-        print("  Precomputing candidates…", flush=True)
+        logger.warning("  Precomputing candidates…")
         query_data = []  # one dict per query
         for qi, (qitem, (q_dense, q_sparse)) in enumerate(zip(queries, encoded)):
             qtext = qitem.get("text", qitem.get("query", ""))
@@ -185,7 +186,7 @@ class CalibrationRunner:
         # ------------------------------------------------------------------
         # Step 3: Grid search (pure in-memory)
         # ------------------------------------------------------------------
-        print(f"  Running {_grid_size(grid)} configs × {len(queries)} queries…", flush=True)
+        logger.warning("  Running %d configs × %d queries…", _grid_size(grid), len(queries))
         config_metrics: Dict[str, List[dict]] = {}  # config_key → per-query metrics
 
         for dk, bk, sw, bw, rk in itertools.product(
@@ -319,7 +320,7 @@ class CalibrationRunner:
     ) -> list:
         from rag_lab.retrieval.reranker import rerank as _rerank
 
-        print(f"  Running reranker on top-{n} configs…", flush=True)
+        logger.warning("  Running reranker on top-%d configs…", n)
         reranked = []
 
         for row in top_rows:

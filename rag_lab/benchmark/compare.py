@@ -21,9 +21,13 @@ Exit codes:
 
 import argparse
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
+
+
+logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -204,7 +208,7 @@ def compare(
         variant:       Variant name to compare.
         thresholds:    Optional threshold overrides.
         output_path:   If set, save JSON report here.
-        quiet:         Suppress stdout output.
+        quiet:         Suppress the comparison report log.
 
     Returns:
         (findings, overall_status)
@@ -225,7 +229,7 @@ def compare(
             current_path=str(current_path),
             variant=variant,
         )
-        print(report)
+        logger.info("%s", report)
 
     if output_path:
         output_path = Path(output_path)
@@ -244,6 +248,16 @@ def compare(
 
 
 if __name__ == "__main__":
+    # Preserve plain CLI output and keep errors on stderr.
+    stdout_handler = logging.StreamHandler(sys.stdout)
+    stdout_handler.addFilter(lambda record: record.levelno < logging.ERROR)
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setLevel(logging.ERROR)
+    logger.setLevel(logging.INFO)
+    logger.addHandler(stdout_handler)
+    logger.addHandler(stderr_handler)
+    logger.propagate = False
+
     parser = argparse.ArgumentParser(
         description="Benchmark regression guard",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -272,7 +286,7 @@ if __name__ == "__main__":
             output_path=args.output,
         )
     except (FileNotFoundError, KeyError) as e:
-        print(f"Error: {e}", file=sys.stderr)
+        logger.error("Error: %s", e)
         sys.exit(2)
 
     if overall == "FAIL":

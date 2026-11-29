@@ -14,9 +14,13 @@ CLI
 """
 
 import json
+import logging
 import sys
 from pathlib import Path
 from typing import Optional
+
+
+logger = logging.getLogger(__name__)
 
 
 _METRIC_KEYS = ["recall@5", "recall@10", "recall@30", "mrr", "ndcg@10",
@@ -181,6 +185,16 @@ def format_json(report: dict) -> str:
 if __name__ == "__main__":
     import argparse
 
+    # Keep stdout suitable for piping Markdown or JSON to another command.
+    stdout_handler = logging.StreamHandler(sys.stdout)
+    stdout_handler.addFilter(lambda record: record.levelno < logging.ERROR)
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setLevel(logging.ERROR)
+    logger.setLevel(logging.INFO)
+    logger.addHandler(stdout_handler)
+    logger.addHandler(stderr_handler)
+    logger.propagate = False
+
     parser = argparse.ArgumentParser(
         description="Generate a structured benchmark report from a result JSON file."
     )
@@ -195,7 +209,7 @@ if __name__ == "__main__":
 
     path = Path(args.result_file)
     if not path.exists():
-        print(f"Error: file not found: {path}", file=sys.stderr)
+        logger.error("Error: file not found: %s", path)
         sys.exit(1)
 
     with open(path, encoding="utf-8") as f:
@@ -204,7 +218,7 @@ if __name__ == "__main__":
     try:
         report = generate_report(result, variant=args.variant)
     except KeyError as e:
-        print(f"Error: {e}", file=sys.stderr)
+        logger.error("Error: %s", e)
         sys.exit(1)
 
     if args.json:
@@ -214,6 +228,6 @@ if __name__ == "__main__":
 
     if args.output:
         Path(args.output).write_text(output, encoding="utf-8")
-        print(f"Report written to {args.output}")
+        logger.info("Report written to %s", args.output)
     else:
-        print(output)
+        logger.info("%s", output)
