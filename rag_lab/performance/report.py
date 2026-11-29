@@ -89,11 +89,11 @@ def analyze_percentiles(path: str = "performance/metrics.json") -> Dict[str, flo
     if not data:
         return {}
 
-    totals = [entry["total"] for entry in data]
+    totals: list[float] = [entry["total"] for entry in data]
     totals.sort()
     n = len(totals)
 
-    def percentile(pct):
+    def percentile(pct: float) -> float:
         idx = int(pct / 100 * (n - 1))
         return totals[idx]
 

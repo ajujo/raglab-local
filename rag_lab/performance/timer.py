@@ -5,13 +5,13 @@ of individual pipeline phases.
 """
 
 import time
-from typing import Dict
+from typing import Dict, Self
 
 
 class PhaseTimer:
     """Measures execution time for named pipeline phases."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._timers: Dict[str, float] = {}
         self._current_phase: str | None = None
         self._start_time: float = 0.0
@@ -53,9 +53,9 @@ class PhaseTimer:
         self._timers.clear()
         self._current_phase = None
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: object) -> None:
         if self._current_phase is not None:
             self.stop()
