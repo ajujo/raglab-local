@@ -3,11 +3,15 @@
 Handles both dense and sparse embeddings for all chunks.
 """
 
+from __future__ import annotations
+
 import logging
 import os
-from typing import Dict, List, Optional, Tuple
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 
 import numpy as np
+from numpy.typing import ArrayLike, NDArray
 
 from rag_lab.config import (
     EMBEDDING_BATCH_SIZE,
@@ -17,10 +21,38 @@ from rag_lab.config import (
 )
 from rag_lab.exceptions import EmbeddingError
 
+if TYPE_CHECKING:
+    import torch
+
 logger = logging.getLogger("rag_lab")
 
+_DenseEmbeddings = NDArray[np.generic]
+_SparseVector = dict[int, float] | list[object]
+
+
+class _EncodingResult(TypedDict, total=False):
+    dense_vecs: ArrayLike
+    lexical_weights: Sequence[object]
+
+
+class _EmbeddingModel(Protocol):
+    @property
+    def device(self) -> str | torch.device: ...
+
+    def encode(
+        self,
+        sentences: list[str],
+        *,
+        batch_size: int,
+        max_length: int,
+        return_dense: bool,
+        return_sparse: bool,
+        return_colbert_vecs: bool,
+    ) -> _EncodingResult: ...
+
+
 # Global model cache
-_model_cache: Optional[object] = None
+_model_cache: _EmbeddingModel | None = None
 
 
 def reset_embedding_cache() -> None:
@@ -35,7 +67,7 @@ def reset_embedding_cache() -> None:
     _model_cache = None
 
 
-def load_embedding_model(device: str = "cpu") -> object:
+def load_embedding_model(device: str = "cpu") -> _EmbeddingModel:
     """Load the BGE-M3 embedding model.
 
     Args:
@@ -67,10 +99,14 @@ def load_embedding_model(device: str = "cpu") -> object:
         if device == "cpu":
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
         
-        _model_cache = BGEM3FlagModel(
-            EMBEDDING_MODEL,
-            use_fp16=(device != "cpu"),
-            device=device,
+        # FlagEmbedding does not expose this interface to the type checker.
+        _model_cache = cast(
+            _EmbeddingModel,
+            BGEM3FlagModel(
+                EMBEDDING_MODEL,
+                use_fp16=(device != "cpu"),
+                device=device,
+            ),
         )
         
         # Restore CUDA_VISIBLE_DEVICES only if it was originally set
@@ -84,10 +120,10 @@ def load_embedding_model(device: str = "cpu") -> object:
 
 
 def encode_chunks(
-    chunks: List[dict],
-    batch_size: int = None,
-    device: str = None,
-) -> Tuple[np.ndarray, Dict[str, float]]:
+    chunks: list[dict],
+    batch_size: int | None = None,
+    device: str | None = None,
+) -> tuple[_DenseEmbeddings, dict[str, _SparseVector]]:
     """Generate dense and sparse embeddings for all chunks.
 
     Args:
@@ -98,7 +134,7 @@ def encode_chunks(
     Returns:
         Tuple of (dense_embeddings, sparse_embeddings) where:
         - dense_embeddings: numpy array of shape (n_chunks, 1024)
-        - sparse_embeddings: dict mapping chunk_id to sparse vector
+        - sparse_embeddings: dict mapping chunk IDs to token weights or legacy lists
 
     Raises:
         EmbeddingError: If embedding generation fails.
@@ -116,8 +152,8 @@ def encode_chunks(
         model = load_embedding_model(device)
 
         # Process in smaller batches to avoid OOM
-        all_dense = []
-        all_sparse = {}
+        all_dense: list[_DenseEmbeddings] = []
+        all_sparse: dict[str, _SparseVector] = {}
 
         for i in range(0, len(texts), batch_size):
             batch_texts = texts[i:i + batch_size]
@@ -137,7 +173,8 @@ def encode_chunks(
                 if isinstance(dense_emb, np.ndarray):
                     all_dense.append(dense_emb)
                 elif hasattr(dense_emb, "numpy"):
-                    all_dense.append(dense_emb.numpy())
+                    to_numpy: Callable[[], _DenseEmbeddings] = dense_emb.numpy
+                    all_dense.append(to_numpy())
                 else:
                     all_dense.append(np.array(dense_emb))
 

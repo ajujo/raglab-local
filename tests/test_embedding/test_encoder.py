@@ -102,3 +102,22 @@ def test_encode_combines_dense_and_sparse_vectors_across_batches(monkeypatch):
     ]
     np.testing.assert_array_equal(dense, [[1, 2], [3, 4], [5, 6]])
     assert sparse == {"a": {10: 0.5}, "b": {}, "2": {20: 0.25}}
+
+
+def test_encode_accepts_tensor_like_dense_values_and_legacy_sparse_lists(monkeypatch):
+    dense_batch = Mock()
+    dense_batch.numpy.return_value = np.array([[1, 2], [3, 4]])
+    legacy_vector = [(10, 0.5)]
+    model = Mock()
+    model.encode.return_value = {
+        "dense_vecs": dense_batch,
+        "lexical_weights": [legacy_vector, None],
+    }
+    monkeypatch.setattr(encoder, "load_embedding_model", Mock(return_value=model))
+
+    dense, sparse = encoder.encode_chunks([{"text": "First chunk"}, {"text": "Second chunk"}])
+
+    dense_batch.numpy.assert_called_once_with()
+    np.testing.assert_array_equal(dense, [[1, 2], [3, 4]])
+    assert sparse == {"0": legacy_vector, "1": {}}
+    assert sparse["0"] is legacy_vector
