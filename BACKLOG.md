@@ -51,7 +51,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Objetivo:** Resolver los errores de `mypy` en `rag_lab/cache/query_cache.py` (anotaciones y narrowing de conexión SQLite) para poder retirar su override en `pyproject.toml`.
   - **Verificación:** `mypy rag_lab/cache/ --follow-imports=silent`, `pytest tests/test_cache/ -v` y `ALLOWED_DIR=rag_lab/cache ./scripts/check-all.sh`.
 
-- [ ] **B-08 — Tipado estricto `mypy` en `rag_lab/embedding/`**
+- [x] **B-08 — Tipado estricto `mypy` en `rag_lab/embedding/`**
   - **ALLOWED_DIR:** `rag_lab/embedding`
   - **Objetivo:** Resolver la deuda de tipado `mypy` en `rag_lab/embedding/encoder.py` (tipos de modelo cargado, dispositivos y retornos denso/disperso).
   - **Verificación:** `mypy rag_lab/embedding/ --follow-imports=silent`, `pytest tests/test_embedding/ -v` y `ALLOWED_DIR=rag_lab/embedding ./scripts/check-all.sh`.
