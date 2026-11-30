@@ -18,7 +18,7 @@ Tablero vivo único de tareas pendientes para el desarrollo y mantenimiento asis
 
 Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de menor a mayor complejidad.
 
-- [ ] **B-11 — Tipado estricto `mypy` en `rag_lab/evaluation/`**
+- [x] **B-11 — Tipado estricto `mypy` en `rag_lab/evaluation/`**
   - **Estado:** `TODO`
   - **Rama:** `—` *(usar `feat/B-11` o `bot/B-11`)*
   - **ALLOWED_DIR:** `rag_lab/evaluation`
