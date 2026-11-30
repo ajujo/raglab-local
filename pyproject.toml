@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rag-lab"
-version = "1.5.1"
+version = "1.22.0"
 description = "RAG documental puro para documentos técnicos SDMX"
 requires-python = ">=3.11"
 dynamic = ["dependencies"]
