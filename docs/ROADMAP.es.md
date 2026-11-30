@@ -1,4 +1,4 @@
-# RAG-Lab — Hoja de ruta (v1.19.1)
+# RAG-Lab — Hoja de ruta (v1.22)
 
 > **Filosofía:** No añadir features por inercia. Solo con evidencia, benchmark o dolor real de uso.
 > Si no hay un problema concreto que resolver o una métrica que mejorar, la funcionalidad no entra.
@@ -7,14 +7,14 @@
 
 ## Estado actual
 
-**Versión:** v1.19.1
-**Estado:** Sistema estable, en uso local activo
-**Corpus:** 610 chunks de documentación SDMX
-**Tests:** 1031 tests, todos en verde
-**Retrieval:** R@5=0.821, R@10=0.896, MRR=0.939, nDCG@10=0.837
+- **Versión** v1.22
+- **Estado** Sistema estable, en uso local activo. [P0-C cerrado](P0C_CIERRE.md)
+- **Corpus** 610 chunks de documentación SDMX
+- **Pruebas** `./scripts/check-all.sh` en Conda `rag` con 1282 aprobadas, 1 omitida porque requiere un servidor LLM y 0 fallos.
+- **Retrieval (referencia v1.11)** R@5=0.821, R@10=0.896, MRR=0.939, nDCG@10=0.837
 
 El sistema está completo para su uso actual como herramienta CLI local sobre un corpus Markdown
-de documentación técnica SDMX. No hay deuda técnica conocida activa.
+de documentación técnica SDMX. Las tareas pendientes se registran en el [backlog](../BACKLOG.md).
 
 ---
 
@@ -35,16 +35,12 @@ a documento es trabajo de documentación, no de ingeniería.
 
 ### Benchmark de calidad de respuesta E2E
 
-El benchmark actual mide calidad de retrieval (R@5, MRR, nDCG@10). No mide si la respuesta
-generada es correcta, completa o útil. Para evaluar el pipeline completo se necesita un
-conjunto de pares (pregunta, respuesta esperada) y una métrica de evaluación de texto.
+La evaluación E2E ya mide la fidelidad y la relevancia de la respuesta con RAGAS.
+Quedan pendientes los experimentos de la fase 3. [Plan de relevancia de v1.22](V1.22_RELEVANCY_PLAN.md)
 
-- **Por qué ahora:** Sin esta métrica, mejoras en retrieval no se traducen necesariamente en
-  mejores respuestas percibidas por el usuario.
-- **Coste:** Alto. Requiere crear el dataset de evaluación y definir la métrica (ROUGE, BERTScore,
-  evaluación LLM-as-judge, o evaluación humana).
-- **Bloqueante:** No hay conjunto de "respuestas correctas" para el corpus SDMX. La tarea de
-  creación de ese dataset es previa.
+- **Siguiente paso para medir exactitud y completitud:** Anotar pares de preguntas y respuestas
+  esperadas para el corpus SDMX como complemento a las métricas actuales de RAGAS.
+- **Coste:** Alto. Requiere anotar el conjunto de evaluación y definir el método de comparación.
 
 ### Vigilancia de escala: sparse O(N) en pool de candidatos
 
@@ -189,9 +185,9 @@ de re-ingestar un documento es bajo. No hay necesidad demostrada de indexación 
 
 ---
 
-## Señales que justificarían abrir v1.20
+## Señales que justificarían una nueva iteración
 
-No hay sprint planificado. v1.20 se abrirá cuando se cumpla al menos una de estas condiciones:
+Estas condiciones sirven para priorizar cambios:
 
 1. **Feedback con patrón claro:** >50 eventos de feedback con un tipo de fallo recurrente y
    evitable que el sistema pudiera corregir con un cambio de ranking o retrieval.
@@ -204,8 +200,8 @@ No hay sprint planificado. v1.20 se abrirá cuando se cumpla al menos una de est
    respuesta en el corpus y el sistema no puede responder correctamente de forma repetida.
    Identificada por el benchmark E2E o por uso directo.
 
-4. **Benchmark E2E disponible:** Una vez que exista el dataset de pares (pregunta, respuesta
-   esperada), el primer resultado del benchmark E2E probablemente revelará mejoras concretas.
+4. **Benchmark E2E con respuestas esperadas:** El conjunto anotado revela un patrón de errores
+   de exactitud o completitud que puede medirse y corregirse.
 
 5. **Necesidad de escala:** El corpus crece hasta un tamaño donde la latencia actual sea
    inaceptable (>2s en retrieval) y haya un beneficio claro en cambiar la arquitectura de
@@ -213,4 +209,4 @@ No hay sprint planificado. v1.20 se abrirá cuando se cumpla al menos una de est
 
 ---
 
-*Última actualización: v1.19.1*
+*Última actualización: v1.22*

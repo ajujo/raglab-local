@@ -1,8 +1,8 @@
-# RAG-Lab — Referencia de CLI (v1.21)
+# RAG-Lab — Referencia de CLI (v1.22)
 
 Referencia completa de todos los comandos disponibles en `rag-lab`. Todos los comandos asumen
-que el entorno conda `rag-lab` está activo y el servidor LLM local está disponible para los
-comandos que generan respuestas.
+que el entorno `rag` está activo (`conda activate rag`) y el servidor LLM local está
+disponible para los comandos que generan respuestas.
 
 ---
 
@@ -98,11 +98,16 @@ Sin `--doc`, ingesta todos los documentos configurados en `SOURCES` dentro de `c
 | Opción | Descripción |
 |---|---|
 | `--doc PATH` | Ingesta un único documento en el path especificado. |
-| `--force` | Reingesta el documento aunque ya exista en el corpus (reemplaza). |
+| `--force` | Fuerza la reingesta desde la ruta propietaria, sujeta al contrato de propiedad. |
 | `--resume` | Continúa una ingesta interrumpida desde el último checkpoint. |
 | `--retry-failed` | Reintenta automáticamente los documentos con estado `failed` del run más reciente. |
 | `--workers N` | Número de workers paralelos para ingesta batch. Por defecto: 1 (secuencial). |
 | `--strict` | Aplica validación estricta: los WARNs de Markdown bloquean la ingesta (como ERRORs). |
+
+El contrato de propiedad de P0-C permite crear un `doc_id` libre y reemplazar una versión
+desde su ruta propietaria. La ingesta desde otra ruta con contenido idéntico al persistido
+termina sin escribir ni transferir la propiedad. Se rechaza si una ruta distinta presenta
+contenido diferente o si hay una contradicción entre almacenes. [Contrato de propiedad](P0C_CIERRE.md#3-contrato-de-propiedad-aplicado)
 
 ### Ejemplos
 
@@ -187,18 +192,18 @@ rag-lab ingest show abc123def456
 
 ### ingest rollback
 
-Deshace una ingesta completa, eliminando todos los chunks, vectores y registros de ese run.
+Revierte un run fallido o en progreso y restaura la versión anterior cuando existe.
 
 ```
-rag-lab ingest rollback <run_id>
+rag-lab ingest rollback <run_id> [--force]
 ```
 
 ```bash
 rag-lab ingest rollback abc123def456
 ```
 
-**Nota:** El rollback es atómico. Elimina el documento de DocStore, ChromaDB, FTS5 y Sparse
-BLOBs simultáneamente. No puede deshacerse.
+`--force` permite solicitar la reversión de un run confirmado. El chequeo de versión
+activa rechaza revertir un run anterior cuando hay una versión más reciente.
 
 ---
 
@@ -860,12 +865,12 @@ Cada línea del fichero de salida tiene este schema:
 # Smoke test rápido: 5 queries
 rag-lab eval run --suite official --limit 5 --output /tmp/smoke.jsonl
 
-# Suite completa (baseline v1.21)
-rag-lab eval run --suite official --output data/eval_runs/v1.21_baseline.jsonl
+# Suite oficial para una corrida nueva
+rag-lab eval run --suite official --output data/eval_runs/v1.22_run.jsonl
 
 # Consultar resultados
 rag-lab eval list
-rag-lab eval show v1.21_baseline
+rag-lab eval show v1.22_run
 ```
 
 ---
@@ -927,4 +932,4 @@ rag-lab benchmark --suite official --no-cache --output nuevo_resultado.json
 
 ---
 
-*Versión: v1.21*
+*Versión: v1.22*

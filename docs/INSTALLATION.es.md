@@ -55,8 +55,8 @@ cd raglab-local
 ### Crear y activar el entorno conda
 
 ```bash
-conda create -n rag-lab python=3.11
-conda activate rag-lab
+conda create -n rag python=3.11
+conda activate rag
 ```
 
 ### Instalar RAG-Lab en modo editable
@@ -146,7 +146,7 @@ Una vez configurado el `.env` y con el servidor LLM activo, ejecuta:
 rag-lab doctor
 ```
 
-El comando `doctor` comprueba todos los subsistemas: configuración, stores (ChromaDB, SQLite, índice disperso), conectividad con el LLM, estado de FTS5, y más. La salida indica claramente qué pasa y qué falla.
+El comando `doctor` comprueba la configuración, ChromaDB, DocStore (SQLite), el estado de FTS5, la cobertura de vectores dispersos y la conectividad con el LLM. La salida indica qué comprobaciones pasan y cuáles fallan.
 
 ```bash
 # Ver todos los comandos disponibles
@@ -233,7 +233,7 @@ ModuleNotFoundError: No module named 'rag_lab'
 
 ```bash
 # Asegurarse de estar en el entorno correcto
-conda activate rag-lab
+conda activate rag
 
 # Reinstalar desde el directorio raíz del repositorio
 cd /ruta/a/raglab-local
@@ -273,8 +273,7 @@ raglab-local/
 │   └── ingested.jsonl      # Manifiesto de documentos ingestados
 ├── storage/
 │   ├── chroma_db/          # Base de datos vectorial (ChromaDB)
-│   ├── sparse_index.json   # Índice disperso (BM25-like)
-│   └── docstore.sqlite     # SQLite: texto y metadatos de chunks
+│   └── docstore.sqlite     # SQLite: texto, metadatos, FTS5 y vectores dispersos (BLOB)
 └── tests/                  # Suite de tests
 ```
 

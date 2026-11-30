@@ -1,8 +1,8 @@
 # RAG-Lab — Estado del Proyecto
 
-**Versión actual:** v1.19.1  
-**Estado:** Estable — cerrado — apto para uso real controlado  
-**Fecha de cierre:** 2026-05-25  
+- **Versión actual** v1.22
+- **Estado** Estable, apto para uso real controlado
+- **P0-C** Cerrado el 2026-10-30 con dictamen favorable de revisión independiente. [Informe de cierre](P0C_CIERRE.md)
 
 ---
 
@@ -30,7 +30,9 @@ que justifiquen nuevas fases.
 | SDMX_Glossary_Test | 3 | ✓ | BAAI/bge-m3 v2024-09 |
 | **Total** | **610** | **100%** | |
 
-Stores sincronizados: DocStore (SQLite) = ChromaDB = FTS5 index = Sparse BLOBs = 610.
+El cierre P0-C verificó la coherencia de los 610 chunks entre ChromaDB y DocStore.
+DocStore guarda el texto, los metadatos y los vectores dispersos (BLOB) en
+`storage/docstore.sqlite`, donde también reside el índice FTS5.
 
 ---
 
@@ -66,7 +68,7 @@ Auditoría E2E v1.18.1: **10/10 PASS** (3 easy, 3 technical, 2 Spanish, 1 ambigu
 
 ---
 
-## Benchmark oficial (baseline activo: v1.11)
+## Benchmark de referencia (v1.11)
 
 Suite: `official`, variante `full`, 65 queries, no-cache.
 
@@ -79,7 +81,7 @@ Suite: `official`, variante `full`, 65 queries, no-cache.
 | nDCG@10 | 0.837 |
 | P50ms | ~250 |
 
-Sin regresión desde v1.11. Baseline: `data/baselines/v1.11_official_full_eval.json`.
+Resultados guardados en `data/baselines/v1.11_official_full_eval.json`.
 
 ---
 
@@ -98,13 +100,16 @@ suficiente volumen y análisis real. Ver sección "Qué NO está activado".
 
 ## Tests
 
-| Suite | Tests | Estado |
-|-------|-------|--------|
-| `pytest tests/ -q` | 1031 | ✓ |
-| `tests/test_verification/` | 47 | ✓ |
-| `tests/test_ingest/test_frontmatter_contract.py` | 52 | ✓ |
-| `tests/test_cli/test_audit_script.py` | 21 | ✓ |
-| `tests/test_cli/test_store_isolation_guard.py` | 7 | ✓ |
+La suite rápida de `./scripts/check-all.sh`, ejecutada en Conda `rag` sin conexión al
+servidor LLM, obtuvo **1282 pruebas aprobadas, 1 omitida y 0 fallos**. La prueba omitida
+requiere el servidor LLM. El chequeo excluye `tests/integration/`.
+
+| Subconjunto | Aprobadas | Omitidas |
+|-------------|-----------|----------|
+| `tests/test_verification/` | 56 | 0 |
+| `tests/test_ingest/test_frontmatter_contract.py` | 52 | 0 |
+| `tests/test_cli/test_audit_script.py` | 21 | 0 |
+| `tests/test_cli/test_store_isolation_guard.py` | 12 | 0 |
 
 ---
 
@@ -225,9 +230,10 @@ rag-lab benchmark run --suite official --variants full --no-cache
 
 | Versión | Cambio principal |
 |---------|-----------------|
+| v1.22 | Cierre P0-C y contrato de propiedad documental (`CREATE`, `NOOP`, `REPLACE`, `DENY`) |
 | v1.19.1 | Documentación canónica frontmatter — `docs/FRONTMATTER.es.md`, tabla de códigos en OPERATIONS.es.md |
 | v1.19 | Frontmatter metadata contract — doc_id, domain, source_type, language, version, tags |
-| v1.18.2 | Remove legacy SparseStore (JSON) — SQLite BLOBs son canónicos |
+| v1.18.2 | Retiro del índice disperso en JSON. Los vectores dispersos se almacenan en columnas BLOB de SQLite. |
 | v1.18.1 | E2E audit verificador citas — 10/10 PASS; script + docs |
 | v1.18 | Verification hardening — 4 bugs, evidence_map, verbose trace, prompt hardening |
 | v1.17 | Release candidate audit — guard tests, docs, smoke E2E |
@@ -248,13 +254,11 @@ rag-lab benchmark run --suite official --variants full --no-cache
 
 ## Próximo trabajo recomendado
 
-v1.19.1 cierra la fase de documentación del contrato de frontmatter.
-
 **Recomendación:** pausa activa de desarrollo de features. Usar el sistema en producción
 real, observar fallos, recoger feedback, y dejar que los problemas reales dicten la
 siguiente fase.
 
-Señales que justificarían abrir v1.20:
+Señales que justificarían una nueva iteración:
 
 - Feedback acumulado suficiente (>50 eventos) con patrón claro de fallos evitables.
 - Corpus nuevo (documento real a ingestar) que revele un problema de chunking o calidad.
