@@ -20,6 +20,16 @@ class TestHeading:
         h = Heading(level=1, title="Title", position=1)
         assert h.path == "Title"
 
+    def test_explicit_none_children_creates_an_independent_list(self):
+        parent = Heading(level=1, title="Parent", position=1, children=None)
+        other_parent = Heading(level=1, title="Other", position=2)
+        child = Heading(level=2, title="Child", position=3)
+
+        parent.add_child(child)
+
+        assert parent.children == [child]
+        assert other_parent.children == []
+
     def test_add_child(self):
         parent = Heading(level=1, title="Parent", position=1)
         child = Heading(level=2, title="Child", position=2)

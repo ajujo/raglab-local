@@ -6,7 +6,7 @@ in the document.
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional
 
 logger = logging.getLogger("rag_lab")
@@ -18,10 +18,11 @@ class Heading:
     level: int          # Heading level (1-6)
     title: str          # Heading text
     position: int       # Line number (1-based)
-    children: List['Heading'] = None
+    children: List['Heading'] = field(default_factory=list)
     parent: Optional['Heading'] = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        # Normalize explicit None from callers using the previous default.
         if self.children is None:
             self.children = []
 
@@ -32,8 +33,8 @@ class Heading:
 
     def _get_path_parts(self) -> List[str]:
         """Get all ancestor titles including self."""
-        parts = []
-        current = self
+        parts: list[str] = []
+        current: Optional[Heading] = self
         while current:
             parts.insert(0, current.title)
             current = current.parent
@@ -92,7 +93,7 @@ def build_heading_tree(headings: List[Heading]) -> List[Heading]:
 
     # Group headings by their parent
     roots = []
-    stack = []  # Stack of (level, heading) for tracking hierarchy
+    stack: list[tuple[int, Heading]] = []
 
     for heading in headings:
         # Pop from stack until we find a parent with lower level

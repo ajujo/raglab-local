@@ -69,7 +69,7 @@ def _make_chunk_id(doc_id: str, line_start: int, text: str) -> str:
     return hashlib.sha1(payload.encode()).hexdigest()[:16]
 
 
-def _build_heading_path(heading: Heading, parent_map: dict) -> str:
+def _build_heading_path(heading: Heading, parent_map: dict[int, Heading | None]) -> str:
     """Build the full hierarchical heading path.
 
     Args:
@@ -80,7 +80,7 @@ def _build_heading_path(heading: Heading, parent_map: dict) -> str:
         Path string like "Section 3 > 3.2 Model > 3.2.1 Intro"
     """
     parts = []
-    current = heading
+    current: Heading | None = heading
     while current is not None:
         parts.append(current.title)
         current = parent_map.get(id(current))
@@ -88,7 +88,7 @@ def _build_heading_path(heading: Heading, parent_map: dict) -> str:
     return " > ".join(parts)
 
 
-def _build_parent_map(roots: List[Heading]) -> dict:
+def _build_parent_map(roots: List[Heading]) -> dict[int, Heading | None]:
     """Build a mapping from heading id to its parent heading.
 
     Args:
@@ -97,9 +97,9 @@ def _build_parent_map(roots: List[Heading]) -> dict:
     Returns:
         Dict mapping id(heading) -> parent Heading (or None for roots).
     """
-    parent_map = {}
+    parent_map: dict[int, Heading | None] = {}
 
-    def _walk(heading: Heading, parent=None):
+    def _walk(heading: Heading, parent: Heading | None = None) -> None:
         parent_map[id(heading)] = parent
         for child in heading.children:
             _walk(child, heading)
@@ -402,8 +402,8 @@ def _create_chunks(
 
     # Check for tables — if the section contains table lines, keep table content whole
     text_lines = text.split('\n')
-    non_empty_lines = [l for l in text_lines if l.strip()]
-    has_table = any(_is_table_line(l) for l in non_empty_lines)
+    non_empty_lines = [line for line in text_lines if line.strip()]
+    has_table = any(_is_table_line(line) for line in non_empty_lines)
 
     if has_table:
         # This section contains a table — keep as single chunk
@@ -446,7 +446,7 @@ def _create_chunks(
     lines_per_segment = segment_line_range / total_segments
 
     chunks = []
-    current_segments = []
+    current_segments: list[str] = []
     current_tokens = 0
     current_seg_start = 0  # Track which segment index we're on
 
@@ -480,7 +480,7 @@ def _create_chunks(
                 ))
 
             # Backtrack for overlap: keep the last N tokens worth of segments
-            overlap_segments = []
+            overlap_segments: list[str] = []
             overlap_tokens = 0
             overlap_seg_start = len(current_segments)
             for seg_back in reversed(current_segments):
@@ -575,7 +575,7 @@ def _split_into_segments(text: str) -> List[str]:
                 # For short paragraphs, keep the whole paragraph as one segment
                 # But we need to handle the case where we're inside a loop
                 # If we haven't started processing list lines, add the whole paragraph
-                if not any(_is_numbered_list_line(l) for l in lines):
+                if not any(_is_numbered_list_line(candidate_line) for candidate_line in lines):
                     segments.append(para)
                     break
                 else:
