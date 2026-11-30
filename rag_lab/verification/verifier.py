@@ -8,7 +8,7 @@ import logging
 import re
 from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Any, List, Optional
 
 logger = logging.getLogger("rag_lab")
 
@@ -25,7 +25,7 @@ class CitationResult:
     """Resultado de la verificación de una cita individual."""
     citation_text: str
     status: CitationStatus
-    matched_chunk: Optional[dict] = None
+    matched_chunk: Optional[dict[str, Any]] = None
     chunk_id: Optional[str] = None
 
 
@@ -71,7 +71,7 @@ def _find_matching_chunk(
     line_start: str,
     line_end: str,
     chunks: List[dict],
-) -> Optional[dict]:
+) -> Optional[dict[str, Any]]:
     """Buscar un chunk que coincida con los metadatos de la cita."""
     doc_id = doc_id.strip()
     heading_path = heading_path.strip()

@@ -48,7 +48,7 @@ class ConsistencyResult:
     parse_success: bool   # False si se agotaron los reintentos
 
 
-def _parse_response(raw: str) -> dict | None:
+def _parse_response(raw: str) -> dict[str, str] | None:
     """
     Parsea el formato clave:valor simple.
     Devuelve None si algún campo obligatorio falta o no es SÍ/NO.
@@ -78,7 +78,7 @@ def _normalize(value: str) -> bool:
     return value.upper() in {"SÍ", "SI"}
 
 
-def _compute_score(parsed: dict) -> float:
+def _compute_score(parsed: dict[str, str]) -> float:
     if _normalize(parsed["HALLUCINATIONS"]):
         return 0.0
     if _normalize(parsed["UNSUPPORTED"]) or _normalize(parsed["CONTRADICTIONS"]):

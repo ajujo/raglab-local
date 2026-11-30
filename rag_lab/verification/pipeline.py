@@ -5,7 +5,7 @@ en una única función que se ejecuta después de la generación del LLM.
 """
 
 import logging
-from typing import List
+from typing import List, TypedDict
 
 from rag_lab.generation.llm_client import generate_response
 from rag_lab.verification.verifier import CitationResult, verify_citations_layer, CitationStatus
@@ -47,6 +47,13 @@ def _score_bar(score: float, width: int = _SCORE_BAR_WIDTH) -> str:
     return "█" * filled + "░" * empty
 
 
+class _CitationEvidence(TypedDict):
+    chunk_id: str | None
+    doc_id: str | None
+    lines: tuple[int | str | None, int | str | None] | None
+    status: str
+
+
 class VerificationResult:
     """Resultado completo de la capa de verificación."""
 
@@ -58,7 +65,7 @@ class VerificationResult:
         score_result: ScoreResult,
         retrieved_chunks: List[dict],
         retrieval_scores: List[float],
-    ):
+    ) -> None:
         self.response = response
         self.citation_results = citation_results
         self.consistency_result = consistency_result
@@ -67,9 +74,9 @@ class VerificationResult:
         self.retrieval_scores = retrieval_scores
 
     @property
-    def evidence_map(self) -> dict:
+    def evidence_map(self) -> dict[int, _CitationEvidence]:
         """Map citation index (1-based) → {chunk_id, doc_id, lines, status}."""
-        out = {}
+        out: dict[int, _CitationEvidence] = {}
         for i, cr in enumerate(self.citation_results, 1):
             out[i] = {
                 "chunk_id": cr.chunk_id,
@@ -134,11 +141,11 @@ class VerificationResult:
         valid_citations = sum(1 for r in self.citation_results if r.status == CitationStatus.VALID)
         total_citations = len(self.citation_results)
 
-        cr = self.consistency_result
-        if cr.parse_success:
-            if cr.has_hallucinations:
+        consistency = self.consistency_result
+        if consistency.parse_success:
+            if consistency.has_hallucinations:
                 consistency_status = "ALUCINACIONES ⚠"
-            elif cr.has_unsupported_claims or cr.has_contradictions:
+            elif consistency.has_unsupported_claims or consistency.has_contradictions:
                 consistency_status = "WARN ⚠"
             else:
                 consistency_status = "OK ✓"
