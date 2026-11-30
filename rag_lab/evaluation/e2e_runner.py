@@ -122,7 +122,7 @@ class EvalRunner:
                 all_results.extend(results)
 
             # Deduplicate by chunk_id
-            seen: set[str] = set()
+            seen: set[str | None] = set()
             unique_results: list[dict] = []
             for r in all_results:
                 cid = r.get("chunk_id")
