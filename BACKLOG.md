@@ -29,23 +29,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - [ ] `ALLOWED_DIR=rag_lab/evaluation ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
   - **Evidencia / Bloqueo:** Pendiente.
 
-- [x] **B-12 — Tipado estricto `mypy` en `rag_lab/feedback/`**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-12` *(commit `2401914`)*
-  - **ALLOWED_DIR:** `rag_lab/feedback`
-  - **Objetivo:** Corregir la deuda de tipado `mypy` en `store.py` y `analyze_feedback.py` (narrowing de conexiones SQLite y anotaciones explícitas) y retirar su override en `pyproject.toml` si aplica.
-  - **Criterios de aceptación:**
-    - [x] `mypy rag_lab/feedback/ --follow-imports=silent` termina con código `0`.
-    - [x] `pytest tests/test_feedback/ -v` pasa al 100% en CPU (`exit code 0`).
-    - [x] `ALLOWED_DIR=rag_lab/feedback ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
-  - **Evidencia / Bloqueo:** Overrides en `pyproject.toml` diferidos a `G-05` para respetar `ALLOWED_DIR=rag_lab/feedback`; verificado sin overrides mediante `--config-file /dev/null --no-implicit-optional --check-untyped-defs`. Comandos tras la última edición de código/tests (`exit code 0` en todos):
-    - `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --no-implicit-optional --check-untyped-defs --warn-unused-ignores --follow-imports=silent rag_lab/feedback/` → `Success: no issues found in 4 source files` (`0`)
-    - `mypy rag_lab/feedback/ --follow-imports=silent` → `Success: no issues found in 4 source files` (`0`)
-    - `HF_HOME=/tmp/rag_lab_hf_empty HF_HUB_CACHE=/tmp/rag_lab_hf_empty/hub PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Users/ajujo/miniconda3/envs/rag/bin/python -B -m pytest --noconftest -p no:cacheprovider tests/test_feedback/ -v` → `48 passed in 0.50s` (`0`)
-    - `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_feedback/ -v` → `48 passed in 0.93s` (`0`)
-    - `/Users/ajujo/miniconda3/envs/rag/bin/rag-lab feedback --help` → ayuda CLI de `feedback` (`0`)
-    - `ALLOWED_DIR=rag_lab/feedback ./scripts/check-all.sh` → `[PASS]` en alcance, secretos, `compileall`, `ruff check`, `ruff format --check`, `mypy rag_lab` (`86 source files`) y `pytest` (`1289 passed, 1 skipped` en `137.30s`), `Fallos: 0` (`0`)
-
 - [ ] **B-13 — Tipado estricto `mypy` en `rag_lab/storage/`**
   - **Estado:** `TODO`
   - **Rama:** `—` *(usar `feat/B-13` o `bot/B-13`)*
@@ -119,6 +102,7 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-12 — Tipado estricto `mypy` en `rag_lab/feedback/`** (`Estado: DONE`, `2401914`) — narrowing de conexión SQLite y `lastrowid` en `store.py`, `Optional[str]` y `Counter[str]` en `analyze_feedback.py` y `feedback_store.py`, tests offline en `tests/test_feedback/` (`48 passed`), `mypy` sin overrides (`0` errores) y `ALLOWED_DIR=rag_lab/feedback ./scripts/check-all.sh` (`1289 passed, 1 skipped`, `Fallos: 0`, `exit code 0`; retirada de overrides en `pyproject.toml` diferida a `G-05`).
 - [x] **B-10 — Tipado `mypy` y limpieza de estilo `ruff` en `rag_lab/chunking/`** (`Estado: DONE`, `e987474`) — tipado en `parser.py` y `splitter.py` y limpieza de advertencias `E741`.
 - [x] **B-09 — Tipado estricto `mypy` en `rag_lab/verification/`** (`Estado: DONE`, `bb899ed`) — resuelta la deuda de tipado en `rag_lab/verification/pipeline.py` y anotaciones de retorno del subpaquete.
 - [x] **B-08 — Tipado estricto `mypy` en `rag_lab/embedding/`** (`Estado: DONE`, `836912b`) — resuelta la deuda de tipado en `rag_lab/embedding/encoder.py`.
