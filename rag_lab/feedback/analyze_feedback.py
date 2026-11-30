@@ -6,12 +6,12 @@ Usage:
 
 import json
 from collections import Counter
-from pathlib import Path
+from typing import Optional
 
-from rag_lab.feedback.feedback_store import load_feedback, FeedbackEntry
+from rag_lab.feedback.feedback_store import load_feedback
 
 
-def analyze(db_path: str = None) -> None:
+def analyze(db_path: Optional[str] = None) -> None:
     """Display feedback analysis summary."""
     entries = load_feedback(db_path)
 
@@ -34,7 +34,7 @@ def analyze(db_path: str = None) -> None:
     avg_not_useful = sum(not_useful_scores) / len(not_useful_scores) if not_useful_scores else 0.0
 
     # Most frequent chunks in useful responses
-    chunk_counter = Counter()
+    chunk_counter: Counter[str] = Counter()
     for entry in entries:
         if entry.useful:
             try:

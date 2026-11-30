@@ -112,6 +112,49 @@ class TestAnalyzeFeedback:
         assert "Útiles  : 2" in captured.out
         assert "No útiles: 1" in captured.out
 
+    def test_analyze_aggregates_useful_chunks_and_ignores_invalid_json(self, tmp_path, capsys):
+        init_db(tmp_path)
+        entries = [
+            FeedbackEntry(
+                question="Q1",
+                rewritten_query=None,
+                hyde_used=False,
+                chunks_retrieved='[{"doc_id": "doc1", "line_start": 10, "line_end": 20}]',
+                final_score=0.90,
+                score_level="HIGH",
+                useful=True,
+                timestamp="2026-04-30T12:00:00",
+            ),
+            FeedbackEntry(
+                question="Q2",
+                rewritten_query=None,
+                hyde_used=False,
+                chunks_retrieved='[{"doc_id": "doc1", "line_start": 10, "line_end": 20}]',
+                final_score=0.80,
+                score_level="HIGH",
+                useful=True,
+                timestamp="2026-04-30T12:01:00",
+            ),
+            FeedbackEntry(
+                question="Q3",
+                rewritten_query=None,
+                hyde_used=False,
+                chunks_retrieved="not-json",
+                final_score=0.70,
+                score_level="MEDIUM",
+                useful=True,
+                timestamp="2026-04-30T12:02:00",
+            ),
+        ]
+        for entry in entries:
+            save_feedback(entry, tmp_path)
+
+        from rag_lab.feedback.analyze_feedback import analyze
+        analyze(tmp_path)
+        captured = capsys.readouterr()
+        assert "Total de respuestas evaluadas: 3" in captured.out
+        assert "doc1 | Líneas 10-20 → 2 veces" in captured.out
+
 
 @pytest.fixture
 def tmp_path(tmp_path):
