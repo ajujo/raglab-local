@@ -31,7 +31,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Objetivo:** Actualizar `docs/PROJECT_STATUS.md`, `docs/ROADMAP.es.md`, `docs/INSTALLATION.es.md`, `docs/INSTALLATION.en.md`, `docs/API_REFERENCE.es.md` y `docs/V1.22_RELEVANCY_PLAN.md`: cambiar `conda activate rag-lab` por `conda activate rag`, retirar referencias obsoletas a `SparseStore`/`storage/sparse_index.json` y actualizar versión y conteo de tests a `v1.22` (P0-C cerrado).
   - **Verificación:** `ALLOWED_DIR=docs ./scripts/check-all.sh` y `grep -rn "conda activate rag-lab\|sparse_index\.json\|SparseStore" docs/PROJECT_STATUS.md docs/ROADMAP.es.md docs/INSTALLATION.es.md docs/INSTALLATION.en.md docs/API_REFERENCE.es.md docs/V1.22_RELEVANCY_PLAN.md` sin coincidencias activas.
 
-- [ ] **B-04 — Alinear `README.md`, `README.es.md` y `README.en.md`**
+- [x] **B-04 — Alinear `README.md`, `README.es.md` y `README.en.md`**
   - **ALLOWED_DIR:** `README.md,README.es.md,README.en.md`
   - **Objetivo:** Corregir `conda activate rag-lab` por `conda activate rag` y sincronizar la versión actual (`v1.22`) y el conteo de tests en los tres READMEs.
   - **Verificación:** `ALLOWED_DIR=README.md,README.es.md,README.en.md ./scripts/check-all.sh`.
