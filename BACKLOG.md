@@ -46,7 +46,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Objetivo:** Añadir anotaciones de tipos completas en `timer.py` y `report.py` para eliminar las notas `annotation-unchecked` de `mypy`.
   - **Verificación:** `mypy rag_lab/performance/ --check-untyped-defs`, `pytest tests/test_performance/ -v` y `ALLOWED_DIR=rag_lab/performance ./scripts/check-all.sh`.
 
-- [ ] **B-07 — Tipado estricto `mypy` en `rag_lab/cache/`**
+- [x] **B-07 — Tipado estricto `mypy` en `rag_lab/cache/`**
   - **ALLOWED_DIR:** `rag_lab/cache`
   - **Objetivo:** Resolver los errores de `mypy` en `rag_lab/cache/query_cache.py` (anotaciones y narrowing de conexión SQLite) para poder retirar su override en `pyproject.toml`.
   - **Verificación:** `mypy rag_lab/cache/ --follow-imports=silent`, `pytest tests/test_cache/ -v` y `ALLOWED_DIR=rag_lab/cache ./scripts/check-all.sh`.
