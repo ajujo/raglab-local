@@ -29,11 +29,11 @@ La documentacion tecnica extensa — especificaciones de mas de mil paginas, glo
 
 | Campo | Valor |
 |-------|-------|
-| Version | v1.19.1 |
+| Version | v1.22 |
 | Estado | Estable, en uso local controlado |
-| Tests | 1031 pasando |
+| Pruebas (`./scripts/check-all.sh`) | 1282 aprobadas, 1 omitida (requiere un servidor LLM) y 0 fallos |
 | Corpus | 610 chunks en produccion |
-| Python | 3.11 (conda env `rag-lab`) |
+| Python | 3.11 (entorno Conda `rag`) |
 | GPU recomendada | RTX 5090 (modo CPU disponible) |
 
 ---
@@ -42,8 +42,8 @@ La documentacion tecnica extensa — especificaciones de mas de mil paginas, glo
 
 ```bash
 # Crear y activar el entorno conda
-conda create -n rag-lab python=3.11
-conda activate rag-lab
+conda create -n rag python=3.11
+conda activate rag
 
 # Instalar el paquete en modo editable (incluye la entrada rag-lab en PATH)
 pip install -e .

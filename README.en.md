@@ -29,11 +29,11 @@ Large technical specifications — thousand-page standards, glossaries, appendic
 
 | Field | Value |
 |-------|-------|
-| Version | v1.19.1 |
+| Version | v1.22 |
 | Status | Stable, controlled local use |
-| Tests | 1031 passing |
+| Tests (`./scripts/check-all.sh`) | 1282 passed, 1 skipped (requires an LLM server), and 0 failures |
 | Corpus | 610 chunks in production |
-| Python | 3.11 (conda env `rag-lab`) |
+| Python | 3.11 (Conda environment `rag`) |
 | Recommended GPU | RTX 5090 (CPU mode available) |
 
 ---
@@ -42,8 +42,8 @@ Large technical specifications — thousand-page standards, glossaries, appendic
 
 ```bash
 # Create and activate the conda environment
-conda create -n rag-lab python=3.11
-conda activate rag-lab
+conda create -n rag python=3.11
+conda activate rag
 
 # Install in editable mode (registers the rag-lab CLI entry point)
 pip install -e .
