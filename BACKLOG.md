@@ -61,7 +61,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Objetivo:** Resolver la deuda de tipado `mypy` en `rag_lab/verification/pipeline.py` y verificar anotaciones de retorno en todo el subpaquete.
   - **Verificación:** `mypy rag_lab/verification/ --follow-imports=silent`, `pytest tests/test_verification/ -v` y `ALLOWED_DIR=rag_lab/verification ./scripts/check-all.sh`.
 
-- [ ] **B-10 — Tipado `mypy` y limpieza de estilo `ruff` en `rag_lab/chunking/`**
+- [x] **B-10 — Tipado `mypy` y limpieza de estilo `ruff` en `rag_lab/chunking/`**
   - **ALLOWED_DIR:** `rag_lab/chunking`
   - **Objetivo:** Corregir la deuda de tipado `mypy` en `parser.py` y `splitter.py` junto con las advertencias de estilo heredadas (`E741` nombres ambiguos como `l`).
   - **Verificación:** `mypy rag_lab/chunking/ --follow-imports=silent`, `pytest tests/test_chunking/ -v` y `ALLOWED_DIR=rag_lab/chunking ./scripts/check-all.sh`.
