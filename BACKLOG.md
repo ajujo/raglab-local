@@ -16,17 +16,17 @@ Tablero vivo único de tareas pendientes para el desarrollo y mantenimiento asis
 
 Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de menor a mayor complejidad.
 
-- [ ] **B-01 — Actualizar nota y comando de F3 en `FEATURE_MAP.md`**
+- [x] **B-01 — Actualizar nota y comando de F3 en `FEATURE_MAP.md`**
   - **ALLOWED_DIR:** `FEATURE_MAP.md`
   - **Objetivo:** Retirar la nota obsoleta que indica que `rag_lab/embedding/` carece de suite unitaria propia (ya existe `tests/test_embedding/test_encoder.py`) y actualizar la verificación de F3 a `pytest tests/test_embedding/ -v`.
   - **Verificación:** `ALLOWED_DIR=FEATURE_MAP.md ./scripts/check-all.sh` y revisar que la sección `F3` muestra `pytest tests/test_embedding/ -v`.
 
-- [ ] **B-02 — Sincronizar versión del paquete en `pyproject.toml`**
+- [x] **B-02 — Sincronizar versión del paquete en `pyproject.toml`**
   - **ALLOWED_DIR:** `pyproject.toml`
   - **Objetivo:** Actualizar `version = "1.5.1"` a `version = "1.22.0"` en `pyproject.toml` para reflejar el estado real de la versión del proyecto.
   - **Verificación:** `ALLOWED_DIR=pyproject.toml ./scripts/check-all.sh` y `python -c "import importlib.metadata as m; print(m.version('rag-lab'))"`.
 
-- [ ] **B-03 — Alinear documentación técnica en `docs/`**
+- [x] **B-03 — Alinear documentación técnica en `docs/`**
   - **ALLOWED_DIR:** `docs`
   - **Objetivo:** Actualizar `docs/PROJECT_STATUS.md`, `docs/ROADMAP.es.md`, `docs/INSTALLATION.es.md`, `docs/INSTALLATION.en.md`, `docs/API_REFERENCE.es.md` y `docs/V1.22_RELEVANCY_PLAN.md`: cambiar `conda activate rag-lab` por `conda activate rag`, retirar referencias obsoletas a `SparseStore`/`storage/sparse_index.json` y actualizar versión y conteo de tests a `v1.22` (P0-C cerrado).
   - **Verificación:** `ALLOWED_DIR=docs ./scripts/check-all.sh` y `grep -rn "conda activate rag-lab\|sparse_index\.json\|SparseStore" docs/PROJECT_STATUS.md docs/ROADMAP.es.md docs/INSTALLATION.es.md docs/INSTALLATION.en.md docs/API_REFERENCE.es.md docs/V1.22_RELEVANCY_PLAN.md` sin coincidencias activas.
@@ -41,7 +41,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Objetivo:** Añadir la cabecera YAML canónica (`doc_id`, `domain`, `source_type`, `language`, `version`) a los documentos SDMX en `corpus_referencia/` para habilitar filtrado por metadatos sin afectar el contenido.
   - **Verificación:** `rag-lab docs validate corpus_referencia/Notas_Tecnicas_SDMX_2.1.md --strict`, `rag-lab docs validate corpus_referencia/SDMX_Glossary_Test.md --strict` y `ALLOWED_DIR=corpus_referencia ./scripts/check-all.sh`.
 
-- [ ] **B-06 — Tipado estricto `mypy` en `rag_lab/performance/`**
+- [x] **B-06 — Tipado estricto `mypy` en `rag_lab/performance/`**
   - **ALLOWED_DIR:** `rag_lab/performance`
   - **Objetivo:** Añadir anotaciones de tipos completas en `timer.py` y `report.py` para eliminar las notas `annotation-unchecked` de `mypy`.
   - **Verificación:** `mypy rag_lab/performance/ --check-untyped-defs`, `pytest tests/test_performance/ -v` y `ALLOWED_DIR=rag_lab/performance ./scripts/check-all.sh`.
