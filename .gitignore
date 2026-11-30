@@ -53,7 +53,6 @@ data/query_cache.sqlite
 
 # Legacy sparse index (removed in v1.18.2 — SQLite BLOBs are canonical)
 storage/sparse_index.json
-CLAUDE.md
 
 # Local conda env snapshots
 environments/
@@ -68,3 +67,7 @@ data/*.sqlite-wal
 
 # Artefactos de ejecución (perfilado) — no versionar
 performance/metrics.json
+
+# Local agent tooling
+.claude/
+.hermes/
