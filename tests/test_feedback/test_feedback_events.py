@@ -66,6 +66,43 @@ def test_schema_table_exists(tmp_path):
     assert row is not None
 
 
+def test_opens_lazily_and_reopens_after_close(tmp_path):
+    db = tmp_path / "lazy_fb.sqlite"
+    store = FeedbackStore(db_path=db)
+
+    assert not db.exists()
+    try:
+        row_id = store.add(
+            "What is SDMX?",
+            chunk_id="c-lazy",
+            doc_id="doc-1",
+            rank=1,
+            feedback="relevant",
+        )
+        assert isinstance(row_id, int)
+        assert row_id >= 1
+
+        store.close()
+        rows = store.list()
+        s = store.stats()
+        deleted = store.clear()
+
+        assert len(rows) == 1
+        assert rows[0]["chunk_id"] == "c-lazy"
+        assert s["total_events"] == 1
+        assert deleted == 1
+    finally:
+        store.close()
+
+
+def test_ensure_open_raises_when_connection_unavailable(tmp_path, monkeypatch):
+    store = FeedbackStore(db_path=tmp_path / "broken_fb.sqlite")
+    monkeypatch.setattr(store, "initialize", lambda: None)
+
+    with pytest.raises(sqlite3.ProgrammingError, match="unavailable"):
+        store.list()
+
+
 # ---------------------------------------------------------------------------
 # 2. Add valid feedback
 # ---------------------------------------------------------------------------

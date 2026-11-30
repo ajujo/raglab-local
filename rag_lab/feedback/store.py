@@ -119,9 +119,14 @@ class FeedbackStore:
             self._conn.close()
             self._conn = None
 
-    def _ensure_open(self) -> None:
-        if self._conn is None:
+    def _ensure_open(self) -> sqlite3.Connection:
+        conn = self._conn
+        if conn is None:
             self.initialize()
+            conn = self._conn
+        if conn is None:
+            raise sqlite3.ProgrammingError("Feedback store connection is unavailable")
+        return conn
 
     # ------------------------------------------------------------------
     # Core API
@@ -151,12 +156,12 @@ class FeedbackStore:
                 f"Invalid feedback {feedback!r}. "
                 f"Valid values: {sorted(VALID_FEEDBACK)}"
             )
-        self._ensure_open()
+        conn = self._ensure_open()
         norm_q = _normalize_query(query_text)
         q_hash = make_query_hash(query_text)
         if not retrieval_config_hash:
             retrieval_config_hash = make_retrieval_config_hash()
-        cur = self._conn.execute(
+        cur = conn.execute(
             """
             INSERT INTO feedback_events (
                 query_text, query_hash, normalized_query,
@@ -174,8 +179,11 @@ class FeedbackStore:
                 retrieval_config_hash, user_note,
             ),
         )
-        self._conn.commit()
-        return cur.lastrowid
+        conn.commit()
+        row_id = cur.lastrowid
+        if row_id is None:
+            raise sqlite3.OperationalError("Failed to retrieve inserted feedback event id")
+        return row_id
 
     def list(
         self,
@@ -186,7 +194,7 @@ class FeedbackStore:
         limit: int = 100,
     ) -> List[dict]:
         """Return feedback events, most recent first."""
-        self._ensure_open()
+        conn = self._ensure_open()
         clauses = []
         params: list = []
         if query_hash is not None:
@@ -199,7 +207,7 @@ class FeedbackStore:
             clauses.append("feedback = ?")
             params.append(feedback)
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
-        rows = self._conn.execute(
+        rows = conn.execute(
             f"""
             SELECT id, created_at, query_text, query_hash, normalized_query,
                    chunk_id, doc_id, rank, feedback, rating, reason,
@@ -222,19 +230,19 @@ class FeedbackStore:
 
     def stats(self) -> dict:
         """Return aggregate counts by feedback type."""
-        self._ensure_open()
-        total = self._conn.execute(
+        conn = self._ensure_open()
+        total = conn.execute(
             "SELECT COUNT(*) FROM feedback_events"
         ).fetchone()[0]
-        rows = self._conn.execute(
+        rows = conn.execute(
             "SELECT feedback, COUNT(*) FROM feedback_events GROUP BY feedback ORDER BY feedback"
         ).fetchall()
         by_type = {r[0]: r[1] for r in rows}
 
-        unique_queries = self._conn.execute(
+        unique_queries = conn.execute(
             "SELECT COUNT(DISTINCT query_hash) FROM feedback_events"
         ).fetchone()[0]
-        unique_chunks = self._conn.execute(
+        unique_chunks = conn.execute(
             "SELECT COUNT(DISTINCT chunk_id) FROM feedback_events"
         ).fetchone()[0]
         return {
@@ -258,9 +266,9 @@ class FeedbackStore:
 
     def clear(self) -> int:
         """Delete all feedback events. Returns number of rows deleted."""
-        self._ensure_open()
-        cur = self._conn.execute("DELETE FROM feedback_events")
-        self._conn.commit()
+        conn = self._ensure_open()
+        cur = conn.execute("DELETE FROM feedback_events")
+        conn.commit()
         return cur.rowcount
 
 

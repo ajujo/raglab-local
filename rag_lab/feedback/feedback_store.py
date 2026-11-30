@@ -27,10 +27,10 @@ class FeedbackEntry:
         return asdict(self)
 
 
-def init_db(db_path: str = None) -> None:
+def init_db(db_path: Optional[str] = None) -> None:
     """Create the feedback table if it doesn't exist."""
-    db_path = db_path or str(FEEDBACK_DB_PATH)
-    conn = sqlite3.connect(db_path)
+    resolved_path = db_path or str(FEEDBACK_DB_PATH)
+    conn = sqlite3.connect(resolved_path)
     conn.execute("""
         CREATE TABLE IF NOT EXISTS feedback (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,12 +48,12 @@ def init_db(db_path: str = None) -> None:
     conn.close()
 
 
-def save_feedback(entry: FeedbackEntry, db_path: str = None) -> None:
+def save_feedback(entry: FeedbackEntry, db_path: Optional[str] = None) -> None:
     """Save a feedback entry to the database."""
-    db_path = db_path or str(FEEDBACK_DB_PATH)
-    init_db(db_path)
+    resolved_path = db_path or str(FEEDBACK_DB_PATH)
+    init_db(resolved_path)
 
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(resolved_path)
     conn.execute(
         """
         INSERT INTO feedback (question, rewritten_query, hyde_used, chunks_retrieved,
@@ -75,12 +75,12 @@ def save_feedback(entry: FeedbackEntry, db_path: str = None) -> None:
     conn.close()
 
 
-def load_feedback(db_path: str = None) -> List[FeedbackEntry]:
+def load_feedback(db_path: Optional[str] = None) -> List[FeedbackEntry]:
     """Load all feedback entries from the database."""
-    db_path = db_path or str(FEEDBACK_DB_PATH)
-    init_db(db_path)
+    resolved_path = db_path or str(FEEDBACK_DB_PATH)
+    init_db(resolved_path)
 
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(resolved_path)
     conn.row_factory = sqlite3.Row
     rows = conn.execute("SELECT * FROM feedback").fetchall()
     conn.close()
