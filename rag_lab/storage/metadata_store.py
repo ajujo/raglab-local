@@ -68,6 +68,7 @@ class MetadataStore:
         db_path: Optional[Path] = None,
         conn: Optional[sqlite3.Connection] = None,
     ):
+        self._conn: Optional[sqlite3.Connection]
         if conn is not None:
             self._conn = conn
             self._own_conn = False
@@ -77,10 +78,16 @@ class MetadataStore:
             self._conn = sqlite3.connect(str(self._db_path))
             self._own_conn = True
 
+    def _require_conn(self) -> sqlite3.Connection:
+        if self._conn is None:
+            raise sqlite3.ProgrammingError("MetadataStore connection is closed")
+        return self._conn
+
     def initialize(self) -> None:
-        self._conn.execute("PRAGMA foreign_keys = ON")
+        conn = self._require_conn()
+        conn.execute("PRAGMA foreign_keys = ON")
         if self._own_conn:
-            self._conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA journal_mode = WAL")
 
         for ddl in (
             _CREATE_SOURCES,
@@ -89,23 +96,24 @@ class MetadataStore:
             _CREATE_DOCUMENT_TAGS,
             _CREATE_CACHE_REVISION,
         ):
-            self._conn.execute(ddl)
+            conn.execute(ddl)
 
         # Seed the single revision row (idempotent)
-        self._conn.execute(
+        conn.execute(
             "INSERT OR IGNORE INTO cache_revision (key, value) VALUES ('retrieval', 0)"
         )
 
         self._migrate_doc_fields()
 
         if self._own_conn:
-            self._conn.commit()
+            conn.commit()
 
     def _migrate_doc_fields(self) -> None:
         """Idempotent migration: add document classification columns (v1.19)."""
+        conn = self._require_conn()
         existing = {
             row[1]
-            for row in self._conn.execute("PRAGMA table_info(documents)").fetchall()
+            for row in conn.execute("PRAGMA table_info(documents)").fetchall()
         }
         for col, definition in (
             ("domain", "TEXT DEFAULT ''"),
@@ -114,7 +122,7 @@ class MetadataStore:
             ("version", "TEXT DEFAULT ''"),
         ):
             if col not in existing:
-                self._conn.execute(
+                conn.execute(
                     f"ALTER TABLE documents ADD COLUMN {col} {definition}"
                 )
                 logger.info(f"MetadataStore: added column documents.{col}")
@@ -140,7 +148,8 @@ class MetadataStore:
         language: Optional[str] = None,
         version: Optional[str] = None,
     ) -> None:
-        self._conn.execute(
+        conn = self._require_conn()
+        conn.execute(
             """
             INSERT OR REPLACE INTO documents
             (doc_id, title, path, content_hash, source_id, status,
@@ -165,10 +174,11 @@ class MetadataStore:
             ),
         )
         if self._own_conn:
-            self._conn.commit()
+            conn.commit()
 
     def get_document(self, doc_id: str) -> Optional[dict]:
-        row = self._conn.execute(
+        conn = self._require_conn()
+        row = conn.execute(
             """
             SELECT doc_id, title, path, content_hash, source_id,
                    status, created_at, updated_at, ingested_at,
@@ -202,7 +212,8 @@ class MetadataStore:
         return doc
 
     def _chunks_table_exists(self) -> bool:
-        row = self._conn.execute(
+        conn = self._require_conn()
+        row = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='chunks'"
         ).fetchone()
         return row is not None
@@ -214,6 +225,7 @@ class MetadataStore:
         source_id: Optional[str] = None,
         status: Optional[str] = "active",
     ) -> List[dict]:
+        conn = self._require_conn()
         params: list = []
         where_clauses: list = []
 
@@ -243,7 +255,7 @@ class MetadataStore:
             chunk_join = ""
             chunk_col = "0 AS chunk_count"
 
-        rows = self._conn.execute(
+        rows = conn.execute(
             f"""
             SELECT d.doc_id, d.title, d.path, d.content_hash,
                    d.source_id, d.status,
@@ -293,21 +305,25 @@ class MetadataStore:
         return results
 
     def delete_document(self, doc_id: str) -> bool:
-        cursor = self._conn.execute(
+        conn = self._require_conn()
+        cursor = conn.execute(
             "DELETE FROM documents WHERE doc_id = ?", (doc_id,)
         )
         if cursor.rowcount > 0:
             self.bump_revision()
         elif self._own_conn:
-            self._conn.commit()
+            conn.commit()
         return cursor.rowcount > 0
 
     def count_documents(self, *, status: Optional[str] = "active") -> int:
+        conn = self._require_conn()
         if status is not None:
-            return self._conn.execute(
-                "SELECT COUNT(*) FROM documents WHERE status = ?", (status,)
-            ).fetchone()[0]
-        return self._conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
+            return int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM documents WHERE status = ?", (status,)
+                ).fetchone()[0]
+            )
+        return int(conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0])
 
     # ------------------------------------------------------------------
     # Cache-revision tracking
@@ -321,25 +337,27 @@ class MetadataStore:
         The revision is included in get_corpus_fingerprint() so that any cached
         retrieval result built on the old revision becomes a miss automatically.
         """
-        self._conn.execute(
+        conn = self._require_conn()
+        conn.execute(
             "UPDATE cache_revision "
             "SET value = value + 1, updated_at = datetime('now') "
             "WHERE key = 'retrieval'"
         )
         if self._own_conn:
-            self._conn.commit()
-        row = self._conn.execute(
+            conn.commit()
+        row = conn.execute(
             "SELECT value FROM cache_revision WHERE key = 'retrieval'"
         ).fetchone()
-        return row[0] if row else 0
+        return int(row[0]) if row else 0
 
     def get_revision(self) -> int:
         """Return the current retrieval cache revision (0 if table absent)."""
         try:
-            row = self._conn.execute(
+            conn = self._require_conn()
+            row = conn.execute(
                 "SELECT value FROM cache_revision WHERE key = 'retrieval'"
             ).fetchone()
-            return row[0] if row else 0
+            return int(row[0]) if row else 0
         except Exception:
             return 0
 
@@ -348,40 +366,49 @@ class MetadataStore:
     # ------------------------------------------------------------------
 
     def get_or_create_tag(self, name: str) -> int:
-        row = self._conn.execute(
+        conn = self._require_conn()
+        row = conn.execute(
             "SELECT tag_id FROM tags WHERE name = ?", (name,)
         ).fetchone()
         if row:
-            return row[0]
-        cursor = self._conn.execute(
+            return int(row[0])
+        cursor = conn.execute(
             "INSERT INTO tags (name) VALUES (?)", (name,)
         )
         if self._own_conn:
-            self._conn.commit()
-        return cursor.lastrowid
+            conn.commit()
+        tag_id = cursor.lastrowid
+        if tag_id is None:
+            raise sqlite3.OperationalError(
+                f"Failed to retrieve inserted tag_id for {name!r}"
+            )
+        return tag_id
 
     def assign_tag(self, doc_id: str, tag_name: str) -> None:
+        conn = self._require_conn()
         tag_id = self.get_or_create_tag(tag_name)
-        self._conn.execute(
+        conn.execute(
             "INSERT OR IGNORE INTO document_tags (doc_id, tag_id) VALUES (?, ?)",
             (doc_id, tag_id),
         )
         self.bump_revision()
 
     def unassign_tag(self, doc_id: str, tag_name: str) -> None:
-        row = self._conn.execute(
+        conn = self._require_conn()
+        row = conn.execute(
             "SELECT tag_id FROM tags WHERE name = ?", (tag_name,)
         ).fetchone()
         if row is None:
             return
-        self._conn.execute(
+        conn.execute(
             "DELETE FROM document_tags WHERE doc_id = ? AND tag_id = ?",
             (doc_id, row[0]),
         )
         self.bump_revision()
 
     def get_tags_for_doc(self, doc_id: str) -> List[str]:
-        rows = self._conn.execute(
+        conn = self._require_conn()
+        rows = conn.execute(
             """
             SELECT t.name FROM tags t
             JOIN document_tags dt ON t.tag_id = dt.tag_id
@@ -393,7 +420,8 @@ class MetadataStore:
         return [r[0] for r in rows]
 
     def list_tags(self) -> List[dict]:
-        rows = self._conn.execute(
+        conn = self._require_conn()
+        rows = conn.execute(
             """
             SELECT t.tag_id, t.name, COUNT(dt.doc_id) AS doc_count
             FROM tags t
@@ -405,23 +433,25 @@ class MetadataStore:
         return [{"tag_id": r[0], "name": r[1], "doc_count": r[2]} for r in rows]
 
     def rename_tag(self, old_name: str, new_name: str) -> bool:
-        cursor = self._conn.execute(
+        conn = self._require_conn()
+        cursor = conn.execute(
             "UPDATE tags SET name = ? WHERE name = ?", (new_name, old_name)
         )
         if cursor.rowcount > 0:
             self.bump_revision()
         elif self._own_conn:
-            self._conn.commit()
+            conn.commit()
         return cursor.rowcount > 0
 
     def delete_tag(self, name: str) -> bool:
-        cursor = self._conn.execute(
+        conn = self._require_conn()
+        cursor = conn.execute(
             "DELETE FROM tags WHERE name = ?", (name,)
         )
         if cursor.rowcount > 0:
             self.bump_revision()
         elif self._own_conn:
-            self._conn.commit()
+            conn.commit()
         return cursor.rowcount > 0
 
     # ------------------------------------------------------------------
@@ -436,7 +466,8 @@ class MetadataStore:
         description: Optional[str] = None,
         url: Optional[str] = None,
     ) -> None:
-        self._conn.execute(
+        conn = self._require_conn()
+        conn.execute(
             """
             INSERT OR REPLACE INTO sources (source_id, name, description, url)
             VALUES (?, ?, ?, ?)
@@ -444,10 +475,11 @@ class MetadataStore:
             (source_id, name, description, url),
         )
         if self._own_conn:
-            self._conn.commit()
+            conn.commit()
 
     def list_sources(self) -> List[dict]:
-        rows = self._conn.execute(
+        conn = self._require_conn()
+        rows = conn.execute(
             """
             SELECT s.source_id, s.name, s.description, s.url, s.created_at,
                    COUNT(d.doc_id) AS doc_count
@@ -474,6 +506,6 @@ class MetadataStore:
     # ------------------------------------------------------------------
 
     def close(self) -> None:
-        if self._own_conn and self._conn:
+        if self._own_conn and self._conn is not None:
             self._conn.close()
             self._conn = None

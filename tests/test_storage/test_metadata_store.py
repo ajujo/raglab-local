@@ -306,3 +306,45 @@ class TestSharedConnection:
         assert row is not None
         assert row[0] == "Shared"
         conn.close()
+
+    def test_operations_after_close_raise_programming_error(self, tmp_path):
+        store = _fresh_store(tmp_path)
+        store.close()
+        store.close()
+        assert store._conn is None
+
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            store.get_document("doc1")
+
+        assert store.get_revision() == 0
+
+    def test_get_or_create_tag_returns_int_and_raises_on_missing_lastrowid(self, tmp_path, monkeypatch):
+        store = _fresh_store(tmp_path)
+        real_conn = store._conn
+        try:
+            first_id = store.get_or_create_tag("new_tag")
+            second_id = store.get_or_create_tag("new_tag")
+            assert isinstance(first_id, int)
+            assert first_id == second_id
+
+            class FakeCursor:
+                lastrowid = None
+
+            class FakeConn:
+                def execute(self, sql, params=()):
+                    if sql.startswith("SELECT"):
+                        return type("R", (), {"fetchone": staticmethod(lambda: None)})()
+                    return FakeCursor()
+
+                def commit(self):
+                    return None
+
+                def close(self):
+                    return None
+
+            monkeypatch.setattr(store, "_conn", FakeConn())
+            with pytest.raises(sqlite3.OperationalError, match="tag_id"):
+                store.get_or_create_tag("broken_tag")
+        finally:
+            if real_conn is not None:
+                real_conn.close()
