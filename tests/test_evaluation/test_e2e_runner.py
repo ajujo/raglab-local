@@ -125,6 +125,28 @@ class TestEvalRunnerSingle:
         result = runner.run_single(_make_sample())
         assert result.error is None
 
+    def test_run_single_deduplicates_missing_and_repeated_chunk_ids(self):
+        sample = _make_sample()
+        first_unkeyed = {"text": "First chunk without an ID"}
+        second_unkeyed = {"chunk_id": None, "text": "Second chunk without an ID"}
+        first_keyed = _mock_chunk()
+        second_keyed = {**first_keyed, "text": "Another copy of the same chunk"}
+
+        with (
+            patch(
+                "rag_lab.evaluation.e2e_runner.hybrid_search",
+                return_value=[first_unkeyed, first_keyed, second_unkeyed, second_keyed],
+            ),
+            patch("rag_lab.evaluation.e2e_runner.rerank", return_value=[]) as rerank,
+        ):
+            runner = EvalRunner()
+            result = runner.run_single(sample)
+
+        assert result.error is None
+        rerank.assert_called_once_with(
+            sample.question, [first_unkeyed, first_keyed], top_k=runner.rerank_top_k, device=runner.rerank_device
+        )
+
     def test_run_single_captures_error_on_llm_failure(self):
         with patch("rag_lab.evaluation.e2e_runner.generate_response") as gr:
             gr.side_effect = Exception("LLM timeout")
