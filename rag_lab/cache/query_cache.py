@@ -126,9 +126,14 @@ class QueryCache:
             self._conn.close()
             self._conn = None
 
-    def _ensure_open(self) -> None:
-        if self._conn is None:
+    def _ensure_open(self) -> sqlite3.Connection:
+        conn = self._conn
+        if conn is None:
             self.initialize()
+            conn = self._conn
+        if conn is None:
+            raise sqlite3.ProgrammingError("Query cache connection is unavailable")
+        return conn
 
     # ------------------------------------------------------------------
     # Core API
@@ -140,9 +145,9 @@ class QueryCache:
         Returns None on any miss (key absent, corpus changed, or TTL expired).
         Updates hit_count and last_accessed_at on a hit.
         """
-        self._ensure_open()
+        conn = self._ensure_open()
         now = int(time.time())
-        row = self._conn.execute(
+        row = conn.execute(
             "SELECT result_json, corpus_fp, created_at FROM query_cache WHERE cache_key = ?",
             (cache_key,),
         ).fetchone()
@@ -157,12 +162,12 @@ class QueryCache:
         if QUERY_CACHE_TTL_SECONDS > 0 and (now - created_at) >= QUERY_CACHE_TTL_SECONDS:
             return None
 
-        self._conn.execute(
+        conn.execute(
             "UPDATE query_cache SET hit_count = hit_count + 1, last_accessed_at = ? "
             "WHERE cache_key = ?",
             (now, cache_key),
         )
-        self._conn.commit()
+        conn.commit()
         return json.loads(result_json)
 
     def set(
@@ -173,9 +178,9 @@ class QueryCache:
         query_norm: str = "",
     ) -> None:
         """Store retrieval results under the given key."""
-        self._ensure_open()
+        conn = self._ensure_open()
         now = int(time.time())
-        self._conn.execute(
+        conn.execute(
             """
             INSERT OR REPLACE INTO query_cache
                 (cache_key, corpus_fp, created_at, last_accessed_at, hit_count, query_norm, result_json)
@@ -183,40 +188,40 @@ class QueryCache:
             """,
             (cache_key, corpus_fp, now, now, query_norm, json.dumps(results)),
         )
-        self._conn.commit()
+        conn.commit()
 
     def invalidate(self, cache_key: str) -> bool:
         """Remove a single entry. Returns True if it existed."""
-        self._ensure_open()
-        cur = self._conn.execute(
+        conn = self._ensure_open()
+        cur = conn.execute(
             "DELETE FROM query_cache WHERE cache_key = ?", (cache_key,)
         )
-        self._conn.commit()
+        conn.commit()
         return cur.rowcount > 0
 
     def clear(self) -> int:
         """Remove all entries. Returns number of rows deleted."""
-        self._ensure_open()
-        cur = self._conn.execute("DELETE FROM query_cache")
-        self._conn.commit()
+        conn = self._ensure_open()
+        cur = conn.execute("DELETE FROM query_cache")
+        conn.commit()
         return cur.rowcount
 
     def vacuum(self) -> None:
         """Remove expired or stale entries, then VACUUM the DB."""
-        self._ensure_open()
+        conn = self._ensure_open()
         now = int(time.time())
         if QUERY_CACHE_TTL_SECONDS > 0:
-            self._conn.execute(
+            conn.execute(
                 "DELETE FROM query_cache WHERE ? - created_at >= ?",
                 (now, QUERY_CACHE_TTL_SECONDS),
             )
-        self._conn.commit()
-        self._conn.execute("VACUUM")
+        conn.commit()
+        conn.execute("VACUUM")
 
     def stats(self) -> dict:
         """Return summary statistics for the cache."""
-        self._ensure_open()
-        row = self._conn.execute(
+        conn = self._ensure_open()
+        row = conn.execute(
             """
             SELECT
                 COUNT(*) AS total_entries,
@@ -240,8 +245,8 @@ class QueryCache:
 
     def inspect(self, cache_key: str) -> Optional[dict]:
         """Return metadata for one entry (without the full result payload)."""
-        self._ensure_open()
-        row = self._conn.execute(
+        conn = self._ensure_open()
+        row = conn.execute(
             """
             SELECT cache_key, corpus_fp, created_at, last_accessed_at, hit_count, query_norm
             FROM query_cache WHERE cache_key = ?

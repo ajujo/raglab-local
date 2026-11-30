@@ -132,6 +132,19 @@ class TestMakeCacheKey:
 # ---------------------------------------------------------------------------
 
 class TestQueryCacheCRUD:
+    def test_opens_lazily_and_reopens_after_close(self, tmp_path):
+        db_path = tmp_path / "cache.sqlite"
+        cache = QueryCache(db_path=db_path)
+        chunks = _fake_chunks()
+
+        assert not db_path.exists()
+        try:
+            cache.set("key", "fp", chunks)
+            cache.close()
+            assert cache.get("key", "fp") == chunks
+        finally:
+            cache.close()
+
     def test_miss_returns_none(self, tmp_path):
         cache = _make_cache(tmp_path)
         assert cache.get("nonexistent_key", "fp") is None
