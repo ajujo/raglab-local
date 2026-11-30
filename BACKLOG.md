@@ -56,7 +56,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Objetivo:** Resolver la deuda de tipado `mypy` en `rag_lab/embedding/encoder.py` (tipos de modelo cargado, dispositivos y retornos denso/disperso).
   - **Verificación:** `mypy rag_lab/embedding/ --follow-imports=silent`, `pytest tests/test_embedding/ -v` y `ALLOWED_DIR=rag_lab/embedding ./scripts/check-all.sh`.
 
-- [ ] **B-09 — Tipado estricto `mypy` en `rag_lab/verification/`**
+- [x] **B-09 — Tipado estricto `mypy` en `rag_lab/verification/`**
   - **ALLOWED_DIR:** `rag_lab/verification`
   - **Objetivo:** Resolver la deuda de tipado `mypy` en `rag_lab/verification/pipeline.py` y verificar anotaciones de retorno en todo el subpaquete.
   - **Verificación:** `mypy rag_lab/verification/ --follow-imports=silent`, `pytest tests/test_verification/ -v` y `ALLOWED_DIR=rag_lab/verification ./scripts/check-all.sh`.
