@@ -29,16 +29,26 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - [ ] `ALLOWED_DIR=rag_lab/evaluation ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
   - **Evidencia / Bloqueo:** Pendiente.
 
-- [ ] **B-13 — Tipado estricto `mypy` en `rag_lab/storage/`**
-  - **Estado:** `TODO`
-  - **Rama:** `—` *(usar `feat/B-13` o `bot/B-13`)*
+- [x] **B-13 — Tipado estricto `mypy` en `rag_lab/storage/`**
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-13` *(commit `44047a7`)*
   - **ALLOWED_DIR:** `rag_lab/storage`
   - **Objetivo:** Corregir la deuda de tipado `mypy` en `docstore.py`, `fts_store.py`, `metadata_store.py` y `vector_store.py` (manejo explícito de `self._conn` y tipos de retorno) y retirar sus overrides en `pyproject.toml` si aplica.
   - **Criterios de aceptación:**
-    - [ ] `mypy rag_lab/storage/ --follow-imports=silent` termina con código `0`.
-    - [ ] `pytest tests/test_storage/ -v` pasa al 100% en CPU (`exit code 0`).
-    - [ ] `ALLOWED_DIR=rag_lab/storage ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
-  - **Evidencia / Bloqueo:** Pendiente.
+    - [x] `mypy rag_lab/storage/ --follow-imports=silent` termina con código `0`.
+    - [x] `pytest tests/test_storage/ -v` pasa al 100% en CPU (`exit code 0`).
+    - [x] `ALLOWED_DIR=rag_lab/storage ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
+  - **Evidencia / Bloqueo:** Overrides en `pyproject.toml` diferidos a `G-05` para respetar `ALLOWED_DIR=rag_lab/storage`; verificado sin overrides mediante `--config-file /dev/null --no-implicit-optional --check-untyped-defs`. Auditoría `interrogate` sobre `p1-f1-cache-v2..HEAD`: sin hallazgos verificados. Comandos tras la última edición de código y tests:
+
+    | Comando | Salida relevante | Código |
+    | --- | --- | --- |
+    | `/Users/ajujo/miniconda3/envs/rag/bin/mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --no-implicit-optional --check-untyped-defs --warn-unused-ignores --warn-redundant-casts --follow-imports=silent rag_lab/storage/` | `Success: no issues found in 5 source files` | `0` |
+    | `/Users/ajujo/miniconda3/envs/rag/bin/mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --no-implicit-optional --check-untyped-defs --warn-unused-ignores --warn-redundant-casts rag_lab/storage/` | `Success: no issues found in 5 source files` | `0` |
+    | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/storage/ --follow-imports=silent` | `Success: no issues found in 5 source files` | `0` |
+    | `HF_HOME=/tmp/rag_lab_hf_empty HF_HUB_CACHE=/tmp/rag_lab_hf_empty/hub PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Users/ajujo/miniconda3/envs/rag/bin/python -B -m pytest --noconftest -p no:cacheprovider tests/test_storage/ -v` | `116 passed in 4.02s` | `0` |
+    | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_storage/ tests/test_cli/test_store_isolation_guard.py -v` | `128 passed in 5.07s` | `0` |
+    | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_maintenance/test_reconcile_v2.py tests/test_ingest/test_versioning_p0.py -v` | `22 passed in 5.13s` | `0` |
+    | `ALLOWED_DIR=rag_lab/storage ./scripts/check-all.sh` | `[PASS]` alcance, secretos, `compileall`, `ruff check`, `ruff format --check`, `mypy rag_lab` (`86 source files`) y `pytest` (`1298 passed, 1 skipped` en `92.89s`), `Fallos: 0` | `0` |
 
 - [ ] **B-14 — Tipado estricto `mypy` en `rag_lab/retrieval/`**
   - **Estado:** `TODO`
