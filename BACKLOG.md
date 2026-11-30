@@ -36,7 +36,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Objetivo:** Corregir `conda activate rag-lab` por `conda activate rag` y sincronizar la versión actual (`v1.22`) y el conteo de tests en los tres READMEs.
   - **Verificación:** `ALLOWED_DIR=README.md,README.es.md,README.en.md ./scripts/check-all.sh`.
 
-- [ ] **B-05 — Añadir frontmatter YAML canónico al corpus SDMX**
+- [X] **B-05 — Añadir frontmatter YAML canónico al corpus SDMX**
   - **ALLOWED_DIR:** `corpus_referencia`
   - **Objetivo:** Añadir la cabecera YAML canónica (`doc_id`, `domain`, `source_type`, `language`, `version`) a los documentos SDMX en `corpus_referencia/` para habilitar filtrado por metadatos sin afectar el contenido.
   - **Verificación:** `rag-lab docs validate corpus_referencia/Notas_Tecnicas_SDMX_2.1.md --strict`, `rag-lab docs validate corpus_referencia/SDMX_Glossary_Test.md --strict` y `ALLOWED_DIR=corpus_referencia ./scripts/check-all.sh`.
