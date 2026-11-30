@@ -3,6 +3,10 @@
 Mapa operativo de features, límites de módulos y verificación para trabajo con agentes autónomos.
 Basado estrictamente en el código actual de `rag_lab/`, `scripts/` y `tests/`.
 
+- **Reglas globales y flujo `pstack`:** [AGENTS.md](AGENTS.md)
+- **Tablero vivo de tickets:** [BACKLOG.md](BACKLOG.md)
+- **Zonas prohibidas (no leer, escribir, abrir en tests ni versionar):** `storage/`, `data/`, `.env`, `rag_lab/feedback/feedback.db`, `performance/metrics.json` y `rag_lab.log`.
+
 ---
 
 ## 1. Entorno local y arranque
@@ -56,6 +60,8 @@ pytest tests/integration/ -v
 ```
 
 > **Aislamiento de producción:** `tests/conftest.py` copia `storage/` y `data/` a un directorio temporal por sesión, parchea 44 bindings de ruta (`_PATH_BINDINGS`) y verifica los hashes SHA-256 de los ficheros de producción al terminar. Ningún test debe abrir `storage/docstore.sqlite`, `storage/chroma_db/`, `storage/doc_manager.db` ni `data/query_cache.sqlite` directamente.
+>
+> **Regla binaria de cierre por feature (`F1`–`F13`):** Una feature o ticket solo pasa verificación si `./scripts/check-all.sh` (cuando exista en la rama; en caso contrario el conjunto `compileall` + `ruff` + `mypy` + `pytest` en CPU indicado en [AGENTS.md](AGENTS.md)) y todos los comandos exactos listados en la feature terminan con código de salida `0`, sin cambios fuera de `Carpeta(s) permitida(s)` + `tests/`.
 
 ---
 
