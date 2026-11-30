@@ -102,9 +102,8 @@ pytest tests/integration/ -v
 - **Pasos exactos de verificación:**
   ```bash
   python -c "import rag_lab.embedding.encoder as e; e.reset_embedding_cache()"
-  pytest tests/test_retrieval/test_hybrid_search.py -v
+  pytest tests/test_embedding/ -v
   ```
-  > Nota: carece de suite unitaria propia en `tests/test_embedding/`; la validación actual depende de mocks en `tests/test_retrieval/` y `tests/test_ingest/`.
 
 ### F4. Almacenamiento multi-store (ChromaDB, DocStore SQLite, FTS5, MetadataStore)
 - **Carpeta(s) permitida(s):** `rag_lab/storage/`, `tests/test_storage/`
