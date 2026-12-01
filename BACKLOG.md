@@ -21,109 +21,9 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 ### Oleada 3 — Candado de calidad (G-05)
 
 > **Estrategia de paralelización (`G-05`, cero solapamiento de archivos):**
-> - **Ronda 1 (paralelo):** `B-29`, `B-32`, `B-33`, `B-34` (OpenBot) + `B-30`, `B-31` (Antigravity Hydrogen)
+> - ~~**Ronda 1 (paralelo):**~~ `B-29`, `B-32`, `B-33`, `B-34` (OpenBot) + `B-30`, `B-31` (Antigravity Hydrogen) *(completada)*
 > - **Ronda 2 (tras merge de `B-29`):** `B-35` (Antigravity Hydrogen)
 > - **Ronda 3 (cierre tras merge de `B-29`–`B-35`):** `B-36` (Antigravity Hydrogen)
-
-- [ ] **B-29 — Overload de `hybrid_search` y limpieza `F401` en `retrieval`, `cache`, `storage`, `verification` y `evaluation` (`G-05`, 1/8)**
-  - **Estado:** `TODO`
-  - **Rama:** `bot/b-29`
-  - **ALLOWED_DIR:** `rag_lab/retrieval,rag_lab/cache,rag_lab/storage,rag_lab/verification,rag_lab/evaluation`
-  - **Dependencias:** Ninguna (Ronda 1)
-  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
-  - **Objetivo:** Añadir `@overload` para `_return_stats: Literal[True]` → `tuple[List[dict], _SearchStats]` antes del overload genérico `_return_stats: bool = False` en `rag_lab/retrieval/hybrid_search.py`, y eliminar los 26 avisos `F401` en los 12 archivos afectados de `rag_lab/retrieval/`, `rag_lab/cache/`, `rag_lab/storage/`, `rag_lab/verification/` y `rag_lab/evaluation/`, conservando `QUERY_CACHE_TTL_SECONDS` en `rag_lab/cache/query_cache.py` (usado y parcheado en tests). No modificar `tests/`.
-  - **Criterios de aceptación:**
-    - `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/retrieval rag_lab/cache rag_lab/storage rag_lab/verification rag_lab/evaluation` → `exit code 0`.
-    - `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/retrieval rag_lab/cache rag_lab/storage rag_lab/verification rag_lab/evaluation` → `exit code 0` (sin nuevos `# type: ignore`).
-    - `pytest tests/test_retrieval/ tests/test_cache/ tests/test_storage/ tests/test_verification/ tests/test_evaluation/ -q` → `exit code 0`.
-    - `git diff --name-only` no contiene ningún archivo bajo `tests/`.
-    - `ALLOWED_DIR="rag_lab/retrieval,rag_lab/cache,rag_lab/storage,rag_lab/verification,rag_lab/evaluation" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-
-- [ ] **B-30 — Tipado `mypy` y limpieza `ruff` en `rag_lab/ingest/` (`G-05`, 2/8)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-30`
-  - **ALLOWED_DIR:** `rag_lab/ingest`
-  - **Dependencias:** Ninguna (Ronda 1)
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
-  - **Objetivo:** Corregir los 5 errores `mypy` en `rag_lab/ingest/transaction.py` (`params: list[Any]`, `self._handle: Optional[VersionHandle] = None`, `__exit__ -> Literal[False]`, narrowing de `self.run_id`) sin añadir `# type: ignore`, y corregir los 2 avisos `ruff` (`E713` en `rag_lab/ingest/cleaner.py`, `F401` en `rag_lab/ingest/transaction.py`). No modificar `tests/`.
-  - **Criterios de aceptación:**
-    - `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/ingest` → `exit code 0`.
-    - `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/ingest` → `exit code 0` (sin nuevos `# type: ignore`).
-    - `pytest tests/test_ingest/ -v` → `exit code 0`.
-    - `git diff --name-only` no contiene ningún archivo bajo `tests/`.
-    - `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-  - **Evidencia:**
-
-    | Verificación | Comando | Salida relevante | Exit code |
-    | :--- | :--- | :--- | :---: |
-    | `ruff` | `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/ingest` | `All checks passed!` | `0` |
-    | `mypy` | `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/ingest` | `Success: no issues found in 11 source files` | `0` |
-    | `pytest` | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_ingest/ -v` | `332 passed in 28.71s` | `0` |
-    | `git diff` | `git diff --name-only` | `rag_lab/ingest/cleaner.py`, `rag_lab/ingest/transaction.py` (sin `tests/`) | `0` |
-    | `check-all.sh` | `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` | `1367 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
-
-- [ ] **B-31 — Tipado `mypy` y limpieza `ruff` en entrypoints CLI, `doctor.py` y `logging_config.py` (`G-05`, 3/8)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-31`
-  - **ALLOWED_DIR:** `rag_lab/cli.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/doctor.py,rag_lab/logging_config.py`
-  - **Dependencias:** Ninguna (Ronda 1)
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
-  - **Objetivo:** Corregir los 17 errores `mypy` y 23 avisos `ruff` en `cli.py`, `cli_docs.py`, `cli_eval.py`, `cli_ingest.py`, `doctor.py` y `logging_config.py`: preservar compatibilidad con mocks en tests (`mock_ds._conn` / `mock_vs._collection`) mediante narrowing local (`conn = ds._conn; if conn is None: raise RuntimeError(...)`) en lugar de sustituir por `ds._require_conn()`, usar `Sequence[tuple[str, ...]]` en `_render_table` de `cli_ingest.py`, tipar `n_errs: int | str` en `cli_eval.py` y `handlers: list[logging.Handler]` en `logging_config.py`, y limpiar `F401`/`F541`/`E741`. No modificar `tests/`.
-  - **Criterios de aceptación:**
-    - `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/cli.py rag_lab/cli_docs.py rag_lab/cli_eval.py rag_lab/cli_ingest.py rag_lab/doctor.py rag_lab/logging_config.py` → `exit code 0`.
-    - `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/cli.py rag_lab/cli_docs.py rag_lab/cli_eval.py rag_lab/cli_ingest.py rag_lab/doctor.py rag_lab/logging_config.py` → `exit code 0` (sin nuevos `# type: ignore`).
-    - `pytest tests/test_cli/ tests/test_evaluation/test_cli_eval.py -v` → `exit code 0`.
-    - `git diff --name-only` no contiene ningún archivo bajo `tests/`.
-    - `ALLOWED_DIR="rag_lab/cli.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/doctor.py,rag_lab/logging_config.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-  - **Evidencia:**
-
-    | Verificación | Comando | Salida relevante | Exit code |
-    | :--- | :--- | :--- | :---: |
-    | `ruff` | `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/cli.py rag_lab/cli_docs.py rag_lab/cli_eval.py rag_lab/cli_ingest.py rag_lab/doctor.py rag_lab/logging_config.py` | `All checks passed!` | `0` |
-    | `mypy` | `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores --follow-imports=silent rag_lab/cli.py rag_lab/cli_docs.py rag_lab/cli_eval.py rag_lab/cli_ingest.py rag_lab/doctor.py rag_lab/logging_config.py` | `Success: no issues found in 6 source files` | `0` |
-    | `pytest` | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_cli/ tests/test_evaluation/test_cli_eval.py -v` | `103 passed, 1 warning in 43.61s` | `0` |
-    | `git diff` | `git diff --name-only` | `rag_lab/cli.py`, `rag_lab/cli_docs.py`, `rag_lab/cli_eval.py`, `rag_lab/cli_ingest.py`, `rag_lab/doctor.py`, `rag_lab/logging_config.py` (sin `tests/`) | `0` |
-    | `check-all.sh` | `ALLOWED_DIR="rag_lab/cli.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/doctor.py,rag_lab/logging_config.py" ./scripts/check-all.sh` | `1367 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
-
-- [ ] **B-32 — Limpieza `ruff` en `rag_lab/maintenance/` y `scripts/` (`G-05`, 4/8)**
-  - **Estado:** `TODO`
-  - **Rama:** `bot/b-32`
-  - **ALLOWED_DIR:** `rag_lab/maintenance,scripts`
-  - **Dependencias:** Ninguna (Ronda 1)
-  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
-  - **Objetivo:** Eliminar los 28 avisos `ruff` (`F401`, `F541`, `F841`) en `rag_lab/maintenance/` (`diagnose.py`, `hnsw_profiles.py`, `migrate_to_v2.py`, `reconcile.py`) y `scripts/` (`audit_answer_verifier.py`, `ragas_diagnose.py`). No modificar `tests/`.
-  - **Criterios de aceptación:**
-    - `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/maintenance scripts` → `exit code 0`.
-    - `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/maintenance` → `exit code 0`.
-    - `pytest tests/test_maintenance/ tests/test_cli/test_audit_script.py -v` y `python scripts/audit_answer_verifier.py --dry-run` → `exit code 0`.
-    - `git diff --name-only` no contiene ningún archivo bajo `tests/`.
-    - `ALLOWED_DIR="rag_lab/maintenance,scripts" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-
-- [ ] **B-33 — Limpieza `ruff` en `tests/test_ingest/` (`G-05`, 5/8)**
-  - **Estado:** `TODO`
-  - **Rama:** `bot/b-33`
-  - **ALLOWED_DIR:** `tests/test_ingest`
-  - **Dependencias:** Ninguna (Ronda 1)
-  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
-  - **Objetivo:** Eliminar los 66 avisos `ruff` (`E702`, `F401`, `F841`, `E741`) en los 11 archivos de `tests/test_ingest/`, sustituyendo `try: import yaml` en `tests/test_ingest/test_validation.py:183` por `importlib.util.find_spec("yaml") is not None` para conservar la comprobación de disponibilidad. No tocar archivos fuera de `tests/test_ingest/`.
-  - **Criterios de aceptación:**
-    - `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F tests/test_ingest` → `exit code 0`.
-    - `pytest tests/test_ingest/ -q` → `exit code 0`.
-    - `git diff --name-only` solo lista archivos bajo `tests/test_ingest/`.
-    - `ALLOWED_DIR="tests/test_ingest" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-
-- [ ] **B-34 — Limpieza `ruff` en el resto de `tests/` excluyendo `tests/test_ingest/` (`G-05`, 6/8)**
-  - **Estado:** `TODO`
-  - **Rama:** `bot/b-34`
-  - **ALLOWED_DIR:** `tests` *(excluyendo `tests/test_ingest/`)*
-  - **Dependencias:** Ninguna (Ronda 1)
-  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
-  - **Objetivo:** Eliminar los 92 avisos `ruff` (`F401`, `E712`, `F841`, `E741`) en los 35 archivos afectados del resto de `tests/` (`tests/integration/`, `tests/test_benchmark/`, `tests/test_cache/`, `tests/test_cli/`, `tests/test_evaluation/`, `tests/test_feedback/`, `tests/test_maintenance/`, `tests/test_retrieval/`, `tests/test_storage/`, `tests/test_utils/`, `tests/test_verification/`, `tests/test_fase0_regressions.py`). Prohibido editar archivos bajo `tests/test_ingest/`.
-  - **Criterios de aceptación:**
-    - `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F --exclude tests/test_ingest tests` → `exit code 0`.
-    - `pytest tests/ --ignore=tests/integration -q` → `exit code 0`.
-    - `git diff --name-only` solo lista archivos bajo `tests/` y ningún archivo bajo `tests/test_ingest/`.
-    - `ALLOWED_DIR="tests" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
 
 - [ ] **B-35 — Tipado `mypy` y limpieza `ruff` en `rag_lab/benchmark/` (`G-05`, 7/8)**
   - **Estado:** `TODO`
@@ -203,6 +103,12 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-34 — Limpieza `ruff` en el resto de `tests/` excluyendo `tests/test_ingest/` (`G-05`, 6/8)** (`Estado: DONE`, `25a15b5`, merge `f489e87`) — eliminados avisos `ruff` (`F401`, `E712`, `F841`, `E741`) en 34 archivos del resto de `tests/` sin tocar `tests/test_ingest/`.
+- [x] **B-33 — Limpieza `ruff` en `tests/test_ingest/` (`G-05`, 5/8)** (`Estado: DONE`, `9933f8b`, merge `82e8a8a`) — eliminados avisos `ruff` (`E702`, `F401`, `F841`, `E741`) en 12 archivos de `tests/test_ingest/`, sustituyendo `try: import yaml` por `importlib.util.find_spec("yaml") is not None`.
+- [x] **B-32 — Limpieza `ruff` en `rag_lab/maintenance/` y `scripts/` (`G-05`, 4/8)** (`Estado: DONE`, `2abab07`) — eliminados avisos `ruff` (`F401`, `F541`, `F841`) en `rag_lab/maintenance/` (`diagnose.py`, `hnsw_profiles.py`, `migrate_to_v2.py`, `reconcile.py`) y `scripts/` (`audit_answer_verifier.py`, `ragas_diagnose.py`).
+- [x] **B-31 — Tipado `mypy` y limpieza `ruff` en entrypoints CLI, `doctor.py` y `logging_config.py` (`G-05`, 3/8)** (`Estado: DONE`, `30f77e3`, merge `e55a957`) — corregidos los 17 errores `mypy` y 23 avisos `ruff` en `cli.py`, `cli_docs.py`, `cli_eval.py`, `cli_ingest.py`, `doctor.py` y `logging_config.py` preservando compatibilidad con mocks mediante narrowing local; verificado con `ruff check`, `mypy --follow-imports=silent` (`0` errores), `pytest tests/test_cli/ tests/test_evaluation/test_cli_eval.py -v` (`103 passed`) y `check-all.sh` (`1367 passed, 1 skipped`, `Fallos: 0`).
+- [x] **B-30 — Tipado `mypy` y limpieza `ruff` en `rag_lab/ingest/` (`G-05`, 2/8)** (`Estado: DONE`, merge `4488bf3`) — corregidos los 5 errores `mypy` en `rag_lab/ingest/transaction.py` y los 2 avisos `ruff` (`E713` en `cleaner.py`, `F401` en `transaction.py`); verificado con `ruff check`, `mypy` (`0` errores), `pytest tests/test_ingest/ -v` (`332 passed`) y `check-all.sh` (`1367 passed, 1 skipped`, `Fallos: 0`).
+- [x] **B-29 — Overload de `hybrid_search` y limpieza `F401` en `retrieval`, `cache`, `storage`, `verification` y `evaluation` (`G-05`, 1/8)** (`Estado: DONE`, `23c073d`, merge `54d7163`) — añadido `@overload` para `_return_stats: Literal[True]` en `rag_lab/retrieval/hybrid_search.py` y eliminados avisos `F401` en 12 archivos de `retrieval/`, `cache/`, `storage/`, `verification/` y `evaluation/`.
 - [x] **B-24 — Migrar `rag_lab/cli_chat.py` al motor compartido + caché (`--no-cache`, `/cache`), `use_for_sparse` y `--profile` (`G-02`, 3/4)** (`Estado: DONE`, `d1699a4`, merge `67e8a13`) — migrado `ChatSession._run_query()` a `run_query(..., cache_namespace="chat", doc_ids=self._get_doc_ids())` manteniendo el retorno de 4 elementos, `_filter_results()` y compatibilidad con `object.__new__(ChatSession)`, activada caché por defecto con `filters={"doc_ids": sorted(active_docs)}`, añadidos `/cache [on|off]`, `--no-cache` en `rag_lab/cli.py`, ayuda/banner actualizados, prevención de contaminación `use_for_sparse=False` y `--profile` por turno (`generate_report()` + `save_report_json()`); actualizados `TestCliChatEncoding` en `tests/test_fase0_regressions.py` y nuevos tests offline en `tests/test_cli/test_chat_commands.py`; verificado con `ruff check` (`All checks passed!`), `pytest tests/test_cli/ tests/test_fase0_regressions.py -v` (`104 passed in 44.34s`), `ALLOWED_DIR="rag_lab/cli_chat.py,rag_lab/cli.py" ./scripts/check-all.sh` (`1367 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.57s`, `exit code 0`).
 - [x] **B-28 — Adelgazar `rag_lab/cli_ingest.py` a capa CLI fina y retirar código muerto pre-P0C (`G-01`, 3/3)** (`Estado: DONE`, `e53e6fd`, merge `08a9409`) — reducido `rag_lab/cli_ingest.py` de `1513` a `374` líneas como capa Typer/Rich fina delegando a `rag_lab.ingest.preparation` y `rag_lab.ingest.pipeline` vía `_render_ingest_event`, eliminadas las 10 funciones muertas pre-P0C y `_norm_path`, preservados los wrappers finos de compatibilidad (`_PrepResult`, `_prepare_no_db`, `_collect_paths`, `_manifest_has_hash`, `_run_batch_ingest`, `_ingest_one`), re-exportadas las APIs en `rag_lab/ingest/__init__.py` y actualizados los 3 patches de `_prepare_no_db` en `tests/test_ingest/test_batch_ingest.py`; verificado con `ruff check` (`All checks passed!`), `pytest tests/test_ingest/ tests/test_storage/test_fts5_idempotency.py tests/test_fase0_regressions.py -v --tb=short` (`358 passed in 27.01s`), `ALLOWED_DIR="rag_lab/cli_ingest.py,rag_lab/ingest/__init__.py" ./scripts/check-all.sh` (`1360 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.74s`, `exit code 0`).
 - [x] **B-23 — Migrar `rag-lab query` en `rag_lab/cli.py` al motor compartido (`G-02`, 2/4)** (`Estado: DONE`, `d5e9f83`, merge `8f88bbd`) — migrado `cli.py:query()` al motor compartido `run_query(..., cache_namespace="cli", raise_on_verification_error=False)` eliminando la secuencia duplicada inline y preservando salida Rich, hints, feedback `[s/n]`, `--profile` y manejo de excepciones; actualizados `_CliHarness` en `tests/test_cli/test_query_cache_modes.py`, `tests/test_cli/test_cli_commands.py` y `tests/test_ingest/test_p0_hardening.py` (`13 passed in 1.26s`, `ruff check` OK), `ALLOWED_DIR="rag_lab/cli.py" ./scripts/check-all.sh` (`1360 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.56s`, `exit code 0`).
