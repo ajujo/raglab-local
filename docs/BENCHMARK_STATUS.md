@@ -7,7 +7,7 @@ que cambie el pipeline de retrieval, generación o verificación.
 
 ## Versión actual
 
-**v1.21.1** · 2026-06-09 · 1132 tests · corpus: 610 chunks SDMX
+**v1.22** · 2026-12-01 · 1400 tests unitarios · corpus: 581 chunks SDMX en ChromaDB
 
 ---
 
@@ -31,15 +31,41 @@ Las diferencias vs. v1.11 son estadísticamente insignificantes — el cambio de
 
 ### Calidad de respuesta (RAGAS, reference-free)
 
-65 queries, juez externo: `deepseek/deepseek-v4-flash` vía OpenRouter.
+- `v1.21` / `v1.21.1`: 65 queries (55 aplicables), generador `Qwen3.6-27B`, juez `deepseek/deepseek-v4-flash`.
+- `v1.22`: 62 queries oficiales (55 aplicables), generador `mtplx-qwen38-27b-optimized-quality-fp16` (`LLM_CONTEXT_WINDOW=8192`, promedio `2.63/8` chunks en prompt), juez `deepseek/deepseek-v4.1-flash`.
 
-| Métrica | v1.21 (raw) | v1.21 eval (clean) | v1.21.1 applicable | Señal |
-|---------|-------------|---------------------|---------------------|-------|
-| `faithfulness` | 0.9123 | 0.9296 | **0.9659** | ✓ Sólido. Bajo nivel de alucinación. |
-| `answer_relevancy (all)` | 0.7624 | 0.7775 | 0.7676 | Solo comparación histórica. |
-| `answer_relevancy (applicable)` | — | — | **0.8529** | ✓ Métrica principal. Supera objetivo 0.85. |
+| Métrica | v1.21 (raw) | v1.21 eval (clean) | v1.21.1 applicable (55q) | v1.22 all (62q) | v1.22 applicable (55q) | Señal (`v1.22`) |
+|---------|-------------|---------------------|--------------------------|-----------------|------------------------|-----------------|
+| `faithfulness` | 0.9123 | 0.9296 | 0.9659 | 0.8566 | **0.8917** | Sólido en aplicables; cae bajo recorte de presupuesto (`2.63/8` chunks). |
+| `answer_relevancy (all)` | 0.7624 | 0.7775 | 0.7676 | 0.7417 | — | Comparación histórica cross-version. |
+| `answer_relevancy (applicable)` | — | — | 0.8529 | — | **0.8017** | Métrica principal. Baja frente a v1.21.1 tras cambio de modelo/juez y recorte de contexto. |
 
-**Métrica principal recomendada: `answer_relevancy_applicable = 0.8529`** (55 queries aplicables).
+**Métrica principal recomendada (`v1.22`): `answer_relevancy_applicable = 0.8017`** (55 queries aplicables).
+
+### Calidad de respuesta con referencia (RAGAS reference-based, n=24)
+
+Medido sobre las 24 queries oficiales anotadas con `expected_answer` (`19` EN, `5` ES) usando `scripts/ragas_eval.py --metrics auto` y juez `deepseek/deepseek-v4.1-flash` (`data/eval_runs/v1.22_reference_baseline_ragas.json`).
+
+| Métrica | Global (24q) | EN (19q) | ES (5q) | Interpretación |
+|---------|--------------|----------|---------|----------------|
+| `answer_correctness` | **0.5040** | 0.4911 | 0.5532 | Factualidad (0.75) + similitud semántica (0.25) vs `expected_answer`. |
+| `context_recall` | **0.2986** | 0.2982 | 0.3000 | Fracción de sentencias de referencia cubiertas por los chunks entregados al LLM. |
+| `context_precision` | **0.7083** | 0.6842 | 0.8000 | El ranking del retriever coloca chunks relevantes arriba, aunque entren pocos al prompt. |
+
+Desglose por categoría (`n=24`):
+
+| Categoría | n | `answer_correctness` | `context_recall` | `context_precision` |
+|-----------|---:|---------------------:|-----------------:|--------------------:|
+| `acronym_or_exact_term` | 2 | 0.6815 | 0.5000 | 1.0000 |
+| `regression_known_hard` | 1 | 0.6752 | 0.6667 | 1.0000 |
+| `glossary_definition` | 6 | 0.6062 | 0.3056 | 0.9167 |
+| `cross_lingual_es_en` | 5 | 0.5532 | 0.3000 | 0.8000 |
+| `technical_standard` | 7 | 0.4140 | 0.3095 | 0.5714 |
+| `table_or_structured_reference` | 1 | 0.3420 | 0.0000 | 0.5000 |
+| `multi_chunk_same_doc` | 1 | 0.3011 | 0.0000 | 0.0000 |
+| `multi_doc_synthesis` | 1 | 0.1147 | 0.0000 | 0.0000 |
+
+> **Nota sobre `context_recall = 0.2986` bajo `LLM_CONTEXT_WINDOW=8192`:** el presupuesto de prompt recorta `rerank_top_k=8` a una media de `2.63` chunks incluidos en `contexts` (`EvalRunner` registra solo los chunks entregados al generador). Es la fotografía real previa a `G-06` sin modificar `LLM_CONTEXT_WINDOW`.
 
 ### Abstención ante preguntas no respondibles (no_answer_correctness)
 
@@ -67,15 +93,16 @@ Ver RAGAS_USAGE.md §"Applicability reporting" y §"Suite negative" para el desg
 
 ### Pipeline interno (auto-evaluación)
 
-| Métrica | v1.21 |
-|---------|-------|
-| avg trust_score | 0.909 |
-| HIGH | 61 / 65 (94%) |
-| MEDIUM | 4 / 65 (6%) |
-| LOW | 0 / 65 (0%) |
-| avg latencia E2E | 6 209 ms |
-| p50 latencia | 5 594 ms |
-| p95 latencia | 10 259 ms |
+| Métrica | v1.21 (65q) | v1.22 (62q) |
+|---------|-------------|-------------|
+| avg trust_score | 0.909 | 0.845 |
+| HIGH | 61 / 65 (94%) | 56 / 62 (90%) |
+| MEDIUM | 4 / 65 (6%) | 6 / 62 (10%) |
+| LOW | 0 / 65 (0%) | 0 / 62 (0%) |
+| avg latencia E2E | 6 209 ms | 19 446 ms |
+| p50 latencia | 5 594 ms | 19 856 ms |
+| p95 latencia | 10 259 ms | 25 589 ms |
+| errores | — | 0 |
 
 ---
 
@@ -120,10 +147,10 @@ consultas técnicas esporádicas; problemático para uso fluido o demos.
 | R@5 | >0.70 | >0.80 | >0.85 |
 | Latencia p95 | <30s | <5s | <2s |
 
-**Estado actual (v1.21.1, applicable subset):**
-- Uso propio / investigación: ✓ cumple todos los umbrales
-- Producto interno empresa: faithfulness ✓, retrieval ✓, **answer_relevancy ✓ (0.853 vs 0.80)**, **latencia ✗ (10s vs 5s)**
-- Producto externo: answer_relevancy en el límite, latencia sigue siendo el bloqueador
+**Estado actual (v1.22, applicable subset n=55 / reference subset n=24):**
+- Uso propio / investigación: cumple `faithfulness` (`0.892 > 0.80`), `answer_relevancy` (`0.802 > 0.70`) y `R@5` (`0.812 > 0.70`).
+- Producto interno empresa: `faithfulness` OK (`0.892 > 0.88`), retrieval OK (`0.812 > 0.80`), `answer_relevancy` en el umbral (`0.802 vs 0.80`), latencia p95 fuera de umbral (`25.6s vs 5s`).
+- Producto externo: `answer_relevancy` (`0.802 vs 0.88`), `context_recall` (`0.299`) y latencia (`25.6s vs 2s`) requieren trabajo antes de producción externa (`G-06`).
 
 ---
 
@@ -150,11 +177,11 @@ de contexto con información periférica que lo anima a responder de forma gener
 
 Ver sección "Análisis del servidor LLM" más abajo.
 
-### Métricas con ground truth (pendiente) — baja prioridad actual
+### Métricas con ground truth (completado en v1.22 / G-07)
 
-`context_recall` y `answer_correctness` requieren un dataset de pares
-(pregunta, respuesta correcta) anotados para el corpus SDMX. Sin ese dataset, estas
-métricas no son aplicables. Crearlos es trabajo de anotación manual, no de ingeniería.
+Dataset de 24 queries anotadas (`expected_answer` + `expected_answer_sources`) integrado en
+`data/benchmark_queries.yaml` y conectado en `scripts/ragas_eval.py --metrics auto`. La línea base
+`v1.22` fija `answer_correctness = 0.5040`, `context_recall = 0.2986` y `context_precision = 0.7083`.
 
 ---
 
@@ -237,3 +264,4 @@ tienden a ser más directos y menos verbosos), el cambio es un win neto en calid
 | 2026-06-08 | v1.21 | Primera versión del informe. Baseline RAGAS establecido. |
 | 2026-06-09 | v1.21 eval | Diagnóstico answer_relevancy (bimodal, 11 zeros). Nuevo campo answer_for_eval. Métricas actualizadas a clean answers. |
 | 2026-06-09 | v1.21.1 | Applicability reporting. answer_relevancy_applicable=0.8529 (55 queries). 10 queries clasificadas como no aplicables en YAML. q039/q041/q042 reclasificadas a suite:negative (abstención correcta = conducta esperada). no_answer_correctness=1.0 (3/3). 1132 tests. |
+| 2026-12-01 | v1.22 | Línea base con referencia (`G-07`, `B-41`). 62 queries oficiales (55 aplicables), 24 con `expected_answer`. `faithfulness_applicable=0.8917`, `answer_relevancy_applicable=0.8017`, `answer_correctness=0.5040`, `context_recall=0.2986`, `context_precision=0.7083` (`deepseek/deepseek-v4.1-flash`, generador `mtplx-qwen38-27b-optimized-quality-fp16`). |

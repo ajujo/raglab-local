@@ -82,6 +82,11 @@ class _FakeMetric:
 
 
 @dataclass
+class _FakeRunConfig:
+    timeout: int = 60
+
+
+@dataclass
 class _FakeRagasHarness:
     evaluate_calls: list[dict[str, Any]] = field(default_factory=list)
     embedding_models: list[str] = field(default_factory=list)
@@ -97,7 +102,15 @@ class _FakeRagasHarness:
         ragas_mod = types.ModuleType("ragas")
 
         def _fake_evaluate(dataset: Any, metrics: list[Any], **kwargs: Any) -> _FakeEvalResult:
-            harness.evaluate_calls.append({"dataset": dataset, "metrics": metrics, "kwargs": kwargs})
+            emb = kwargs.get("embeddings")
+            harness.evaluate_calls.append(
+                {
+                    "dataset": dataset,
+                    "metrics": metrics,
+                    "kwargs": kwargs,
+                    "embeddings_run_config": getattr(emb, "run_config", None),
+                }
+            )
             n = len(dataset)
             metric_names = [m.name for m in metrics]
             per_row: list[dict[str, Any]] = []
@@ -121,7 +134,13 @@ class _FakeRagasHarness:
                 self.model = model
                 harness.embedding_models.append(model)
 
+            def set_run_config(self, run_config: Any) -> None:
+                self.run_config = run_config
+
         embeddings_mod.HuggingfaceEmbeddings = _FakeHFEmbeddings  # type: ignore[attr-defined]
+
+        run_config_mod = types.ModuleType("ragas.run_config")
+        run_config_mod.RunConfig = _FakeRunConfig  # type: ignore[attr-defined]
 
         metrics_mod = types.ModuleType("ragas.metrics")
         harness.metrics_by_name = {
@@ -140,6 +159,7 @@ class _FakeRagasHarness:
         monkeypatch.setitem(sys.modules, "datasets", datasets_mod)
         monkeypatch.setitem(sys.modules, "ragas", ragas_mod)
         monkeypatch.setitem(sys.modules, "ragas.embeddings", embeddings_mod)
+        monkeypatch.setitem(sys.modules, "ragas.run_config", run_config_mod)
         monkeypatch.setitem(sys.modules, "ragas.metrics", metrics_mod)
 
 
@@ -518,3 +538,53 @@ def test_pure_reference_metric_without_ground_truth_exits(
     )
     with pytest.raises(SystemExit, match="ERROR:"):
         mod.main()
+
+
+def test_embeddings_receive_run_config_before_evaluate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mod = _load_script_module()
+    harness = _FakeRagasHarness()
+    harness.install(monkeypatch)
+    monkeypatch.setattr(mod, "load_env", lambda: None)
+    monkeypatch.setattr(mod, "get_judge_llm", lambda: harness.judge_obj)
+
+    jsonl_path = tmp_path / "run.jsonl"
+    _write_jsonl(
+        jsonl_path,
+        [
+            {
+                "query_id": "q001",
+                "question": "Q1",
+                "answer": "A1",
+                "answer_for_eval": "A1",
+                "expected_answer": "Ref 1",
+                "contexts": ["C1"],
+                "category": "definition",
+                "language": "en",
+            }
+        ],
+    )
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "ragas_eval.py",
+            "--input",
+            str(jsonl_path),
+            "--metrics",
+            "auto",
+            "--queries-yaml",
+            "none",
+        ],
+    )
+    mod.main()
+
+    assert len(harness.evaluate_calls) == 2
+    assert isinstance(harness.evaluate_calls[0]["embeddings_run_config"], _FakeRunConfig)
+    assert isinstance(harness.evaluate_calls[1]["embeddings_run_config"], _FakeRunConfig)
+    ac_metric = harness.metrics_by_name["answer_correctness"]
+    assert ac_metric.answer_similarity is not None
+    assert isinstance(ac_metric.answer_similarity.embeddings.run_config, _FakeRunConfig)
