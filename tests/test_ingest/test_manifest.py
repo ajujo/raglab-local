@@ -13,8 +13,7 @@ from rag_lab.ingest.manifest import create_manifest
 
 class TestCreateManifest:
     def test_create_manifest(self, monkeypatch, tmp_path):
-        import rag_lab.ingest.manifest as m
-        monkeypatch.setattr(m, "DATA_DIR", tmp_path)
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
         
         source = tmp_path / "source.md"
         cleaned = tmp_path / "cleaned.md"
@@ -29,8 +28,7 @@ class TestCreateManifest:
         assert "md5" in data or "hash" in data
 
     def test_force_recreate(self, monkeypatch, tmp_path):
-        import rag_lab.ingest.manifest as m
-        monkeypatch.setattr(m, "DATA_DIR", tmp_path)
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
         
         source = tmp_path / "source.md"
         cleaned = tmp_path / "cleaned.md"

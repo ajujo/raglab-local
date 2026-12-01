@@ -46,23 +46,17 @@ class TestFullPipeline:
         storage_dir.mkdir()
 
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
 
         originals = {
             "config.DATA_DIR": config.DATA_DIR,
             "config.STORAGE_DIR": config.STORAGE_DIR,
             "config.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
             "config.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
-            "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-            "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = data_dir
         config.STORAGE_DIR = storage_dir
         config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
-        _ds_mod.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
-        _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
 
         yield
 
@@ -70,8 +64,6 @@ class TestFullPipeline:
         config.STORAGE_DIR = originals["config.STORAGE_DIR"]
         config.DOCDSTORE_SQLITE_PATH = originals["config.DOCDSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = originals["config.VECTOR_STORE_PATH"]
-        _ds_mod.DOCDSTORE_SQLITE_PATH = originals["ds.DOCDSTORE_SQLITE_PATH"]
-        _vs_mod.VECTOR_STORE_PATH = originals["vs.VECTOR_STORE_PATH"]
 
     def test_full_ingest_pipeline(self, tmp_path, sample_text):
         """Test the complete ingestion pipeline: clean → chunk → embed → store."""
@@ -165,23 +157,17 @@ class TestCLIIntegration:
         storage_dir = tmp_path / "storage"
         storage_dir.mkdir()
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
 
         orig = {
             "c.DATA_DIR": config.DATA_DIR,
             "c.STORAGE_DIR": config.STORAGE_DIR,
             "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
             "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
-            "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-            "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = tmp_path / "data"
         config.STORAGE_DIR = storage_dir
         config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
-        _ds_mod.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
-        _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
 
         yield
 
@@ -189,8 +175,6 @@ class TestCLIIntegration:
         config.STORAGE_DIR = orig["c.STORAGE_DIR"]
         config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
-        _ds_mod.DOCDSTORE_SQLITE_PATH = orig["ds.DOCDSTORE_SQLITE_PATH"]
-        _vs_mod.VECTOR_STORE_PATH = orig["vs.VECTOR_STORE_PATH"]
 
     def test_ingest_cli(self, tmp_path, sample_text):
         """Test the ingest CLI command end-to-end."""

@@ -26,11 +26,11 @@ import sqlite3
 from pathlib import Path
 from typing import Any, List, Mapping, Optional, Sequence
 
+from rag_lab import config
 from rag_lab.config import (
     BM25_RRF_WEIGHT,
     DENSE_RRF_WEIGHT,
     EMBEDDING_MODEL_VERSION,
-    FEEDBACK_DB_PATH,
     HYDE_ENABLED,
     MMR_ENABLED,
     MMR_LAMBDA,
@@ -90,7 +90,7 @@ class FeedbackStore:
     """
 
     def __init__(self, db_path: Optional[Path] = None) -> None:
-        self._path = db_path or FEEDBACK_DB_PATH
+        self._path = db_path or config.get_feedback_db_path()
         self._conn: Optional[sqlite3.Connection] = None
 
     # ------------------------------------------------------------------

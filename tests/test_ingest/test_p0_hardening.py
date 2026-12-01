@@ -189,7 +189,7 @@ def test_begin_does_not_capture_running_attempt_as_previous(ds):
 
 def test_manifest_records_multiple_explicit_ids(tmp_path, monkeypatch):
     from rag_lab.ingest import manifest as m
-    monkeypatch.setattr(m, "DATA_DIR", tmp_path)
+    monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
     a = tmp_path / "fileA.md"; a.write_text("# A\n")
     b = tmp_path / "fileB.md"; b.write_text("# B\n")
     m.create_manifest(a, force=True, doc_id="id-a")
@@ -213,8 +213,6 @@ def _fake_encode(chunk_dicts, batch_size=8, device="cpu"):
 @pytest.fixture
 def batch_env(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"; data_dir.mkdir()
-    monkeypatch.setattr("rag_lab.ingest.cleaner.DATA_DIR", data_dir)
-    monkeypatch.setattr("rag_lab.ingest.manifest.DATA_DIR", data_dir)
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data_dir)
     monkeypatch.setattr("rag_lab.embedding.encoder.encode_chunks", _fake_encode)
     d = DocStore(db_path=tmp_path / "b.sqlite"); d.initialize()

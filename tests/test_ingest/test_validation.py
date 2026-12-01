@@ -270,8 +270,6 @@ class TestIngestValidationGate:
     def _isolate_stores(self, tmp_path):
         """Redirect all store paths to tmp_path."""
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
 
         storage_dir = tmp_path / "storage"
         storage_dir.mkdir()
@@ -280,22 +278,16 @@ class TestIngestValidationGate:
             "c.STORAGE_DIR": config.STORAGE_DIR,
             "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
             "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
-            "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-            "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = tmp_path / "data"
         config.STORAGE_DIR = storage_dir
         config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
-        _ds_mod.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
-        _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
         yield
         config.DATA_DIR = orig["c.DATA_DIR"]
         config.STORAGE_DIR = orig["c.STORAGE_DIR"]
         config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
-        _ds_mod.DOCDSTORE_SQLITE_PATH = orig["ds.DOCDSTORE_SQLITE_PATH"]
-        _vs_mod.VECTOR_STORE_PATH = orig["vs.VECTOR_STORE_PATH"]
 
     def test_ingest_blocks_on_error_and_writes_nothing(self, tmp_path):
         """Empty file → ERROR → no store writes, returns 0."""
@@ -327,7 +319,7 @@ class TestIngestValidationGate:
     def test_ingest_continues_on_warn_normal_mode(self, tmp_path, monkeypatch):
         """Missing H1 → WARN → ingest proceeds past the validation gate."""
         # Redirect the manifest away from production `data/` (test hygiene).
-        monkeypatch.setattr("rag_lab.ingest.manifest.DATA_DIR", tmp_path)
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
         from rag_lab.cli_ingest import _ingest_one
         from rag_lab.storage.docstore import DocStore
         from rag_lab.storage.vector_store import VectorStore

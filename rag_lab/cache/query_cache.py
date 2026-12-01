@@ -43,7 +43,6 @@ from rag_lab.config import (
     MMR_ENABLED,
     MMR_LAMBDA,
     QUERY_CACHE_ENABLED,
-    QUERY_CACHE_PATH,
     QUERY_CACHE_TTL_SECONDS,
     RERANKER_USE_HEADING_CONTEXT,
     RRF_K,
@@ -90,7 +89,7 @@ class QueryCache:
     """
 
     def __init__(self, db_path: Optional[Path] = None) -> None:
-        self._path = db_path or QUERY_CACHE_PATH
+        self._path = db_path or _config.get_query_cache_path()
         self._conn: Optional[sqlite3.Connection] = None
 
     # ------------------------------------------------------------------

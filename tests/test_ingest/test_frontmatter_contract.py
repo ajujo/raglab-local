@@ -590,8 +590,6 @@ class TestReconcileTagConsistency:
     def _patch_db_path(tmp_path):
         """Context manager that redirects all store paths to tmp_path."""
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
         from contextlib import contextmanager
 
         @contextmanager
@@ -603,22 +601,16 @@ class TestReconcileTagConsistency:
                 "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
                 "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
                 "c.STORAGE_DIR": config.STORAGE_DIR,
-                "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-                "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
             }
             config.DOCDSTORE_SQLITE_PATH = db
             config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
             config.STORAGE_DIR = storage_dir
-            _ds_mod.DOCDSTORE_SQLITE_PATH = db
-            _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
             try:
                 yield db
             finally:
                 config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
                 config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
                 config.STORAGE_DIR = orig["c.STORAGE_DIR"]
-                _ds_mod.DOCDSTORE_SQLITE_PATH = orig["ds.DOCDSTORE_SQLITE_PATH"]
-                _vs_mod.VECTOR_STORE_PATH = orig["vs.VECTOR_STORE_PATH"]
 
         return _ctx()
 

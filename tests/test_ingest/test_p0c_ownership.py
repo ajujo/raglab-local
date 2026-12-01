@@ -45,8 +45,7 @@ def env(tmp_path, monkeypatch):
     vs.initialize()
     data = tmp_path / "data"
     data.mkdir()
-    for module in ["rag_lab.config", "rag_lab.ingest.cleaner", "rag_lab.ingest.manifest"]:
-        monkeypatch.setattr(module + ".DATA_DIR", data)
+    monkeypatch.setattr("rag_lab.config.DATA_DIR", data)
     monkeypatch.setattr(
         "rag_lab.embedding.encoder.encode_chunks",
         lambda rows, **kw: (np.ones((len(rows), 1024), dtype=np.float32),

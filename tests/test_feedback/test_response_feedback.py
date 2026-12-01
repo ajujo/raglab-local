@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import rag_lab.cli as cli_module
-import rag_lab.feedback.store as feedback_store_module
+from rag_lab import config
 from rag_lab.cli_chat import ChatSession
 from rag_lab.feedback.store import (
     FeedbackStore,
@@ -163,7 +163,7 @@ def test_cli_collect_feedback_persists_to_docstore(
     expected_feedback: str,
 ) -> None:
     db = tmp_path / "docstore.sqlite"
-    monkeypatch.setattr(feedback_store_module, "FEEDBACK_DB_PATH", db)
+    monkeypatch.setattr(config, "FEEDBACK_DB_PATH", db)
     monkeypatch.setattr("sys.stdin", io.StringIO(stdin_value))
 
     cli_module._collect_feedback(
@@ -198,7 +198,7 @@ def test_cli_collect_feedback_skips_empty_or_invalid_input(
     stdin_value: str,
 ) -> None:
     db = tmp_path / "docstore.sqlite"
-    monkeypatch.setattr(feedback_store_module, "FEEDBACK_DB_PATH", db)
+    monkeypatch.setattr(config, "FEEDBACK_DB_PATH", db)
     monkeypatch.setattr("sys.stdin", io.StringIO(stdin_value))
 
     cli_module._collect_feedback(
@@ -220,7 +220,7 @@ def test_cli_collect_feedback_handles_interrupted_stdin(
     exc_cls: type[BaseException],
 ) -> None:
     db = tmp_path / "docstore.sqlite"
-    monkeypatch.setattr(feedback_store_module, "FEEDBACK_DB_PATH", db)
+    monkeypatch.setattr(config, "FEEDBACK_DB_PATH", db)
 
     class _BrokenStdin:
         def readline(self) -> str:
@@ -254,7 +254,7 @@ def test_chat_collect_feedback_persists_to_docstore(
     expected_feedback: str,
 ) -> None:
     db = tmp_path / "docstore.sqlite"
-    monkeypatch.setattr(feedback_store_module, "FEEDBACK_DB_PATH", db)
+    monkeypatch.setattr(config, "FEEDBACK_DB_PATH", db)
     monkeypatch.setattr("sys.stdin", io.StringIO(stdin_value))
 
     session = _make_chat_session(mode="fast")
@@ -285,7 +285,7 @@ def test_chat_collect_feedback_skips_on_enter(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db = tmp_path / "docstore.sqlite"
-    monkeypatch.setattr(feedback_store_module, "FEEDBACK_DB_PATH", db)
+    monkeypatch.setattr(config, "FEEDBACK_DB_PATH", db)
     monkeypatch.setattr("sys.stdin", io.StringIO("\n"))
 
     session = _make_chat_session(mode="standard")

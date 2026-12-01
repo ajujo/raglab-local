@@ -196,21 +196,6 @@ _PATH_BINDINGS = (
     ("rag_lab.config", "FEEDBACK_DB_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.config", "QUERY_CACHE_PATH", lambda t: t / "data" / "query_cache.sqlite"),
     ("rag_lab.config", "DATA_DIR", lambda t: t / "data"),
-    ("rag_lab.storage.docstore", "STORAGE_DIR", lambda t: t / "storage"),
-    ("rag_lab.storage.docstore", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    ("rag_lab.storage.vector_store", "STORAGE_DIR", lambda t: t / "storage"),
-    ("rag_lab.storage.vector_store", "VECTOR_STORE_PATH", lambda t: t / "storage" / "chroma_db"),
-    ("rag_lab.storage.metadata_store", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    ("rag_lab.storage.fts_store", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    # `manifest`/`cleaner` resolve DATA_DIR at call time: module binding wins
-    # when patched, otherwise config wins. Redirect both, including the import
-    # sentinel, so config-only monkeypatches in individual tests keep working.
-    ("rag_lab.ingest.manifest", "DATA_DIR", lambda t: t / "data"),
-    ("rag_lab.ingest.manifest", "_DATA_DIR_AT_IMPORT", lambda t: t / "data"),
-    ("rag_lab.ingest.cleaner", "DATA_DIR", lambda t: t / "data"),
-    ("rag_lab.ingest.cleaner", "_DATA_DIR_AT_IMPORT", lambda t: t / "data"),
-    ("rag_lab.cache.query_cache", "QUERY_CACHE_PATH", lambda t: t / "data" / "query_cache.sqlite"),
-    ("rag_lab.feedback.store", "FEEDBACK_DB_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.cli_docs", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.cli_eval", "EVAL_OUTPUT_DIR", lambda t: t / "data" / "eval_runs"),
     ("rag_lab.evaluation.config", "EVAL_OUTPUT_DIR", lambda t: t / "data" / "eval_runs"),

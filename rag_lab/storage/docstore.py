@@ -13,7 +13,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from rag_lab.config import STORAGE_DIR, DOCDSTORE_SQLITE_PATH
+from rag_lab import config
 
 logger = logging.getLogger("rag_lab")
 
@@ -22,7 +22,7 @@ class DocStore:
     """SQLite-based document store for chunk text and metadata."""
 
     def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = db_path or DOCDSTORE_SQLITE_PATH
+        self.db_path = db_path or config.get_docstore_path()
         self._conn: Optional[sqlite3.Connection] = None
 
     def _require_conn(self) -> sqlite3.Connection:

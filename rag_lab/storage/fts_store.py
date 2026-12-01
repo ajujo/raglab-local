@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 from typing import List, Optional
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH
+from rag_lab import config
 
 logger = logging.getLogger("rag_lab")
 
@@ -29,7 +29,7 @@ class FTSStore:
     """
 
     def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = db_path or DOCDSTORE_SQLITE_PATH
+        self.db_path = db_path or config.get_docstore_path()
         self._conn: Optional[sqlite3.Connection] = None
 
     def initialize(self) -> None:

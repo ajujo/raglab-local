@@ -3,7 +3,7 @@ import sqlite3
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH
+from rag_lab import config
 
 logger = logging.getLogger("rag_lab")
 
@@ -73,7 +73,7 @@ class MetadataStore:
             self._conn = conn
             self._own_conn = False
         else:
-            self._db_path = db_path or DOCDSTORE_SQLITE_PATH
+            self._db_path = db_path or config.get_docstore_path()
             self._db_path.parent.mkdir(parents=True, exist_ok=True)
             self._conn = sqlite3.connect(str(self._db_path))
             self._own_conn = True

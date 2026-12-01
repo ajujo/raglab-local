@@ -48,8 +48,6 @@ def env(tmp_path, monkeypatch):
     """Isolated stores + isolated cleaner/manifest dirs + fake encoder."""
     data_dir = tmp_path / "data"
     data_dir.mkdir()
-    monkeypatch.setattr("rag_lab.ingest.cleaner.DATA_DIR", data_dir)
-    monkeypatch.setattr("rag_lab.ingest.manifest.DATA_DIR", data_dir)
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data_dir)
     monkeypatch.setattr(
         "rag_lab.embedding.encoder.encode_chunks", _fake_encode

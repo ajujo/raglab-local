@@ -37,13 +37,11 @@ class TestProductionPathIsolation:
     def test_isolation_fixture_redirects_docdstore_path(self, tmp_path, monkeypatch):
         """Simulate the _isolate_stores fixture and verify path redirection."""
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
         from rag_lab.config import DOCDSTORE_SQLITE_PATH as prod_path
 
         storage_dir = tmp_path / "storage"
         storage_dir.mkdir()
         monkeypatch.setattr(config, "DOCDSTORE_SQLITE_PATH", storage_dir / "docstore.sqlite")
-        monkeypatch.setattr(_ds_mod, "DOCDSTORE_SQLITE_PATH", storage_dir / "docstore.sqlite")
 
         from rag_lab.storage.docstore import DocStore
         ds = DocStore()

@@ -17,10 +17,9 @@ if TYPE_CHECKING:
     from chromadb.api.models.Collection import Collection
     from chromadb.api.types import Metadata, Where
 
+from rag_lab import config
 from rag_lab.config import (
     EMBEDDING_MODEL,
-    STORAGE_DIR,
-    VECTOR_STORE_PATH,
     VECTOR_HNSW_SPACE,
     VECTOR_HNSW_M,
     VECTOR_HNSW_CONSTRUCTION_EF,
@@ -56,7 +55,7 @@ class VectorStore:
             storage_path: Path to store ChromaDB data.
         """
         self.collection_name = collection_name
-        self.storage_path = storage_path or VECTOR_STORE_PATH
+        self.storage_path = storage_path or config.get_vector_store_path()
         self._client: Optional[ClientAPI] = None
         self._collection: Optional[Collection] = None
 

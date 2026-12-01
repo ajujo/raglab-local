@@ -420,7 +420,7 @@ class TestSkippedDetection:
         an intentional contract change (the manifest is not an authority).
         """
         # Redirect the manifest away from production `data/` (test hygiene).
-        monkeypatch.setattr("rag_lab.ingest.manifest.DATA_DIR", tmp_path)
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
         p = _make_md(tmp_path, "manifest_doc")
         vs = _make_mock_vs()
         summary = _run_batch_ingest(

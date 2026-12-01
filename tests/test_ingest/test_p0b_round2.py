@@ -59,8 +59,6 @@ def stores(tmp_path, monkeypatch):
     vs = VectorStore(storage_path=tmp_path / "chroma"); vs.initialize()
     data = tmp_path / "data"; data.mkdir()
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data)
-    monkeypatch.setattr("rag_lab.ingest.cleaner.DATA_DIR", data)
-    monkeypatch.setattr("rag_lab.ingest.manifest.DATA_DIR", data)
     monkeypatch.setattr("rag_lab.embedding.encoder.encode_chunks",
                         lambda rows, **kw: (np.ones((len(rows), 1024), dtype=np.float32),
                                             {c["chunk_id"]: {} for c in rows}))
