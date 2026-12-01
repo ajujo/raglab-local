@@ -15,6 +15,7 @@ from rag_lab.exceptions import DocumentIngestionError
 
 logger = logging.getLogger("rag_lab")
 
+
 def compute_md5(file_path: Path) -> str:
     """Compute MD5 hash of a file.
 
@@ -29,6 +30,30 @@ def compute_md5(file_path: Path) -> str:
         for chunk in iter(lambda: f.read(8192), b""):
             md5_hash.update(chunk)
     return md5_hash.hexdigest()
+
+
+def manifest_has_hash(source_path: Path, content_hash: str, doc_id: str | None = None) -> bool:
+    """Check whether the advisory manifest contains the document ID and hash."""
+    if not content_hash:
+        return False
+    manifest_path = config.get_data_dir() / "ingested.jsonl"
+    resolved_doc_id = doc_id or source_path.stem
+    try:
+        with manifest_path.open(encoding="utf-8") as manifest:
+            for line in manifest:
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if (
+                    isinstance(entry, dict)
+                    and entry.get("doc_id") == resolved_doc_id
+                    and entry.get("hash") == content_hash
+                ):
+                    return True
+    except OSError:
+        return False
+    return False
 
 
 def create_manifest(
