@@ -3,11 +3,9 @@
 Provides commands for ingesting documents and querying the system.
 """
 
-import json
 import logging
 import os
 import sys
-from datetime import datetime
 from pathlib import Path
 
 import typer
@@ -33,10 +31,9 @@ from rag_lab.generation.prompt_builder import build_prompt, build_prompt_plan
 from rag_lab.generation.llm_client import generate_response
 from rag_lab.verification.pipeline import verify_and_score
 from rag_lab.verification.scoring import ConfidenceLevel
-from rag_lab.feedback.feedback_store import (
-    FeedbackEntry,
-    save_feedback,
-    init_db,
+from rag_lab.feedback.store import (
+    parse_feedback_answer,
+    record_response_feedback,
 )
 from rag_lab.performance.timer import PhaseTimer
 from rag_lab.performance.report import generate_report, save_report_json
@@ -286,6 +283,10 @@ def query(
                             chunks=effective_chunks,
                             final_score=verification.score_result.final_score,
                             score_level=verification.score_result.confidence_level.value,
+                            pipeline_variant="fast" if fast else ("hyde" if hyde else "standard"),
+                            cache_hit=cache_hit,
+                            cache_key=cache_key,
+                            corpus_fingerprint=corpus_fp or "",
                         )
                 except Exception as e:
                     if profile and timer._current_phase is not None:
@@ -590,56 +591,41 @@ def _collect_feedback(
     chunks: list[dict],
     final_score: float,
     score_level: str,
+    *,
+    pipeline_variant: str = "",
+    cache_hit: bool = False,
+    cache_key: str | None = None,
+    corpus_fingerprint: str = "",
 ) -> None:
-    """Prompt the user for feedback and save to SQLite."""
-    init_db()
-
-    # Build chunk metadata (no full text)
-    chunk_metas = []
-    for c in chunks:
-        chunk_metas.append({
-            "doc_id": c.get("doc_id", ""),
-            "heading_path": c.get("heading_path", ""),
-            "line_start": c.get("line_start", 0),
-            "line_end": c.get("line_end", 0),
-            "retrieval_score": c.get("rerank_score", c.get("score", 0.5)),
-        })
-
+    """Prompt the user for feedback and save to FeedbackStore (docstore.sqlite)."""
     console.print("\n¿Esta respuesta fue útil? [s/n] (Enter para omitir): ", end="")
     try:
-        answer = sys.stdin.readline().strip().lower()
+        answer = sys.stdin.readline()
     except (EOFError, KeyboardInterrupt):
         return
 
-    if answer in ("s", "sí", "si", "yes", "y"):
-        entry = FeedbackEntry(
-            question=question,
-            rewritten_query=rewritten_query,
-            hyde_used=hyde_used,
-            chunks_retrieved=json.dumps(chunk_metas, ensure_ascii=False),
-            final_score=final_score,
-            score_level=score_level,
-            useful=True,
-            timestamp=datetime.now().isoformat(),
-        )
-        save_feedback(entry)
+    useful = parse_feedback_answer(answer)
+    if useful is None:
+        return
+
+    record_response_feedback(
+        question=question,
+        chunks=chunks,
+        useful=useful,
+        source="cli_query",
+        pipeline_variant=pipeline_variant,
+        cache_hit=cache_hit,
+        cache_key=cache_key,
+        corpus_fingerprint=corpus_fingerprint,
+        final_score=final_score,
+        score_level=score_level,
+        hyde_used=hyde_used,
+        rewritten_query=rewritten_query,
+    )
+    if useful:
         console.print("[bold green]✅ Feedback guardado: Útil[/bold green]")
-    elif answer in ("n", "no"):
-        entry = FeedbackEntry(
-            question=question,
-            rewritten_query=rewritten_query,
-            hyde_used=hyde_used,
-            chunks_retrieved=json.dumps(chunk_metas, ensure_ascii=False),
-            final_score=final_score,
-            score_level=score_level,
-            useful=False,
-            timestamp=datetime.now().isoformat(),
-        )
-        save_feedback(entry)
-        console.print("[bold yellow]⚠️ Feedback guardado: No útil[/bold yellow]")
     else:
-        # Enter or unrecognized — skip
-        pass
+        console.print("[bold yellow]⚠️ Feedback guardado: No útil[/bold yellow]")
 
 if __name__ == "__main__":
     app()

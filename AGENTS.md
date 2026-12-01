@@ -103,9 +103,8 @@ rag-lab chat [--cpu-embedding] [--cpu-reranker] [--profile]
 rag-lab docs list|show|tag|untag|delete|set-source|validate|inspect|preview-chunks
 rag-lab tags list|rename|delete
 
-# Feedback y análisis
+# Feedback
 rag-lab feedback add|list|stats|export|clear
-python -m rag_lab.feedback.analyze_feedback
 
 # Salud, reconciliación, diagnóstico, benchmark y migración
 rag-lab doctor
@@ -140,7 +139,7 @@ ingest → chunking → embedding → storage → retrieval → reranking → ge
 5. **`rag_lab/retrieval/`** — `hybrid_search()` fusiona denso + sparse vía RRF (`fusion.py`, `sparse_scorer.py`). `query_processor.py` (variantes/HyDE), `query_rewriter.py`, `diversity.py` y `reranker.py` (BGE-reranker-v2-m3, cacheado globalmente).
 6. **`rag_lab/generation/`** — `prompt_builder.py` (`build_prompt_plan`, `build_prompt`) formatea el contexto; `llm_client.py` llama al endpoint compatible con OpenAI.
 7. **`rag_lab/verification/`** — `verifier.py` valida citas; `consistency.py` detecta alucinaciones; `scoring.py` calcula el trust score ponderado (citation 35%, retrieval 30%, consistency 25%, coverage 10%).
-8. **`rag_lab/feedback/`** — Captura canónica en `store.py` (`docstore.sqlite`) y flujo legacy en `rag_lab/feedback/feedback.db`.
+8. **`rag_lab/feedback/`** — Captura canónica en `store.py` (`docstore.sqlite`), incluyendo el prompt rápido `[s/n]` de `query` y `chat` (`record_response_feedback`).
 
 ### Parámetros clave (`rag_lab/config.py`)
 

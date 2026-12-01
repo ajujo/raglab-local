@@ -8,10 +8,8 @@ Permite conversaciones continuas con:
 - HyDE, query rewriting y feedback loop integrados
 """
 
-import json
 import logging
 import sys
-from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -36,7 +34,7 @@ from rag_lab.config import (
     STORAGE_DIR,
 )
 from rag_lab.embedding.encoder import encode_chunks
-from rag_lab.feedback.feedback_store import FeedbackEntry, save_feedback, init_db
+from rag_lab.feedback.store import parse_feedback_answer, record_response_feedback
 from rag_lab.generation.llm_client import generate_response
 from rag_lab.generation.prompt_builder import build_prompt, build_prompt_plan
 from rag_lab.exceptions import LLMContextOverflowError
@@ -292,51 +290,32 @@ Comandos disponibles:
         final_score: float,
         score_level: str,
     ) -> None:
-        """Prompt al usuario por feedback y guardar en SQLite."""
-        # Construir metadatos de chunks (sin texto completo)
-        chunk_metas = []
-        for c in chunks:
-            chunk_metas.append({
-                "doc_id": c.get("doc_id", ""),
-                "heading_path": c.get("heading_path", ""),
-                "line_start": c.get("line_start", 0),
-                "line_end": c.get("line_end", 0),
-                "retrieval_score": c.get("rerank_score", c.get("score", 0.5)),
-            })
-
+        """Prompt al usuario por feedback y guardar en FeedbackStore (docstore.sqlite)."""
         console.print("\n¿Esta respuesta fue útil? [s/n] (Enter para omitir): ", end="")
         try:
-            answer = sys.stdin.readline().strip().lower()
+            answer = sys.stdin.readline()
         except (EOFError, KeyboardInterrupt):
             return
 
-        if answer in ("s", "sí", "si", "yes", "y"):
-            entry = FeedbackEntry(
-                question=question,
-                rewritten_query=rewritten_query,
-                hyde_used=hyde_used,
-                chunks_retrieved=json.dumps(chunk_metas, ensure_ascii=False),
-                final_score=final_score,
-                score_level=score_level,
-                useful=True,
-                timestamp=datetime.now().isoformat(),
-            )
-            save_feedback(entry)
+        useful = parse_feedback_answer(answer)
+        if useful is None:
+            return
+
+        record_response_feedback(
+            question=question,
+            chunks=chunks,
+            useful=useful,
+            source="cli_chat",
+            pipeline_variant=self.mode,
+            final_score=final_score,
+            score_level=score_level,
+            hyde_used=hyde_used,
+            rewritten_query=rewritten_query,
+        )
+        if useful:
             console.print("[bold green]✅ Feedback guardado: Útil[/bold green]")
-        elif answer in ("n", "no"):
-            entry = FeedbackEntry(
-                question=question,
-                rewritten_query=rewritten_query,
-                hyde_used=hyde_used,
-                chunks_retrieved=json.dumps(chunk_metas, ensure_ascii=False),
-                final_score=final_score,
-                score_level=score_level,
-                useful=False,
-                timestamp=datetime.now().isoformat(),
-            )
-            save_feedback(entry)
+        else:
             console.print("[bold yellow]⚠️ Feedback guardado: No útil[/bold yellow]")
-        # Enter o input inválido → se omite
 
     def chat_loop(self):
         """Bucle principal del chat."""
@@ -349,9 +328,6 @@ Comandos disponibles:
         )
         console.print("[dim]Escribe /help para ver los comandos disponibles.[/dim]")
         console.print("[dim]Escribe tu pregunta o un comando con /[/dim]\n")
-
-        # Inicializar DB de feedback
-        init_db()
 
         while True:
             try:
