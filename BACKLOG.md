@@ -26,7 +26,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)
 
 - [ ] **B-39 — Conectar métricas con referencia en `scripts/ragas_eval.py` y tests offline (`G-07`, 3/5)**
-  - **Estado:** `TODO`
+  - **Estado:** `READY_FOR_MERGE`
   - **Bloque:** `Código + tests offline`
   - **Rama:** `feat/B-39`
   - **ALLOWED_DIR:** `scripts/ragas_eval.py`
@@ -38,6 +38,14 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - Runs parciales (ej. 24/62) ejecutan Pasada 1 sobre 62 filas y Pasada 2 solo sobre las 24 con `ground_truth`, dejando `null` en las 38 restantes y poblando `reference_metrics`.
     - `pytest tests/test_evaluation/test_ragas_eval_script.py -v` corre en env `rag` sin instalar `ragas` (`exit code 0`).
     - `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+  - **Evidencias:**
+
+    | Comprobación | Comando | Resultado | Exit code |
+    | :--- | :--- | :--- | :--- |
+    | Tests offline `ragas_eval.py` | `pytest tests/test_evaluation/test_ragas_eval_script.py -v` | `5 passed in 0.69s` | `0` |
+    | Tipado estático archivos tocados | `mypy scripts/ragas_eval.py tests/test_evaluation/test_ragas_eval_script.py` | `Success: no issues found in 2 source files` | `0` |
+    | Linter archivos tocados | `ruff check scripts/ragas_eval.py tests/test_evaluation/test_ragas_eval_script.py` | `All checks passed!` | `0` |
+    | Gate global con `ALLOWED_DIR` | `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` | `1393 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-40 — Anotación auditada de 24 `expected_answer` en `data/benchmark_queries.yaml` (`G-07`, 4/5)**
   - **Estado:** `TODO`
