@@ -22,31 +22,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 > **Estrategia de paralelización (`G-05`, cero solapamiento de archivos):**
 > - ~~**Ronda 1 (paralelo):**~~ `B-29`, `B-32`, `B-33`, `B-34` (OpenBot) + `B-30`, `B-31` (Antigravity Hydrogen) *(completada)*
-> - **Ronda 2 (tras merge de `B-29`):** `B-35` (Antigravity Hydrogen)
+> - ~~**Ronda 2 (tras merge de `B-29`):**~~ `B-35` (Antigravity Hydrogen) *(completada)*
 > - **Ronda 3 (cierre tras merge de `B-29`–`B-35`):** `B-36` (Antigravity Hydrogen)
-
-- [ ] **B-35 — Tipado `mypy` y limpieza `ruff` en `rag_lab/benchmark/` (`G-05`, 7/8)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-35`
-  - **ALLOWED_DIR:** `rag_lab/benchmark`
-  - **Dependencias:** `B-29` (Ronda 2, tras merge de `B-29`)
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
-  - **Objetivo:** Corregir los 22 errores `mypy` residuales en `rag_lab/benchmark/calibration.py` (separar `dense_raw`/`bm25_raw`, tipar `query_data`/`grid_rows`, narrowing de `self.ds._conn` y `q_sparse`) y `rag_lab/benchmark/runner.py` (narrowing de `self.doc_store._conn`, `_make_cache_key` y `ck`), verificar que `rag_lab/benchmark/pipeline_variants.py` pasa con `0` errores sin `cast` ni `# type: ignore` gracias al `@overload` de `B-29`, y eliminar los 15 avisos `ruff` en `rag_lab/benchmark/`. No modificar `tests/`.
-  - **Criterios de aceptación:**
-    - `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/benchmark` → `exit code 0`.
-    - `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/benchmark` → `exit code 0` (sin nuevos `# type: ignore`).
-    - `pytest tests/test_benchmark/ -v` → `exit code 0`.
-    - `git diff --name-only` no contiene ningún archivo bajo `tests/`.
-    - `ALLOWED_DIR="rag_lab/benchmark" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-  - **Evidencia:**
-
-    | Comprobación | Comando | Resultado | Exit |
-    |---|---|---|---|
-    | Ruff (`E4,E7,E9,F`) | `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/benchmark` | `All checks passed!` | `0` |
-    | Mypy estricto | `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/benchmark` | `Success: no issues found in 10 source files` | `0` |
-    | Tests benchmark | `pytest tests/test_benchmark/ -v` | `135 passed in 4.57s` | `0` |
-    | Alcance `tests/` | `git diff --name-only` | Solo `calibration.py`, `compare.py`, `report.py`, `runner.py` (sin `tests/`) | `0` |
-    | Gate global | `ALLOWED_DIR="rag_lab/benchmark" ./scripts/check-all.sh` | `1367 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-36 — Cierre `G-05`: retirar overrides de `mypy` y exclusiones de `ruff`, `ruff format` global y `check-all.sh` global (`G-05`, 8/8)**
   - **Estado:** `TODO`
@@ -112,6 +89,7 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-35 — Tipado `mypy` y limpieza `ruff` en `rag_lab/benchmark/` (`G-05`, 7/8)** (`Estado: DONE`, `05d4695`) — corregidos los 22 errores `mypy` y 15 avisos `ruff` en `calibration.py`, `runner.py`, `compare.py` y `report.py`, verificado `pipeline_variants.py` sin `cast` ni `# type: ignore`; verificado con `ruff check` (`All checks passed!`), `mypy` (`Success: no issues found in 10 source files`), `pytest tests/test_benchmark/ -v` (`135 passed in 4.57s`), `ALLOWED_DIR="rag_lab/benchmark" ./scripts/check-all.sh` (`1367 passed, 1 skipped`, `Fallos: 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.54s`, `exit code 0`).
 - [x] **B-34 — Limpieza `ruff` en el resto de `tests/` excluyendo `tests/test_ingest/` (`G-05`, 6/8)** (`Estado: DONE`, `25a15b5`, merge `f489e87`) — eliminados avisos `ruff` (`F401`, `E712`, `F841`, `E741`) en 34 archivos del resto de `tests/` sin tocar `tests/test_ingest/`.
 - [x] **B-33 — Limpieza `ruff` en `tests/test_ingest/` (`G-05`, 5/8)** (`Estado: DONE`, `9933f8b`, merge `82e8a8a`) — eliminados avisos `ruff` (`E702`, `F401`, `F841`, `E741`) en 12 archivos de `tests/test_ingest/`, sustituyendo `try: import yaml` por `importlib.util.find_spec("yaml") is not None`.
 - [x] **B-32 — Limpieza `ruff` en `rag_lab/maintenance/` y `scripts/` (`G-05`, 4/8)** (`Estado: DONE`, `2abab07`) — eliminados avisos `ruff` (`F401`, `F541`, `F841`) en `rag_lab/maintenance/` (`diagnose.py`, `hnsw_profiles.py`, `migrate_to_v2.py`, `reconcile.py`) y `scripts/` (`audit_answer_verifier.py`, `ragas_diagnose.py`).
