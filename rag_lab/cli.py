@@ -13,11 +13,9 @@ from rich.console import Console
 
 from rag_lab.cli_chat import run_chat
 from rag_lab.config import (
-    DATA_DIR,
     EMBEDDING_DEVICE,
     RETRIEVAL_TOP_K,
     RERANK_TOP_K,
-    STORAGE_DIR,
 )
 from rag_lab.exceptions import RAGLabError, RetrievalError, LLMConnectionError, LLMContextOverflowError
 from rag_lab.embedding.encoder import encode_chunks, load_embedding_model

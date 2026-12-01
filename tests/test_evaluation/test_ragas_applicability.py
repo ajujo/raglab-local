@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from rag_lab.evaluation.config import get_benchmark_queries_path
 from rag_lab.evaluation.ragas_applicability import (
     ApplicabilityEntry,
     build_applicability_report,
@@ -281,32 +282,31 @@ def test_report_applicable_scores_exclude_not_applicable():
 
 # ── integration: load real benchmark_queries.yaml ────────────────────────────
 
-def test_real_yaml_loads_without_error():
-    """The live benchmark_queries.yaml must parse cleanly."""
-    from rag_lab.evaluation.ragas_applicability import DEFAULT_BENCHMARK_YAML
-    if not DEFAULT_BENCHMARK_YAML.exists():
+@pytest.fixture
+def benchmark_queries():
+    path = get_benchmark_queries_path()
+    if not path.exists():
         pytest.skip("benchmark_queries.yaml not found")
+    return path
+
+
+def test_real_yaml_loads_without_error(benchmark_queries):
+    """The live benchmark_queries.yaml must parse cleanly."""
     m = load_applicability_map()
     assert len(m) > 0
 
 
-def test_real_yaml_has_ten_not_applicable():
-    from rag_lab.evaluation.ragas_applicability import DEFAULT_BENCHMARK_YAML
-    if not DEFAULT_BENCHMARK_YAML.exists():
-        pytest.skip("benchmark_queries.yaml not found")
+def test_real_yaml_has_ten_not_applicable(benchmark_queries):
     m = load_applicability_map()
     not_applicable = {qid for qid, e in m.items() if not e.applicable}
     expected = {"q013", "q032", "q038", "q039", "q041", "q042", "q048", "q050", "q054", "q065"}
     assert not_applicable == expected
 
 
-def test_real_yaml_official_suite_applicable_count():
+def test_real_yaml_official_suite_applicable_count(benchmark_queries):
     """55 of the 62 official-suite queries must be applicable."""
-    from rag_lab.evaluation.ragas_applicability import DEFAULT_BENCHMARK_YAML
-    if not DEFAULT_BENCHMARK_YAML.exists():
-        pytest.skip("benchmark_queries.yaml not found")
     import yaml as _yaml
-    with open(DEFAULT_BENCHMARK_YAML) as f:
+    with open(benchmark_queries) as f:
         data = _yaml.safe_load(f)
     official = [q for q in data["queries"] if q.get("suite") == "official" and q.get("validated")]
     m = load_applicability_map()
@@ -315,13 +315,10 @@ def test_real_yaml_official_suite_applicable_count():
     assert len(applicable_official) == 55
 
 
-def test_real_yaml_negative_suite_count():
+def test_real_yaml_negative_suite_count(benchmark_queries):
     """Exactly 3 validated negative-suite queries (q039, q041, q042)."""
-    from rag_lab.evaluation.ragas_applicability import DEFAULT_BENCHMARK_YAML
-    if not DEFAULT_BENCHMARK_YAML.exists():
-        pytest.skip("benchmark_queries.yaml not found")
     import yaml as _yaml
-    with open(DEFAULT_BENCHMARK_YAML) as f:
+    with open(benchmark_queries) as f:
         data = _yaml.safe_load(f)
     negative = [q for q in data["queries"] if q.get("suite") == "negative" and q.get("validated")]
     assert len(negative) == 3
@@ -329,11 +326,8 @@ def test_real_yaml_negative_suite_count():
     assert negative_ids == {"q039", "q041", "q042"}
 
 
-def test_real_yaml_negative_queries_not_applicable():
+def test_real_yaml_negative_queries_not_applicable(benchmark_queries):
     """q039/q041/q042 must be in the applicability map with applicable=False."""
-    from rag_lab.evaluation.ragas_applicability import DEFAULT_BENCHMARK_YAML
-    if not DEFAULT_BENCHMARK_YAML.exists():
-        pytest.skip("benchmark_queries.yaml not found")
     m = load_applicability_map()
     for qid in ("q039", "q041", "q042"):
         assert qid in m, f"{qid} missing from applicability map"

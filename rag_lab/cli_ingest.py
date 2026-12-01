@@ -39,6 +39,8 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from rag_lab import config
+
 console = Console()
 
 ingest_app = typer.Typer(
@@ -569,8 +571,7 @@ def _active_run_id(conn, doc_id: str) -> Optional[str]:
 def _manifest_owner(doc_id: str):
     """Return (path, hash) from the advisory manifest for doc_id, or None."""
     import json
-    from rag_lab.config import DATA_DIR
-    p = DATA_DIR / "ingested.jsonl"
+    p = config.get_data_dir() / "ingested.jsonl"
     if not p.exists():
         return None
     try:
@@ -817,8 +818,7 @@ def _identity_owner_conflict(conn, doc_id: str, source_path, content_hash: str =
 def _manifest_has_hash(source_path: Path, content_hash: str, doc_id: str = None) -> bool:
     """Return True if source_path's doc_id is in the manifest with the given hash."""
     import json
-    from rag_lab.config import DATA_DIR
-    manifest_path = DATA_DIR / "ingested.jsonl"
+    manifest_path = config.get_data_dir() / "ingested.jsonl"
     if not manifest_path.exists() or not content_hash:
         return False
     doc_id = doc_id or source_path.stem

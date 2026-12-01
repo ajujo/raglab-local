@@ -16,6 +16,8 @@ from typing import NamedTuple
 
 import yaml
 
+from rag_lab.evaluation.config import get_benchmark_queries_path
+
 VALID_REASONS: frozenset[str] = frozenset(
     {
         "normal_in_corpus",
@@ -42,11 +44,6 @@ VALID_DECISIONS: frozenset[str] = frozenset(
     }
 )
 
-DEFAULT_BENCHMARK_YAML = (
-    Path(__file__).parent.parent.parent / "data" / "benchmark_queries.yaml"
-)
-
-
 class ApplicabilityEntry(NamedTuple):
     applicable: bool
     reason: str
@@ -63,7 +60,7 @@ def load_applicability_map(
 
     Raises ``ValueError`` for unrecognised reason strings.
     """
-    path = Path(yaml_path) if yaml_path else DEFAULT_BENCHMARK_YAML
+    path = Path(yaml_path) if yaml_path else get_benchmark_queries_path()
     if not path.exists():
         return {}
 

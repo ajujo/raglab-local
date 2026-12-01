@@ -22,20 +22,20 @@ from pathlib import Path
 from rag_lab.benchmark.pipeline_variants import ALL_VARIANT_NAMES, VARIANT_NAMES
 from rag_lab.benchmark.runner import BenchmarkRunner
 from rag_lab.config import DOC_CAP_N, MMR_LAMBDA, RETRIEVAL_TOP_K, RRF_K
+from rag_lab.evaluation.config import get_benchmark_queries_path
 from rag_lab.logging_config import setup_logging
-
-_DEFAULT_QUERIES = Path(__file__).parent.parent.parent / "data" / "benchmark_queries.yaml"
 
 
 def main(argv=None) -> int:
+    default_queries = get_benchmark_queries_path()
     parser = argparse.ArgumentParser(
         description="RAG-Lab retrieval benchmark — compare 5 pipeline variants",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--queries",
-        default=str(_DEFAULT_QUERIES),
-        help=f"Path to queries YAML/JSON file (default: {_DEFAULT_QUERIES})",
+        default=str(default_queries),
+        help=f"Path to queries YAML/JSON file (default: {default_queries})",
     )
     parser.add_argument(
         "--variants",

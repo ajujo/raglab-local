@@ -5,6 +5,7 @@ import json
 import pytest
 
 from rag_lab.evaluation.dataset import EvaluationError, load_eval_samples
+from rag_lab.evaluation.ragas_applicability import load_applicability_map
 from rag_lab.evaluation.types import EvalSample
 
 
@@ -46,6 +47,12 @@ def minimal_json(tmp_path):
 
 
 class TestLoadEvalSamples:
+    def test_default_loaders_use_current_data_directory(self, minimal_yaml, monkeypatch):
+        minimal_yaml.rename(minimal_yaml.with_name("benchmark_queries.yaml"))
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", minimal_yaml.parent)
+        assert [sample.query_id for sample in load_eval_samples()] == ["q001"]
+        assert set(load_applicability_map()) == {"q001", "q002", "q003"}
+
     def test_loads_official_validated(self, minimal_yaml):
         samples = load_eval_samples(suite="official", path=minimal_yaml)
         assert len(samples) == 1

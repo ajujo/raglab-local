@@ -19,7 +19,6 @@ from rich.prompt import Prompt
 from rag_lab.config import (
     CHUNK_MAX_TOKENS,
     CHUNK_OVERLAP,
-    DATA_DIR,
     EMBEDDING_BATCH_SIZE,
     EMBEDDING_DEVICE,
     LLM_BASE_URL,
@@ -31,7 +30,6 @@ from rag_lab.config import (
     RETRIEVAL_TOP_K,
     RRF_K,
     SOURCES,
-    STORAGE_DIR,
 )
 from rag_lab.embedding.encoder import encode_chunks
 from rag_lab.feedback.store import parse_feedback_answer, record_response_feedback

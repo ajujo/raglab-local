@@ -18,6 +18,7 @@ from typing import Dict, List, Optional, Union
 
 import numpy as np
 
+from rag_lab import config
 from rag_lab.benchmark.metrics import (
     aggregate_metrics,
     diversity_stats,
@@ -164,7 +165,6 @@ class BenchmarkRunner:
             from rag_lab.cache.query_cache import (
                 QueryCache, make_cache_key, get_corpus_fingerprint,
             )
-            from rag_lab.config import QUERY_CACHE_PATH
             try:
                 _corpus_fp = get_corpus_fingerprint(self.doc_store._conn)
             except Exception as exc:
@@ -175,7 +175,7 @@ class BenchmarkRunner:
                 )
                 _corpus_fp = None
             else:
-                _query_cache = QueryCache(db_path=QUERY_CACHE_PATH)
+                _query_cache = QueryCache(db_path=config.get_query_cache_path())
                 _query_cache.initialize()
                 _make_cache_key = make_cache_key
 
