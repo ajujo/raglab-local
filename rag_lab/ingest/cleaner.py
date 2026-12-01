@@ -55,7 +55,7 @@ def clean_document(
     if not source_path.exists():
         raise DocumentIngestionError(f"Source file not found: {source_path}")
 
-    if not source_path.suffix in (".md", ".mdown", ".markdown"):
+    if source_path.suffix not in (".md", ".mdown", ".markdown"):
         raise DocumentIngestionError(f"Unsupported file format: {source_path.suffix}")
 
     output_dir = output_dir or (config.get_data_dir() / "cleaned")
