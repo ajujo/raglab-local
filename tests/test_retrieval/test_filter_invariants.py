@@ -8,7 +8,6 @@ Invariants:
 Uses real SQLite/FTS stores and a real (temporary) ChromaDB collection.
 """
 
-import sqlite3
 
 import numpy as np
 import pytest

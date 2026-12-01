@@ -74,7 +74,7 @@ class TestChatSession:
     def test_command_temp(self):
         """Verificar comando /temp."""
         session = ChatSession()
-        result = session.handle_command("/temp", "0.5")
+        session.handle_command("/temp", "0.5")
         assert session.temperature == 0.5
 
     def test_command_temp_invalid(self):
@@ -86,7 +86,7 @@ class TestChatSession:
     def test_command_topk(self):
         """Verificar comando /topk."""
         session = ChatSession()
-        result = session.handle_command("/topk", "20")
+        session.handle_command("/topk", "20")
         assert session.top_k == 20
 
     def test_command_topk_invalid(self):
@@ -131,7 +131,6 @@ class TestChatSession:
 
     def test_cpu_mode(self):
         """Verificar modo CPU para embedding y reranker."""
-        from rag_lab.cli_chat import run_chat
         # Solo verificar que se pueden crear instancias con CPU
         session = ChatSession()
         session.embedding_device = "cpu"

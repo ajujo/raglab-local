@@ -11,12 +11,9 @@ Covers:
 - VectorStore._hnsw_creation_metadata() returns correct keys/values
 """
 
-import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, call, patch
 
 import numpy as np
-import pytest
 
 from rag_lab.config import (
     VECTOR_HNSW_CONSTRUCTION_EF,

@@ -314,7 +314,7 @@ class TestRunEval:
         query_engine.generate_response.side_effect = ["first", RuntimeError("simulated failure"), "last"]
         run_eval(samples, output_path=out)
 
-        lines = [json.loads(l) for l in out.read_text().strip().split("\n")]
+        lines = [json.loads(line) for line in out.read_text().strip().split("\n")]
         assert [(row["answer"], row["error"]) for row in lines] == [
             ("first", None),
             ("", "simulated failure"),

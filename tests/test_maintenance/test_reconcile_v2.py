@@ -2,7 +2,6 @@
 
 import json
 import pytest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from rag_lab.maintenance.reconcile import (
@@ -160,7 +159,7 @@ class TestReconcileQuietMode:
             mock_vs_inst._collection = mock_collection
             MockVS.return_value = mock_vs_inst
 
-            result = reconcile(quiet=True)
+            reconcile(quiet=True)
 
         captured = capsys.readouterr()
         assert captured.out == ""

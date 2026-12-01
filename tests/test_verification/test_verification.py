@@ -9,7 +9,7 @@ from rag_lab.verification.verifier import (
     CitationResult,
     CitationStatus,
 )
-from rag_lab.verification.scoring import calculate_score, ScoreResult, ConfidenceLevel
+from rag_lab.verification.scoring import calculate_score, ConfidenceLevel
 from rag_lab.verification.consistency import ConsistencyResult, run_consistency_check, _parse_response, _compute_score
 from rag_lab.verification.pipeline import verify_and_score, VerificationResult, _score_bar
 
@@ -109,9 +109,9 @@ class TestConsistency:
             llm_call=mock_llm_call,
             max_retries=2,
         )
-        assert result.parse_success == True
+        assert result.parse_success is True
         assert result.score == 1.0
-        assert result.has_hallucinations == False
+        assert result.has_hallucinations is False
 
 
 class TestScoring:

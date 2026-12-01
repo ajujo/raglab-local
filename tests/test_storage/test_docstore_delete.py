@@ -1,7 +1,5 @@
 """Tests for DocStore.delete_by_doc_id() (v1.3 addition)."""
 
-import sqlite3
-import pytest
 
 from rag_lab.storage.docstore import DocStore
 

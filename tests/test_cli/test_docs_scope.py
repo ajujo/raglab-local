@@ -2,8 +2,6 @@
 
 from unittest.mock import Mock, call
 
-import typer
-import pytest
 from typer.testing import CliRunner
 
 from rag_lab.cli_docs import docs_app

@@ -5,7 +5,6 @@ Sparse vectors now live exclusively as BLOB columns in docstore.sqlite.
 """
 
 import sqlite3
-import struct
 
 import numpy as np
 import pytest

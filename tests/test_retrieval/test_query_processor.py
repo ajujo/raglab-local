@@ -7,7 +7,7 @@ Tests:
 """
 
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 from rag_lab.retrieval.query_processor import (
     process_query,

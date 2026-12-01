@@ -7,27 +7,19 @@ These tests verify that the complete pipeline works end-to-end:
 All ML models run on CPU via conftest.py fixtures to avoid GPU OOM.
 """
 
-import json
-import os
-import tempfile
-from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from rag_lab.cli import app
-from rag_lab.config import DATA_DIR, STORAGE_DIR
 from rag_lab.ingest.cleaner import clean_document
-from rag_lab.ingest.manifest import create_manifest
 from rag_lab.chunking.splitter import chunk_document
 from rag_lab.embedding.encoder import encode_chunks
 from rag_lab.storage.vector_store import VectorStore
 from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.fts_store import FTSStore
-from rag_lab.retrieval.query_processor import process_query
 from rag_lab.retrieval.hybrid_search import hybrid_search
 from rag_lab.retrieval.reranker import rerank
-from rag_lab.generation.prompt_builder import build_prompt
 
 
 class TestFullPipeline:
@@ -223,7 +215,7 @@ class TestEdgeCases:
         doc_path.write_text("", encoding="utf-8")
 
         with pytest.raises(Exception):
-            cleaned_path = clean_document(doc_path)
+            clean_document(doc_path)
 
     def test_document_with_only_headings(self, tmp_path):
         """Test document with only headings, no content."""

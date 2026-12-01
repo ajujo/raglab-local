@@ -3,7 +3,6 @@
 All tests use synthetic data — no stores, no models, no I/O.
 """
 
-import math
 import pytest
 
 from rag_lab.benchmark.metrics import (

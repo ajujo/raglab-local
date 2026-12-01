@@ -2,8 +2,6 @@
 verbose format_verification_block, and prompt hardening.
 """
 
-import pytest
-from unittest.mock import MagicMock
 
 from rag_lab.verification.verifier import (
     CitationResult,

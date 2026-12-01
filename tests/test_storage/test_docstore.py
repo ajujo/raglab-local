@@ -5,8 +5,6 @@ Tests:
 """
 
 import pytest
-from pathlib import Path
-import tempfile
 import sqlite3
 
 from rag_lab.storage.docstore import DocStore

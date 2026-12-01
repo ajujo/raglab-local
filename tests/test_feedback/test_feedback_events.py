@@ -7,9 +7,6 @@ feedback does NOT change ranking, feedback does NOT invalidate cache.
 
 import json
 import sqlite3
-import tempfile
-from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -18,7 +15,6 @@ from rag_lab.feedback.store import (
     FeedbackStore,
     make_query_hash,
     make_retrieval_config_hash,
-    reset_feedback_store_instance,
 )
 
 

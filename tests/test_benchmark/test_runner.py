@@ -4,7 +4,6 @@ These tests use mocks or a tiny in-memory corpus — no GPU, no real stores.
 """
 
 import json
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import numpy as np

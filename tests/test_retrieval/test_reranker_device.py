@@ -5,15 +5,12 @@ the requested device — a call with device="cpu" after a device="cuda" load
 would silently return the cuda model. These tests verify correct behaviour.
 """
 
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 
-import pytest
 
 from rag_lab.retrieval.reranker import (
     load_reranker,
     reset_reranker_cache,
-    _reranker_cache,
-    _reranker_cache_device,
 )
 
 
