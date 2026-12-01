@@ -20,44 +20,12 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 ### Oleada 4 — Fase 1: Dataset con referencia y métricas RAGAS (G-07)
 
-> **Estrategia de paralelización (`G-07`, cero solapamiento de archivos):**
+> **Estrategia de paralelización (`G-07`, cero solapamiento de archivos — completada):**
 > - ~~**Ronda 1 (paralelo — código/tests offline):** `B-37` (Antigravity Hydrogen) + `B-38` (OpenBot)~~ *(completada y mergeada en `p1-f1-cache-v2`)*
 > - ~~**Ronda 2 (paralelo tras merge de `B-37`):** `B-39` (Antigravity Hydrogen) + `B-40` (Antigravity `/poteto-mode` + Neon High)~~ *(completada y mergeada en `p1-f1-cache-v2`)*
-> - **Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (`READY_FOR_MERGE` en `feat/B-41`; cierra `G-07` al hacer merge)
+> - ~~**Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)~~ *(completada y mergeada en `p1-f1-cache-v2` — cierra `G-07`)*
 
-- [ ] **B-41 — Entorno `ragas`, línea base `v1.22` con referencia y cierre de `G-07` (`G-07`, 5/5)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Bloque:** `Línea base RAGAS (requiere LLM + env ragas)`
-  - **Rama:** `feat/B-41`
-  - **ALLOWED_DIR:** `scripts/ragas_eval.py,data/eval_runs,docs,FEATURE_MAP.md,BACKLOG.md` *(ampliado con autorización explícita del usuario desde `data/eval_runs,docs,FEATURE_MAP.md,BACKLOG.md` para corregir `embeddings.set_run_config(RunConfig())` en `scripts/ragas_eval.py` + test unitario en `tests/test_evaluation/test_ragas_eval_script.py`)*
-  - **Dependencias:** `B-38`, `B-39`, `B-40` (Ronda 3) + vLLM local (`mtplx-qwen38-27b-optimized-quality-fp16`) + `OPENROUTER_API_KEY` (`deepseek/deepseek-v4.1-flash`)
-  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
-  - **Objetivo:** Recrear/verificar `conda env ragas` (`ragas==0.1.21` desde `environments/ragas_requirements.txt`), ejecutar smoke test real (3 queries anotadas) y corrida completa `v1.22` (`rag-lab eval run --suite official` + `scripts/ragas_eval.py --metrics auto`), versionar el informe `data/eval_runs/v1.22_reference_baseline_ragas.json`, documentar resultados en `docs/RAGAS_USAGE.md`, `docs/BENCHMARK_STATUS.md`, `docs/BENCHMARK_HISTORY.md`, `FEATURE_MAP.md` y cerrar `G-07` en `BACKLOG.md`.
-  - **Criterios de aceptación:**
-    - Smoke test en `ragas==0.1.21` (`q001`, `q003`, `q027`) devuelve valores finitos en `[0, 1]` para las 5 métricas (`faithfulness=0.9000`, `answer_relevancy=0.9499`, `answer_correctness=0.4735`, `context_recall=0.0000`, `context_precision=1.0000`) tras inicializar `embeddings.set_run_config(RunConfig())` en `scripts/ragas_eval.py`.
-    - `data/eval_runs/v1.22_reference_baseline_ragas.json` contiene `n_queries=62`, `applicability.n_applicable=55`, `applicability.n_not_applicable=7`, `reference_metrics.n_with_reference=24`, `reference_metrics.n_without_reference=38` (`0` errores fatales, `0` nulos en `per_query`).
-    - `conda env rag` sigue sin `ragas` instalado (`find_spec('ragas') is None`) y sin secretos en `git diff`.
-    - `ALLOWED_DIR="scripts/ragas_eval.py,data/eval_runs,docs,FEATURE_MAP.md,BACKLOG.md" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-  - **Tabla comparativa de métricas (`v1.21.1` vs `v1.22`):**
-
-    | Métrica | `v1.21.1` (65q / 55 aplic., `Qwen3.6-27B` / `deepseek-v4-flash`) | `v1.22` (62q / 55 aplic., `mtplx-qwen38-27b` / `deepseek-v4.1-flash`) | Notas |
-    |---|---:|---:|---|
-    | `faithfulness` (all) | `0.9276` | `0.8566` | `n=62` en `v1.22` (`answer_for_eval`) |
-    | `faithfulness` (applicable) | `0.9659` | `0.8917` | `n=55` |
-    | `answer_relevancy` (all) | `0.7676` | `0.7417` | `n=62` |
-    | `answer_relevancy` (applicable) | `0.8529` | `0.8017` | Métrica principal (`n=55`) |
-    | `answer_correctness` (`n=24`) | — | `0.5040` | EN (`19q`): `0.4911` · ES (`5q`): `0.5532` |
-    | `context_recall` (`n=24`) | — | `0.2986` | EN: `0.2982` · ES: `0.3000` (`2.63/8` chunks en `LLM_CONTEXT_WINDOW=8192`) |
-    | `context_precision` (`n=24`) | — | `0.7083` | EN: `0.6842` · ES: `0.8000` |
-    | `avg trust_score` (interno) | `0.909` (`v1.21`) | `0.845` | `HIGH: 56/62`, `MEDIUM: 6/62`, `LOW: 0/62`, `0` errores |
-    | Latencia E2E (`avg` / `p50` / `p95`) | `6209` / `5594` / `10259 ms` | `19446` / `19856` / `25589 ms` | Generador FP16 `27B` bajo `LLM_CONTEXT_WINDOW=8192` |
-
-  - **Evidencia (Proof-of-Work):**
-    - `conda create -n ragas python=3.11 -y` + `pip install --no-deps -r environments/ragas_requirements.txt` + `pip install sentence-transformers` (solo en `ragas`; `ragas==0.1.21`, `BAAI/bge-small-en-v1.5` en CPU `embed_dim=384`); `/Users/ajujo/miniconda3/envs/rag/bin/python -c "import importlib.util; assert importlib.util.find_spec('ragas') is None; print('rag clean: OK')"` (`exit code 0`).
-    - Tests unitarios y estilo en `rag`: `pytest tests/test_evaluation/test_ragas_eval_script.py -v` (`6 passed in 0.47s`), `ruff check` y `ruff format --check` (`exit code 0`).
-    - Smoke test (`q001,q003,q027`): `rag-lab eval run --suite official --with-reference-only --queries q001,q003,q027` (`3` filas, `0` errores) + `scripts/ragas_eval.py --metrics auto` (`faithfulness=0.9000`, `answer_relevancy=0.9499`, `answer_correctness=0.4735`, `context_recall=0.0000`, `context_precision=1.0000`, `exit code 0`).
-    - Corrida completa `v1.22`: `EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu rag-lab eval run --suite official --output data/eval_runs/v1.22_reference_baseline.jsonl` (`62` filas, `0` errores, `exit code 0`) + `CUDA_VISIBLE_DEVICES="" /Users/ajujo/miniconda3/envs/ragas/bin/python scripts/ragas_eval.py --input data/eval_runs/v1.22_reference_baseline.jsonl --metrics auto --output data/eval_runs/v1.22_reference_baseline_ragas.json` (`exit code 0`).
-    - Gate final: `ALLOWED_DIR="scripts/ragas_eval.py,data/eval_runs,docs,FEATURE_MAP.md,BACKLOG.md" ./scripts/check-all.sh` (`1400 passed`, `Fallos: 0`, `Advertencias: 0`, `exit code 0`).
+*(Sin tickets pendientes en Ready; siguiente hito: trocear `G-06`.)*
 
 ---
 
@@ -65,7 +33,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `/grill-me` antes de trocearlas en tareas atómicas.
 
-> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → ~~**Oleada 2 (`G-02` + `G-01`)**~~ *(completada `B-22`–`B-28`)* → ~~**Oleada 3 (`G-05`)**~~ *(completada `B-29`–`B-36`)* → **Oleada 4 (`G-07` → `G-06`)**. Las siguientes oleadas se trocearán sobre el código real actualizado.
+> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → ~~**Oleada 2 (`G-02` + `G-01`)**~~ *(completada `B-22`–`B-28`)* → ~~**Oleada 3 (`G-05`)**~~ *(completada `B-29`–`B-36`)* → **Oleada 4 (~~`G-07`~~ → `G-06`)** *(`G-07` cerrada con `B-37`–`B-41`)*. Las siguientes oleadas se trocearán sobre el código real actualizado.
 
 1. [x] **G-01 — Desacoplar `rag_lab/cli_ingest.py` (1.513 líneas) hacia `rag_lab/ingest/`** *(Estado: `DONE`, cerrada en Oleada 2 con `B-26`–`B-28`)*
    Separar el parsing Typer/Rich de la preparación paralela y la orquestación transaccional por lotes para facilitar el aislamiento por módulo y las pruebas unitarias sin depender de la capa CLI.
