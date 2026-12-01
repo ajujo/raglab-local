@@ -35,9 +35,19 @@ class FTSStore:
     def initialize(self) -> None:
         if self._conn is not None:
             return
-        self._conn = sqlite3.connect(str(self.db_path))
-        self._conn.execute("PRAGMA journal_mode = WAL")
+        conn = sqlite3.connect(str(self.db_path))
+        conn.execute("PRAGMA journal_mode = WAL")
+        self._conn = conn
         logger.debug(f"FTSStore opened {self.db_path}")
+
+    def _ensure_open(self) -> sqlite3.Connection:
+        conn = self._conn
+        if conn is None:
+            self.initialize()
+            conn = self._conn
+        if conn is None:
+            raise sqlite3.ProgrammingError("FTSStore connection is unavailable")
+        return conn
 
     def query(
         self,
@@ -56,8 +66,7 @@ class FTSStore:
             List of {"id": chunk_id, "bm25_score": float}, best first.
             bm25_score is positive; higher = more relevant.
         """
-        if self._conn is None:
-            self.initialize()
+        conn = self._ensure_open()
 
         # doc_ids semantics (RAG-03 invariant):
         #   None -> no filter; [] -> explicit empty filter -> zero results.
@@ -71,7 +80,7 @@ class FTSStore:
         try:
             if doc_ids:
                 placeholders = ",".join(["?"] * len(doc_ids))
-                rows = self._conn.execute(
+                rows = conn.execute(
                     f"""
                     SELECT chunk_id, -rank AS bm25
                     FROM chunks_fts
@@ -83,7 +92,7 @@ class FTSStore:
                     [escaped, *doc_ids, top_k],
                 ).fetchall()
             else:
-                rows = self._conn.execute(
+                rows = conn.execute(
                     """
                     SELECT chunk_id, -rank AS bm25
                     FROM chunks_fts

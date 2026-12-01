@@ -11,7 +11,7 @@ Schema v2 additions (idempotent migration in initialize()):
 import logging
 import sqlite3
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from rag_lab.config import STORAGE_DIR, DOCDSTORE_SQLITE_PATH
 
@@ -25,14 +25,25 @@ class DocStore:
         self.db_path = db_path or DOCDSTORE_SQLITE_PATH
         self._conn: Optional[sqlite3.Connection] = None
 
+    def _require_conn(self) -> sqlite3.Connection:
+        if self._conn is None:
+            raise sqlite3.ProgrammingError("DocStore connection is unavailable")
+        return self._conn
+
+    def _ensure_open(self) -> sqlite3.Connection:
+        if self._conn is None:
+            self.initialize()
+        return self._require_conn()
+
     def initialize(self) -> None:
         """Open DB, create/migrate schema, ensure FTS5 virtual table exists."""
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path))
-        self._conn.execute("PRAGMA journal_mode = WAL")
+        conn = sqlite3.connect(str(self.db_path))
+        self._conn = conn
+        conn.execute("PRAGMA journal_mode = WAL")
 
         # Base table (v1)
-        self._conn.execute(
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS chunks (
                 chunk_id TEXT PRIMARY KEY,
@@ -55,14 +66,15 @@ class DocStore:
         self._migrate_v5()
         self._migrate_v6()
         self._migrate_v7()
-        self._conn.commit()
+        conn.commit()
         logger.info(f"Initialized docstore at {self.db_path}")
 
     def _migrate_v2(self) -> None:
         """Add v2 columns and FTS5 table if they don't exist yet."""
+        conn = self._require_conn()
         existing = {
             row[1]
-            for row in self._conn.execute("PRAGMA table_info(chunks)").fetchall()
+            for row in conn.execute("PRAGMA table_info(chunks)").fetchall()
         }
 
         new_cols = [
@@ -75,11 +87,11 @@ class DocStore:
         ]
         for col, definition in new_cols:
             if col not in existing:
-                self._conn.execute(f"ALTER TABLE chunks ADD COLUMN {col} {definition}")
+                conn.execute(f"ALTER TABLE chunks ADD COLUMN {col} {definition}")
                 logger.info(f"DocStore: added column {col}")
 
         # FTS5 virtual table (same DB file)
-        self._conn.execute(
+        conn.execute(
             """
             CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
                 chunk_id UNINDEXED,
@@ -91,10 +103,10 @@ class DocStore:
         )
 
         # Indexes
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_chunks_doc_id ON chunks(doc_id)"
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_chunks_model "
             "ON chunks(embedding_model_name, embedding_model_version)"
         )
@@ -102,11 +114,12 @@ class DocStore:
     def _migrate_v3(self) -> None:
         """Create v3 metadata tables if they don't exist yet."""
         from rag_lab.storage.metadata_store import MetadataStore
-        MetadataStore(conn=self._conn).initialize()
+        MetadataStore(conn=self._require_conn()).initialize()
 
     def _migrate_v4(self) -> None:
         """Create ingest_runs table for transaction tracking (v1.4)."""
-        self._conn.execute(
+        conn = self._require_conn()
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS ingest_runs (
                 run_id TEXT PRIMARY KEY,
@@ -125,18 +138,19 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_ingest_runs_doc_status "
             "ON ingest_runs(doc_id, status)"
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_ingest_runs_status "
             "ON ingest_runs(status)"
         )
 
     def _migrate_v5(self) -> None:
         """Create ingest_batches and ingest_documents tables (v1.16)."""
-        self._conn.execute(
+        conn = self._require_conn()
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS ingest_batches (
                 batch_id         TEXT PRIMARY KEY,
@@ -153,7 +167,7 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS ingest_documents (
                 id                 INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,17 +186,17 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_ibatches_status ON ingest_batches(status)"
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_idocs_batch ON ingest_documents(batch_id)"
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_idocs_doc_hash "
             "ON ingest_documents(doc_id, content_hash, status)"
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_idocs_status ON ingest_documents(status)"
         )
 
@@ -193,7 +207,8 @@ class DocStore:
         restore the previous committed version if a replacement fails or is
         rolled back.
         """
-        self._conn.execute(
+        conn = self._require_conn()
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS document_versions (
                 doc_id        TEXT PRIMARY KEY,
@@ -204,7 +219,7 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS version_snapshot_chunks (
                 chunk_id TEXT NOT NULL,
@@ -226,7 +241,7 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS version_snapshot_vectors (
                 doc_id TEXT NOT NULL,
@@ -238,7 +253,7 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS version_snapshot_docs (
                 doc_id TEXT PRIMARY KEY,
@@ -249,7 +264,7 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             """
             CREATE TABLE IF NOT EXISTS version_ops (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -262,7 +277,7 @@ class DocStore:
             )
             """
         )
-        self._conn.execute(
+        conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_version_ops_state ON version_ops(state)"
         )
 
@@ -273,16 +288,17 @@ class DocStore:
         authoritative for ownership checks and, unlike the mutable source file
         or the advisory manifest, cannot be invalidated by a later revert.
         """
+        conn = self._require_conn()
         for table, col in (
             ("document_versions", "content_hash"),
             ("version_snapshot_docs", "content_hash"),
         ):
             existing = {
                 row[1]
-                for row in self._conn.execute(f"PRAGMA table_info({table})").fetchall()
+                for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
             }
             if col not in existing:
-                self._conn.execute(
+                conn.execute(
                     f"ALTER TABLE {table} ADD COLUMN {col} TEXT DEFAULT ''"
                 )
                 logger.info(f"DocStore: added column {table}.{col}")
@@ -299,11 +315,10 @@ class DocStore:
           embedding_model_name, embedding_model_version, embedding_dim
           sparse_format_version
         """
-        if self._conn is None:
-            self.initialize()
+        conn = self._ensure_open()
 
         for chunk in chunks:
-            self._conn.execute(
+            conn.execute(
                 """
                 INSERT OR REPLACE INTO chunks
                 (chunk_id, doc_id, text, heading_path, tipo, posicion_relativa,
@@ -335,13 +350,13 @@ class DocStore:
             # FTS5 virtual tables have no UNIQUE constraint, so INSERT OR REPLACE
             # would silently add a second row instead of replacing the first.
             chunk_id = chunk.get("chunk_id", "")
-            self._conn.execute("DELETE FROM chunks_fts WHERE chunk_id = ?", (chunk_id,))
-            self._conn.execute(
+            conn.execute("DELETE FROM chunks_fts WHERE chunk_id = ?", (chunk_id,))
+            conn.execute(
                 "INSERT INTO chunks_fts(chunk_id, doc_id, text) VALUES (?, ?, ?)",
                 (chunk_id, chunk.get("doc_id", ""), chunk.get("text", "")),
             )
 
-        self._conn.commit()
+        conn.commit()
         logger.info(f"Added {len(chunks)} chunks to docstore + FTS5")
 
     # ------------------------------------------------------------------
@@ -349,9 +364,8 @@ class DocStore:
     # ------------------------------------------------------------------
 
     def get_by_id(self, chunk_id: str) -> Optional[dict]:
-        if self._conn is None:
-            self.initialize()
-        cursor = self._conn.execute(
+        conn = self._ensure_open()
+        cursor = conn.execute(
             "SELECT chunk_id, doc_id, text, heading_path, tipo, "
             "posicion_relativa, n_tokens, line_start, line_end "
             "FROM chunks WHERE chunk_id = ?",
@@ -363,10 +377,9 @@ class DocStore:
     def get_by_ids(self, chunk_ids: List[str]) -> List[dict]:
         if not chunk_ids:
             return []
-        if self._conn is None:
-            self.initialize()
+        conn = self._ensure_open()
         placeholders = ", ".join(["?"] * len(chunk_ids))
-        cursor = self._conn.execute(
+        cursor = conn.execute(
             f"SELECT chunk_id, doc_id, text, heading_path, tipo, "
             f"posicion_relativa, n_tokens, line_start, line_end "
             f"FROM chunks WHERE chunk_id IN ({placeholders})",
@@ -375,7 +388,7 @@ class DocStore:
         return [self._row_to_dict(row) for row in cursor.fetchall()]
 
     @staticmethod
-    def _row_to_dict(row) -> dict:
+    def _row_to_dict(row: Any) -> dict:
         return {
             "chunk_id": row[0],
             "doc_id": row[1],
@@ -393,41 +406,39 @@ class DocStore:
     # ------------------------------------------------------------------
 
     def count(self) -> int:
-        if self._conn is None:
-            self.initialize()
-        return self._conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+        conn = self._ensure_open()
+        return int(conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0])
 
     def count_chunks(self, doc_id: str) -> int:
-        if self._conn is None:
-            self.initialize()
-        return self._conn.execute(
-            "SELECT COUNT(*) FROM chunks WHERE doc_id = ?", (doc_id,)
-        ).fetchone()[0]
+        conn = self._ensure_open()
+        return int(
+            conn.execute(
+                "SELECT COUNT(*) FROM chunks WHERE doc_id = ?", (doc_id,)
+            ).fetchone()[0]
+        )
 
     # ------------------------------------------------------------------
     # Delete
     # ------------------------------------------------------------------
 
     def delete_by_doc_id(self, doc_id: str) -> int:
-        if self._conn is None:
-            self.initialize()
-        cursor = self._conn.execute(
+        conn = self._ensure_open()
+        cursor = conn.execute(
             "DELETE FROM chunks WHERE doc_id = ?", (doc_id,)
         )
         count = cursor.rowcount
-        self._conn.execute("DELETE FROM chunks_fts WHERE doc_id = ?", (doc_id,))
+        conn.execute("DELETE FROM chunks_fts WHERE doc_id = ?", (doc_id,))
         from rag_lab.storage.metadata_store import MetadataStore
-        MetadataStore(conn=self._conn).delete_document(doc_id)
-        self._conn.commit()
+        MetadataStore(conn=conn).delete_document(doc_id)
+        conn.commit()
         logger.info(f"Deleted {count} chunks for doc_id={doc_id!r}")
         return count
 
     def delete_all(self) -> None:
-        if self._conn is None:
-            self.initialize()
-        self._conn.execute("DELETE FROM chunks")
-        self._conn.execute("DELETE FROM chunks_fts")
-        self._conn.commit()
+        conn = self._ensure_open()
+        conn.execute("DELETE FROM chunks")
+        conn.execute("DELETE FROM chunks_fts")
+        conn.commit()
         logger.info("Deleted all chunks from docstore")
 
     def close(self) -> None:

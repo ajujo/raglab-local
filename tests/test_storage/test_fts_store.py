@@ -1,5 +1,6 @@
 """Tests for storage/fts_store.py — FTS5 BM25 search."""
 
+import sqlite3
 import pytest
 from rag_lab.storage.fts_store import FTSStore
 from rag_lab.storage.docstore import DocStore
@@ -85,3 +86,23 @@ class TestFTSStoreQuery:
         for r in results:
             assert "id" in r
             assert "bm25_score" in r
+
+    def test_lazy_reopen_after_close_and_empty_doc_ids(self, populated_db):
+        fts = FTSStore(db_path=populated_db)
+        try:
+            assert len(fts.query("SDMX", top_k=5)) > 0
+            fts.close()
+            assert fts._conn is None
+
+            reopened_results = fts.query("SDMX", top_k=5)
+            assert len(reopened_results) > 0
+            assert fts.query("SDMX", top_k=5, doc_ids=[]) == []
+        finally:
+            fts.close()
+
+    def test_unavailable_connection_raises_programming_error(self, tmp_path, monkeypatch):
+        fts = FTSStore(db_path=tmp_path / "broken_fts.sqlite")
+        monkeypatch.setattr(fts, "initialize", lambda: None)
+
+        with pytest.raises(sqlite3.ProgrammingError, match="unavailable"):
+            fts.query("SDMX")
