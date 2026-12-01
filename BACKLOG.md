@@ -84,17 +84,21 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)` — Contrato compartido entre `FeedbackStore`, `cli.py` y `cli_chat.py` preservando el comportamiento del prompt `[s/n]`.
 
 - [ ] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)**
-  - **Estado:** `TODO`
-  - **Rama:** `—` *(usar `feat/B-18` o `bot/B-18`)*
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-18` *(desde `p1-f1-cache-v2`)*
   - **ALLOWED_DIR:** `rag_lab/config.py`
   - **Dependencias / Coordinación:** Puede lanzarse **inmediatamente** en paralelo con `B-16` (solo toca `rag_lab/config.py`).
   - **Objetivo:** Definir `DOCSTORE_SQLITE_PATH` como constante canónica en `rag_lab/config.py` manteniendo `DOCDSTORE_SQLITE_PATH` como alias temporal de compatibilidad, y exponer getters ligeros en runtime (`get_data_dir`, `get_storage_dir`, `get_docstore_path`, `get_vector_store_path`, `get_feedback_db_path`, `get_query_cache_path`) que resuelvan dinámicamente desde `rag_lab.config`. Añadir tests unitarios en `tests/test_utils/` validando alias y monkeypatch dinámico.
   - **Criterios de aceptación:**
-    - [ ] `python -c "import rag_lab.config as c; assert c.DOCSTORE_SQLITE_PATH == c.DOCDSTORE_SQLITE_PATH"` termina con `exit code 0`.
-    - [ ] `pytest tests/test_utils/ -v` (incluyendo los nuevos tests de resolución dinámica) termina con `exit code 0`.
-    - [ ] `mypy rag_lab/config.py --follow-imports=silent` termina con `exit code 0`.
-    - [ ] `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:** Pendiente.
+    - [x] `python -c "import rag_lab.config as c; assert c.DOCSTORE_SQLITE_PATH == c.DOCDSTORE_SQLITE_PATH"` termina con `exit code 0`.
+    - [x] `pytest tests/test_utils/ -v` (incluyendo los nuevos tests de resolución dinámica) termina con `exit code 0`.
+    - [x] `mypy rag_lab/config.py --follow-imports=silent` termina con `exit code 0`.
+    - [x] `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia / Bloqueo:**
+    - `python -c "import rag_lab.config as c; assert c.DOCSTORE_SQLITE_PATH == c.DOCDSTORE_SQLITE_PATH"` → `exit code 0`.
+    - `pytest tests/test_utils/ -v` → `23 passed in 12.14s`, `exit code 0` (incluye 5 tests en `tests/test_utils/test_config_paths.py`).
+    - `mypy rag_lab/config.py --follow-imports=silent` → `Success: no issues found in 1 source file`, `exit code 0`.
+    - `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` → `compileall`, `ruff check`, `ruff format --check`, `mypy rag_lab` (`86 source files`), `pytest` (`1303 passed, 1 skipped`), `Fallos: 0`, `exit code 0`.
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)` — Define el contrato base de resolución dinámica del que dependen `B-19`, `B-20` y `B-21`.
 
 - [ ] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)**

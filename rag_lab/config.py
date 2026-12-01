@@ -162,11 +162,13 @@ CHUNK_MIN_TOKENS = 50
 
 # Rutas centralizadas para los almacenes
 VECTOR_STORE_PATH = STORAGE_DIR / "chroma_db"
-DOCDSTORE_SQLITE_PATH = STORAGE_DIR / "docstore.sqlite"
+DOCSTORE_SQLITE_PATH = STORAGE_DIR / "docstore.sqlite"
+# Alias temporal de compatibilidad (deprecado; usar DOCSTORE_SQLITE_PATH o get_docstore_path()).
+DOCDSTORE_SQLITE_PATH = DOCSTORE_SQLITE_PATH
 
 # Structured chunk-level feedback (v1.15+). Stored in docstore.sqlite alongside
 # corpus metadata so a single DB backup captures both operational data and user feedback.
-FEEDBACK_DB_PATH = DOCDSTORE_SQLITE_PATH
+FEEDBACK_DB_PATH = DOCSTORE_SQLITE_PATH
 
 # =============================================================================
 # 6.6 CACHÉ DE QUERIES (RETRIEVAL CACHE)
@@ -179,6 +181,53 @@ FEEDBACK_DB_PATH = DOCDSTORE_SQLITE_PATH
 QUERY_CACHE_ENABLED: bool = True
 QUERY_CACHE_PATH = DATA_DIR / "query_cache.sqlite"
 QUERY_CACHE_TTL_SECONDS: int = 604800  # 7 días; 0 = sin expiración por tiempo
+
+_DEFAULT_DATA_DIR: Path = DATA_DIR
+_DEFAULT_STORAGE_DIR: Path = STORAGE_DIR
+_DEFAULT_VECTOR_STORE_PATH: Path = VECTOR_STORE_PATH
+_DEFAULT_DOCSTORE_SQLITE_PATH: Path = DOCSTORE_SQLITE_PATH
+_DEFAULT_FEEDBACK_DB_PATH: Path = FEEDBACK_DB_PATH
+_DEFAULT_QUERY_CACHE_PATH: Path = QUERY_CACHE_PATH
+
+
+def get_data_dir() -> Path:
+    """Resolve DATA_DIR dynamically from ``rag_lab.config``."""
+    return Path(DATA_DIR)
+
+
+def get_storage_dir() -> Path:
+    """Resolve STORAGE_DIR dynamically from ``rag_lab.config``."""
+    return Path(STORAGE_DIR)
+
+
+def get_docstore_path() -> Path:
+    """Resolve the DocStore SQLite path dynamically from ``rag_lab.config``."""
+    if DOCSTORE_SQLITE_PATH != _DEFAULT_DOCSTORE_SQLITE_PATH:
+        return Path(DOCSTORE_SQLITE_PATH)
+    if DOCDSTORE_SQLITE_PATH != _DEFAULT_DOCSTORE_SQLITE_PATH:
+        return Path(DOCDSTORE_SQLITE_PATH)
+    return get_storage_dir() / "docstore.sqlite"
+
+
+def get_vector_store_path() -> Path:
+    """Resolve the ChromaDB vector store path dynamically from ``rag_lab.config``."""
+    if VECTOR_STORE_PATH != _DEFAULT_VECTOR_STORE_PATH:
+        return Path(VECTOR_STORE_PATH)
+    return get_storage_dir() / "chroma_db"
+
+
+def get_feedback_db_path() -> Path:
+    """Resolve the feedback DB path dynamically from ``rag_lab.config``."""
+    if FEEDBACK_DB_PATH != _DEFAULT_FEEDBACK_DB_PATH:
+        return Path(FEEDBACK_DB_PATH)
+    return get_docstore_path()
+
+
+def get_query_cache_path() -> Path:
+    """Resolve the query cache SQLite path dynamically from ``rag_lab.config``."""
+    if QUERY_CACHE_PATH != _DEFAULT_QUERY_CACHE_PATH:
+        return Path(QUERY_CACHE_PATH)
+    return get_data_dir() / "query_cache.sqlite"
 
 # =============================================================================
 # 6.5 PARÁMETROS HNSW DEL VECTOR STORE
