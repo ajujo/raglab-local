@@ -37,10 +37,14 @@ class TestCliChatEncoding:
         fake_session.hyde_enabled = False
         fake_session.rewrite_enabled = False
         fake_session.embedding_device = "cpu"
+        fake_session.reranker_device = "cpu"
         fake_session.top_k = 5
         fake_session.rerank_top_k = 3
         fake_session.mode = "fast"
         fake_session.active_docs = None
+        fake_session.use_cache = False
+        fake_session.profile = False
+        fake_session.cache = None
 
         fake_session.vector_store = MagicMock()
         fake_session.fts_store = MagicMock()
@@ -51,12 +55,18 @@ class TestCliChatEncoding:
 
         fake_chunks = [{"chunk_id": "c1", "doc_id": "d1", "text": "hello"}]
 
-        with patch("rag_lab.cli_chat.process_query", return_value=[{"text": "test query", "type": "original"}]), \
-             patch("rag_lab.cli_chat.encode_chunks", side_effect=fake_encode), \
-             patch("rag_lab.cli_chat.hybrid_search", return_value=fake_chunks), \
-             patch("rag_lab.cli_chat.build_prompt", return_value=("sys", "usr")), \
-             patch("rag_lab.cli_chat.generate_response", return_value="answer"), \
-             patch("rag_lab.cli_chat.verify_and_score", return_value=MagicMock(
+        with patch("rag_lab.query_engine.process_query", return_value=[{"text": "test query", "type": "original"}]), \
+             patch("rag_lab.query_engine.encode_chunks", side_effect=fake_encode), \
+             patch("rag_lab.query_engine.hybrid_search", return_value=fake_chunks), \
+             patch("rag_lab.query_engine.build_prompt_plan", return_value=MagicMock(
+                 system="sys",
+                 user="usr",
+                 prompt_tokens=10,
+                 output_tokens=50,
+                 used_chunks=fake_chunks,
+             )), \
+             patch("rag_lab.query_engine.generate_response", return_value="answer"), \
+             patch("rag_lab.query_engine.verify_and_score", return_value=MagicMock(
                  response="answer",
                  get_warnings=lambda: [],
                  format_verification_block=lambda: "",
