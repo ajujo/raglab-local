@@ -26,8 +26,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (paralelo tras `B-22` y `B-27`):** `B-23` → `B-24` (Antigravity Hydrogen medio) en paralelo con `B-28` (Antigravity Hydrogen medio)
 
 - [ ] **B-23 — Migrar `rag-lab query` en `rag_lab/cli.py` al motor compartido (`G-02`, 2/4)**
-  - **Estado:** `TODO`
-  - **Rama:** `feat/b-23`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-23`
   - **ALLOWED_DIR:** `rag_lab/cli.py` *(+ `tests/`)*
   - **Depende de:** `B-22`
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)`
@@ -35,6 +35,12 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `cli.py:query()` delega el pipeline completo a `run_query(..., cache_namespace="cli")` eliminando la secuencia duplicada inline; preserva salida Rich, hints, feedback `[s/n]`, `--profile` y manejo de excepciones (`LLMConnectionError`, `LLMContextOverflowError`, `RAGLabError`).
     - `_CliHarness` en `tests/test_cli/test_query_cache_modes.py` y `tests/test_cli/test_cli_commands.py` pasan apuntando al motor compartido.
     - `ALLOWED_DIR="rag_lab/cli.py" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia:**
+    | Verificación | Comando | Resultado | Exit code |
+    |---|---|---|---|
+    | CLI cache y comandos | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_cli/test_query_cache_modes.py tests/test_cli/test_cli_commands.py -v` | `13 passed in 1.26s` | `0` |
+    | Linter archivos tocados | `/Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/cli.py tests/test_cli/test_query_cache_modes.py tests/test_cli/test_cli_commands.py tests/test_ingest/test_p0_hardening.py` | `All checks passed!` | `0` |
+    | Gate global | `ALLOWED_DIR="rag_lab/cli.py" ./scripts/check-all.sh` | `1360 passed, 1 skipped` (`compileall`, `ruff`, `mypy rag_lab` 82 files OK, `Fallos: 0`) | `0` |
 
 - [ ] **B-24 — Migrar `rag_lab/cli_chat.py` al motor compartido + caché (`--no-cache`, `/cache`), `use_for_sparse` y `--profile` (`G-02`, 3/4)**
   - **Estado:** `TODO`

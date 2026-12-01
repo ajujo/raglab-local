@@ -14,26 +14,17 @@ from rich.console import Console
 from rag_lab.cli_chat import run_chat
 from rag_lab.config import (
     EMBEDDING_DEVICE,
-    RETRIEVAL_TOP_K,
     RERANK_TOP_K,
 )
-from rag_lab.exceptions import RAGLabError, RetrievalError, LLMConnectionError, LLMContextOverflowError
-from rag_lab.embedding.encoder import encode_chunks, load_embedding_model
+from rag_lab.exceptions import RAGLabError, LLMConnectionError, LLMContextOverflowError
 from rag_lab.storage.vector_store import VectorStore
 from rag_lab.storage.fts_store import FTSStore
 from rag_lab.storage.docstore import DocStore
-from rag_lab.retrieval.query_processor import process_query
-from rag_lab.retrieval.hybrid_search import hybrid_search
-from rag_lab.retrieval.reranker import rerank
-from rag_lab.generation.prompt_builder import build_prompt, build_prompt_plan
-from rag_lab.generation.llm_client import generate_response
-from rag_lab.verification.pipeline import verify_and_score
-from rag_lab.verification.scoring import ConfidenceLevel
+from rag_lab.query_engine import QueryRequest, QueryStores, run_query
 from rag_lab.feedback.store import (
     parse_feedback_answer,
     record_response_feedback,
 )
-from rag_lab.performance.timer import PhaseTimer
 from rag_lab.performance.report import generate_report, save_report_json
 from rag_lab.logging_config import setup_logging
 from rag_lab.cli_docs import docs_app, tags_app
@@ -81,11 +72,7 @@ def query(
     ),
 ) -> None:
     """Query the RAG system with a natural language question."""
-    from rag_lab.config import QUERY_CACHE_ENABLED
-    from rag_lab.cache.query_cache import make_cache_key, get_corpus_fingerprint, get_cache
-
     setup_logging("INFO")
-    logger = logging.getLogger("rag_lab")
     console = Console()
 
     console.print(f"[bold cyan]❓ Query:[/bold cyan] {question}")
@@ -102,206 +89,97 @@ def query(
     fts_store.initialize()
     doc_store.initialize()
 
-    # Initialize timer for profiling
-    timer = PhaseTimer()
+    request = QueryRequest(
+        question=question,
+        hyde=hyde,
+        rewrite=rewrite,
+        fast=fast,
+        retrieval_top_k=top_k * 2,
+        rerank_top_k=top_k * 2,
+        context_top_k=RERANK_TOP_K,
+        embedding_device=emb_device,
+        reranker_device=rerank_device,
+        use_cache=not no_cache,
+        cache_namespace="cli",
+        profile=profile,
+        raise_on_verification_error=False,
+    )
+    stores = QueryStores(
+        vector_store=vector_store,
+        fts_store=fts_store,
+        doc_store=doc_store,
+    )
 
-    # ------------------------------------------------------------------
-    # Cache lookup — skip embedding + retrieval on hit
-    # ------------------------------------------------------------------
-    use_cache = QUERY_CACHE_ENABLED and not no_cache
-    cache_hit = False
-    cache_key = None
-    corpus_fp = None
-    unique_results = []
+    try:
+        result = run_query(request, stores)
+    except LLMConnectionError as e:
+        console.print(f"[bold red]LLM Error:[/bold red] {e}")
+        return
+    except LLMContextOverflowError as e:
+        console.print(f"[bold red]Context Error:[/bold red] {e}")
+        return
+    except RAGLabError as e:
+        console.print(f"[bold red]RAG-Lab Error:[/bold red] {e}")
+        return
+    except Exception as e:
+        console.print(f"[bold red]Unexpected Error:[/bold red] {e}")
+        return
 
-    if use_cache:
-        try:
-            corpus_fp = get_corpus_fingerprint(doc_store._conn)
-        except Exception as exc:
-            # Never serve a frozen fingerprint. A cache built on an unknown
-            # corpus state is worse than no cache; keep the retrieval path.
-            logger.warning(
-                "Query cache bypassed: corpus fingerprint unavailable (%s)", exc
-            )
-            use_cache = False
-        else:
-            cache_key = make_cache_key(
-                question,
-                namespace="cli",
-                variant=None,
-                filters=None,
-                top_k=top_k * 2,
-                fast=fast,
-                reranking=not fast,
-                hyde_enabled=hyde,
-                rewrite=rewrite,
-                embedding_device=emb_device,
-                reranker_device=rerank_device,
-                corpus_fingerprint=corpus_fp,
-            )
-            _cache = get_cache()
-            cached = _cache.get(cache_key, corpus_fp)
-            if cached is not None:
-                unique_results = cached
-                cache_hit = True
-                console.print(
-                    f"[dim]cache hit · key={cache_key[:12]}… · "
-                    f"corpus={corpus_fp}[/dim]"
-                )
+    if result.cache_hit:
+        cache_key_short = result.cache_key[:12] if result.cache_key else ""
+        console.print(
+            f"[dim]cache hit · key={cache_key_short}… · "
+            f"corpus={result.corpus_fingerprint}[/dim]"
+        )
 
-    if not cache_hit:
-        # Process query
-        if profile:
-            timer.start("query_processing")
-        queries = process_query(question, use_hyde=hyde, use_rewriting=rewrite)
-        if profile:
-            timer.stop()
-
-        # Get embeddings for all query variants
-        all_query_data = []
-        if profile:
-            timer.start("embedding")
-        for q in queries:
-            dense_emb, sparse_dict = encode_chunks(
-                [{"text": q["text"]}], batch_size=1, device=emb_device
-            )
-            query_dense = dense_emb[0]
-            if q.get("use_for_sparse", True):
-                query_sparse = next(iter(sparse_dict.values()), {}) if sparse_dict else {}
-            else:
-                query_sparse = {}
-            all_query_data.append((query_dense, query_sparse))
-        if profile:
-            timer.stop()
-
-        # Search with each query variant
-        all_results = []
-        if profile:
-            timer.start("hybrid_search")
-        for query_dense, query_sparse in all_query_data:
-            results = hybrid_search(
-                question,
-                vector_store,
-                doc_store,
-                fts_store,
-                query_dense=query_dense,
-                query_sparse=query_sparse,
-                top_k=top_k * 2,
-            )
-            all_results.extend(results)
-        if profile:
-            timer.stop()
-
-        # Deduplicate by chunk_id
-        seen: set = set()
-        for r in all_results:
-            if r.get("chunk_id") not in seen:
-                seen.add(r.get("chunk_id"))
-                unique_results.append(r)
-
-        # Rerank if not in fast mode
-        if not fast and unique_results:
-            if profile:
-                timer.start("reranking")
-            unique_results = rerank(
-                question,
-                unique_results[:20],
-                top_k=min(top_k * 2, len(unique_results)),
-                device=rerank_device,
-            )
-            if profile:
-                timer.stop()
-
-        # Store result in cache
-        if use_cache and unique_results:
-            norm_q = " ".join(question.strip().lower().split())
-            get_cache().set(cache_key, corpus_fp, unique_results, query_norm=norm_q)
-
-    # Generate response
-    if unique_results:
-        try:
-            plan = build_prompt_plan(question, unique_results[:RERANK_TOP_K])
-            # RAG-08: only the chunks actually sent to the model may be used for
-            # verification, sources, feedback and exported context.
-            effective_chunks = plan.used_chunks
-            if profile:
-                timer.start("llm_generation")
-            response = generate_response(
-                plan.system, plan.user,
-                prompt_tokens=plan.prompt_tokens,
-                total_max_tokens=plan.output_tokens,
-            )
-            if profile:
-                timer.stop()
-            if not response:
-                console.print("\n[bold yellow]⚠️ El LLM no devolvió respuesta.[/bold yellow]")
-            else:
-                # Use rerank_score if available, fallback to retrieval score
-                retrieval_scores = [r.get("rerank_score", r.get("score", 0.5)) for r in effective_chunks]
-
-                # Run verification pipeline
-                from rag_lab.config import ENABLE_CONSISTENCY_CHECK
-                try:
-                    if profile:
-                        timer.start("verification")
-                    verification = verify_and_score(
-                        response,
-                        effective_chunks,
-                        retrieval_scores,
-                        enable_consistency_check=ENABLE_CONSISTENCY_CHECK,
-                    )
-                    if profile:
-                        timer.stop()
-
-                    # Print response with verification block
-                    console.print(f"\n[bold green]🤖 Response:[/bold green]\n{verification.response}")
-
-                    # Print warnings if any
-                    warnings = verification.get_warnings()
-                    for warning in warnings:
-                        console.print(f"[bold yellow]⚠️ {warning}[/bold yellow]")
-
-                    # Print verification block
-                    console.print(f"\n{verification.format_verification_block()}")
-
-                    # Print chunk feedback hints
-                    _print_feedback_hints(question, effective_chunks, cache_hit, cache_key)
-
-                    # Profile report
-                    if profile:
-                        console.print(f"\n{generate_report(timer.get_all_durations())}")
-                        save_report_json(timer.get_all_durations())
-
-                    # Feedback prompt
-                    if not no_feedback:
-                        _collect_feedback(
-                            question=question,
-                            rewritten_query=None,
-                            hyde_used=hyde,
-                            chunks=effective_chunks,
-                            final_score=verification.score_result.final_score,
-                            score_level=verification.score_result.confidence_level.value,
-                            pipeline_variant="fast" if fast else ("hyde" if hyde else "standard"),
-                            cache_hit=cache_hit,
-                            cache_key=cache_key,
-                            corpus_fingerprint=corpus_fp or "",
-                        )
-                except Exception as e:
-                    if profile and timer._current_phase is not None:
-                        timer.stop()
-                    console.print(f"\n[bold green]🤖 Response:[/bold green]\n{response}")
-                    console.print(f"\n[bold yellow]⚠️ Error en la capa de verificación: {e}[/bold yellow]")
-
-        except LLMConnectionError as e:
-            console.print(f"[bold red]LLM Error:[/bold red] {e}")
-        except LLMContextOverflowError as e:
-            console.print(f"[bold red]Context Error:[/bold red] {e}")
-        except RAGLabError as e:
-            console.print(f"[bold red]RAG-Lab Error:[/bold red] {e}")
-        except Exception as e:
-            console.print(f"[bold red]Unexpected Error:[/bold red] {e}")
-    else:
+    if not result.retrieved_chunks:
         console.print("[bold yellow]⚠️ No results found.[/bold yellow]")
+        return
+
+    if not result.response:
+        console.print("\n[bold yellow]⚠️ El LLM no devolvió respuesta.[/bold yellow]")
+        return
+
+    if result.verification_error is not None or result.verification is None:
+        console.print(f"\n[bold green]🤖 Response:[/bold green]\n{result.response}")
+        if result.verification_error is not None:
+            console.print(
+                f"\n[bold yellow]⚠️ Error en la capa de verificación: {result.verification_error}[/bold yellow]"
+            )
+        return
+
+    verification = result.verification
+    console.print(f"\n[bold green]🤖 Response:[/bold green]\n{verification.response}")
+
+    for warning in verification.get_warnings():
+        console.print(f"[bold yellow]⚠️ {warning}[/bold yellow]")
+
+    console.print(f"\n{verification.format_verification_block()}")
+
+    _print_feedback_hints(
+        question,
+        result.chunks,
+        result.cache_hit,
+        result.cache_key,
+    )
+
+    if profile:
+        console.print(f"\n{generate_report(result.phase_durations)}")
+        save_report_json(result.phase_durations)
+
+    if not no_feedback:
+        _collect_feedback(
+            question=question,
+            rewritten_query=None,
+            hyde_used=hyde,
+            chunks=result.chunks,
+            final_score=verification.score_result.final_score,
+            score_level=verification.score_result.confidence_level.value,
+            pipeline_variant="fast" if fast else ("hyde" if hyde else "standard"),
+            cache_hit=result.cache_hit,
+            cache_key=result.cache_key,
+            corpus_fingerprint=result.corpus_fingerprint or "",
+        )
 
 
 @app.command()
