@@ -67,9 +67,11 @@ def reconcile(
     ds = DocStore()
     ds.initialize()
     conn = ds._conn
+    assert conn is not None
 
     vector_store = VectorStore()
     vector_store.initialize()
+    collection = vector_store._collection
 
     # --- DocStore IDs (source of truth) ---
     docstore_ids = set(
@@ -78,7 +80,9 @@ def reconcile(
 
     # --- ChromaDB IDs ---
     try:
-        chroma_result = vector_store._collection.get(include=[])
+        if collection is None:
+            raise RuntimeError("VectorStore collection is unavailable")
+        chroma_result = collection.get(include=[])
         chroma_ids = set(chroma_result["ids"])
     except Exception as e:
         logger.error(f"Failed to read ChromaDB: {e}")
@@ -306,8 +310,9 @@ def reconcile(
         _print_report(result, len(docstore_ids))
 
     if do_repair and in_chroma_not_docstore:
+        assert collection is not None
         ids_to_delete = list(in_chroma_not_docstore)
-        vector_store._collection.delete(ids=ids_to_delete)
+        collection.delete(ids=ids_to_delete)
         result["repaired"] = True
         if not quiet:
             print(f"  ✓ Removed {len(ids_to_delete)} orphaned IDs from ChromaDB")
