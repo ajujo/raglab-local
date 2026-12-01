@@ -19,6 +19,7 @@ from typer.testing import CliRunner
 import rag_lab.cache.query_cache as qc
 import rag_lab.cli as cli
 import rag_lab.config as cfg
+import rag_lab.query_engine as qe
 from rag_lab.benchmark.runner import BenchmarkRunner
 from rag_lab.cache.query_cache import (
     QueryCache,
@@ -79,11 +80,13 @@ class _CliHarness:
         )
 
     def __enter__(self):
-        patches = {
+        cli_patches = {
             "setup_logging": lambda *a, **k: None,
             "VectorStore": MagicMock,
             "FTSStore": MagicMock,
             "DocStore": lambda: self.doc_store,
+        }
+        qe_patches = {
             "process_query": self._process,
             "encode_chunks": self._encode,
             "hybrid_search": self._search,
@@ -91,15 +94,18 @@ class _CliHarness:
             "build_prompt_plan": self._plan,
             "generate_response": lambda *a, **k: "",
         }
-        self._patch_multiple = patch.multiple(cli, **patches)
+        self._patch_cli = patch.multiple(cli, **cli_patches)
+        self._patch_qe = patch.multiple(qe, **qe_patches)
         self._patch_cache = patch.object(qc, "get_cache", return_value=self.cache)
-        self._patch_multiple.start()
+        self._patch_cli.start()
+        self._patch_qe.start()
         self._patch_cache.start()
         return self
 
     def __exit__(self, *exc):
         self._patch_cache.stop()
-        self._patch_multiple.stop()
+        self._patch_qe.stop()
+        self._patch_cli.stop()
         self.cache.close()
         self.doc_store.close()
 
@@ -299,7 +305,7 @@ def test_hyde_budget_change_must_miss(tmp_path):
         return f"generated-{kwargs.get('max_tokens')}-{kwargs.get('temperature')}"
 
     with _CliHarness(tmp_path) as env:
-        with patch.object(cli, "process_query", side_effect=real_process), \
+        with patch.object(qe, "process_query", side_effect=real_process), \
              patch.object(qp, "generate_response", side_effect=fake_llm), \
              patch.object(qp, "_count_tokens", return_value=10):
             _, delta, hit, ids = env.run(["--hyde"])
@@ -356,7 +362,7 @@ def test_window_change_must_miss_with_real_client_budget(tmp_path):
         return qp.process_query(question, use_hyde=use_hyde, use_rewriting=use_rewriting)
 
     with _CliHarness(tmp_path) as env, \
-         patch.object(cli, "process_query", side_effect=real_process), \
+         patch.object(qe, "process_query", side_effect=real_process), \
          patch.object(qp, "generate_response", lc.generate_response), \
          patch.object(lc, "_get_client", return_value=client), \
          patch.object(lc, "estimate_prompt_tokens", return_value=3350), \

@@ -319,26 +319,27 @@ def test_estimate_tokens_conservative_for_emoji(monkeypatch):
 def test_cli_uses_only_used_chunks(monkeypatch):
     from unittest.mock import Mock
     import rag_lab.cli as cli
+    import rag_lab.query_engine as qe
     from rag_lab.generation.prompt_builder import PromptPlan
 
     monkeypatch.setattr(cli, "VectorStore", lambda: Mock())
     monkeypatch.setattr(cli, "FTSStore", lambda: Mock())
     monkeypatch.setattr(cli, "DocStore", lambda: Mock())
     monkeypatch.setattr(cli, "setup_logging", lambda *a, **k: None)
-    monkeypatch.setattr(cli, "encode_chunks", lambda *a, **k: ([[0.0]], {"x": {1: 1.0}}))
-    monkeypatch.setattr(cli, "hybrid_search", lambda *a, **k: [
+    monkeypatch.setattr(qe, "encode_chunks", lambda *a, **k: ([[0.0]], {"x": {1: 1.0}}))
+    monkeypatch.setattr(qe, "hybrid_search", lambda *a, **k: [
         {"chunk_id": "keep", "doc_id": "d", "text": "a", "score": 1.0},
         {"chunk_id": "drop", "doc_id": "d", "text": "b", "score": 0.5},
     ])
-    monkeypatch.setattr(cli, "rerank", lambda q, rows, **k: rows)
+    monkeypatch.setattr(qe, "rerank", lambda q, rows, **k: rows)
     plan = PromptPlan(
         system="s", user="u",
         used_chunks=[{"chunk_id": "keep", "doc_id": "d", "text": "a", "score": 1.0}],
         dropped_chunks=[{"chunk_id": "drop", "doc_id": "d", "text": "b", "score": 0.5}],
         prompt_tokens=10, output_tokens=10,
     )
-    monkeypatch.setattr(cli, "build_prompt_plan", lambda q, rows: plan)
-    monkeypatch.setattr(cli, "generate_response", lambda *a, **k: "resp")
+    monkeypatch.setattr(qe, "build_prompt_plan", lambda q, rows: plan)
+    monkeypatch.setattr(qe, "generate_response", lambda *a, **k: "resp")
 
     captured = {}
 
@@ -352,7 +353,7 @@ def test_cli_uses_only_used_chunks(monkeypatch):
         m.score_result.confidence_level.value = "HIGH"
         return m
 
-    monkeypatch.setattr(cli, "verify_and_score", fake_verify)
+    monkeypatch.setattr(qe, "verify_and_score", fake_verify)
     monkeypatch.setattr(cli, "_print_feedback_hints", lambda *a, **k: None)
 
     cli.query(
