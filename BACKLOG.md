@@ -26,7 +26,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)
 
 - [ ] **B-37 — Módulo puro `rag_lab/evaluation/reference_eval.py` y tests offline (`G-07`, 1/5)**
-  - **Estado:** `TODO`
+  - **Estado:** `READY_FOR_MERGE`
   - **Bloque:** `Código + tests offline`
   - **Rama:** `feat/B-37`
   - **ALLOWED_DIR:** `rag_lab/evaluation/reference_eval.py`
@@ -38,6 +38,13 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `mypy rag_lab` → `0` errores.
     - `pytest tests/test_evaluation/test_reference_eval.py -v` cubre hidratación, partición 0/parcial/100%, degradación mixta, error en 0 referencias puras, agregación por idioma/categoría y validador (`exit code 0`).
     - `ALLOWED_DIR="rag_lab/evaluation/reference_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+  - **Evidencia (`feat/B-37`):**
+
+    | Comprobación | Comando | Resultado | Exit code |
+    |---|---|---|---|
+    | Tests unitarios offline | `/Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_evaluation/test_reference_eval.py -v` | `13 passed in 0.44s` | `0` |
+    | Tipado y estilo | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/evaluation/reference_eval.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/evaluation/reference_eval.py tests/test_evaluation/test_reference_eval.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff format --check rag_lab/evaluation/reference_eval.py tests/test_evaluation/test_reference_eval.py` | `Success: no issues found in 1 source file`, `All checks passed!`, `2 files already formatted` | `0` |
+    | Gate global (`ALLOWED_DIR`) | `ALLOWED_DIR="rag_lab/evaluation/reference_eval.py" ./scripts/check-all.sh` | `176 files already formatted`, `mypy`: `0` errores en 83 archivos, `1380 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-38 — Filtro `--with-reference-only` en `dataset.py` y `cli_eval.py` (`G-07`, 2/5)**
   - **Estado:** `TODO`
