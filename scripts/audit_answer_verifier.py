@@ -21,7 +21,7 @@ import logging
 import os
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -238,10 +238,8 @@ def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
     from rag_lab.generation.prompt_builder import build_prompt
     from rag_lab.generation.llm_client import generate_response
     from rag_lab.verification.pipeline import verify_and_score
-    from rag_lab.exceptions import LLMConnectionError
 
     query_text = query_def["text"]
-    error: Optional[str] = None
     t0 = time.monotonic()
 
     try:
@@ -389,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     print(f"\n{'='*60}")
-    print(f"  RAG-Lab Answer Verifier E2E Audit")
+    print("  RAG-Lab Answer Verifier E2E Audit")
     print(f"  Suite : {args.suite}  ({len(suite)} queries)")
     print(f"  Mode  : {'DRY-RUN (no LLM)' if args.dry_run else 'LIVE (LLM required)'}")
     print(f"  Output: {output_path}")

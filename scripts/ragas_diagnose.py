@@ -397,7 +397,7 @@ def main() -> None:
     print(f"\n  Global RAW   mean={global_stats['raw']['mean']}  median={global_stats['raw']['median']}  std={global_stats['raw']['std']}")
     print(f"  Global CLEAN mean={global_stats['clean']['mean']}  median={global_stats['clean']['median']}  std={global_stats['clean']['std']}")
     print(f"  Delta (clean-raw) mean={global_stats['delta']['mean']}  max={global_stats['delta']['max']}")
-    print(f"\n  By category:")
+    print("\n  By category:")
     for k, v in by_category.items():
         print(f"    {k:<35} {v:.4f}")
     print(f"\n  By language: {by_language}")
@@ -405,15 +405,15 @@ def main() -> None:
     print(f"  By length:   {by_length}")
     print(f"  By has_citations_in_text: {by_has_cits}")
     print(f"\n  Cause distribution: {cause_dist}")
-    print(f"\n  Citation contamination:")
+    print("\n  Citation contamination:")
     cc = report["citation_contamination_summary"]
     print(f"    Mean citation % of answer: {cc['mean_citation_pct_of_answer']*100:.1f}%")
     print(f"    Queries where clean > raw: {cc['queries_where_clean_better']}")
     print(f"    Queries where clean < raw: {cc['queries_where_clean_worse']}")
-    print(f"\n  WORST 10:")
+    print("\n  WORST 10:")
     for w in worst_10:
         print(f"    {w['query_id']}  ar={w['ar_raw']:.3f}→{w['ar_clean']:.3f}  cause={w['probable_cause']}  [{w['category']}]")
-    print(f"\n  BEST 10:")
+    print("\n  BEST 10:")
     for b in best_10:
         print(f"    {b['query_id']}  ar={b['ar_raw']:.3f}→{b['ar_clean']:.3f}  [{b['category']}]")
     print("=" * 60)

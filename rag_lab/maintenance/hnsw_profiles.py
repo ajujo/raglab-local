@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import logging
-import shutil
 import tempfile
 import time
 from pathlib import Path
@@ -233,10 +232,10 @@ def print_results_table(results: List[dict]) -> None:
     print(f"Corpus: {results[0]['n_vectors']} vectors | "
           f"top_k={TOP_K} | {N_QUERY_ITERS} query iterations\n")
     print(
-        f"| Profile    |  M | ef_c | ef_s | build(ms) | p50(ms) | p95(ms) | p99(ms) | recall |"
+        "| Profile    |  M | ef_c | ef_s | build(ms) | p50(ms) | p95(ms) | p99(ms) | recall |"
     )
     print(
-        f"|------------|----|----- |------|-----------|---------|---------|---------|--------|"
+        "|------------|----|----- |------|-----------|---------|---------|---------|--------|"
     )
     for r in results:
         print(
