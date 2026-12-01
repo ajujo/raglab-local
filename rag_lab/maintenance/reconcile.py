@@ -436,13 +436,13 @@ def _print_report(result: dict, docstore_count: int) -> None:
         n = len(result["stale_ingest_runs"])
         ids = ", ".join(r["run_id"] for r in result["stale_ingest_runs"])
         print(f"  ⚠ {n} stale IN_PROGRESS ingest run(s): {ids}")
-        print(f"    → run: rag-lab ingest --resume")
+        print("    → run: rag-lab ingest --resume")
 
     if result.get("failed_ingest_runs"):
         n = len(result["failed_ingest_runs"])
         ids = ", ".join(r["run_id"] for r in result["failed_ingest_runs"])
         print(f"  ⚠ {n} FAILED ingest run(s): {ids}")
-        print(f"    → run: rag-lab ingest --retry-failed  OR  rag-lab ingest rollback <run_id>")
+        print("    → run: rag-lab ingest --retry-failed  OR  rag-lab ingest rollback <run_id>")
 
     if sparse < docstore_count:
         missing = docstore_count - sparse

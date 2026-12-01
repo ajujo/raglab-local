@@ -109,16 +109,16 @@ def diagnose(
         chroma_count = f"ERROR: {e}"
 
     # --- Print ---
-    print(f"\n  DocStore (SQLite):")
+    print("\n  DocStore (SQLite):")
     print(f"    Total chunks   : {total_chunks}")
     print(f"    Unique IDs     : {total_db}")
     print(f"    Duplicates     : {dupe_count}  {'✓' if dupe_count == 0 else '⚠ PROBLEM'}")
 
-    print(f"\n  FTS5 index:")
+    print("\n  FTS5 index:")
     fts_ok = fts_count == total_chunks
     print(f"    Count          : {fts_count}/{total_chunks}  {'✓' if fts_ok else '⚠ run migrate_to_v2'}")
 
-    print(f"\n  Sparse BLOBs:")
+    print("\n  Sparse BLOBs:")
     sparse_pct = 100 * sparse_count // total_chunks if total_chunks else 0
     sparse_ok = sparse_count == total_chunks
     print(f"    Count          : {sparse_count}/{total_chunks}  ({sparse_pct}%)  "
@@ -126,22 +126,21 @@ def diagnose(
     if not sparse_ok:
         print(f"    Missing        : {total_chunks - sparse_count} chunks")
 
-    print(f"\n  ChromaDB:")
+    print("\n  ChromaDB:")
     if isinstance(chroma_count, int):
         chroma_ok = abs(chroma_count - total_chunks) <= 2  # allow tiny mismatch
         print(f"    Count          : {chroma_count}  {'✓' if chroma_ok else '⚠ run reconcile --fix'}")
     else:
         print(f"    Count          : {chroma_count}")
 
-    print(f"\n  Per-document breakdown:")
+    print("\n  Per-document breakdown:")
     for row in doc_rows:
         doc_id, total, sparse = row
-        pct = 100 * (sparse or 0) // total if total else 0
         flag = "✓" if sparse == total else f"⚠ {total - (sparse or 0)} missing"
         print(f"    {doc_id:<40} {sparse or 0:3d}/{total:3d} sparse  {flag}")
 
     if model_rows:
-        print(f"\n  Embedding model versions in docstore:")
+        print("\n  Embedding model versions in docstore:")
         for row in model_rows:
             ver_str = f" v{row[1]}" if row[1] else ""
             note = ""
@@ -150,17 +149,16 @@ def diagnose(
             print(f"    {row[0]}{ver_str}  ({row[2]} chunks){note}")
 
     # --- Feedback store ---
-    feedback_ok = True
     try:
         fb_count = conn.execute(
             "SELECT COUNT(*) FROM feedback_events"
         ).fetchone()[0]
-        print(f"\n  Feedback store:")
+        print("\n  Feedback store:")
         print(f"    Events         : {fb_count}  ✓")
     except Exception:
         # Table may not exist yet on fresh installs (created on first feedback add)
-        print(f"\n  Feedback store:")
-        print(f"    Events         : (no events yet — table will be created on first add)")
+        print("\n  Feedback store:")
+        print("    Events         : (no events yet — table will be created on first add)")
 
     # --- Optional query test ---
     result = {
@@ -195,7 +193,7 @@ def diagnose(
         print(f"\n  Test query: {query!r}")
         if not _filter_spec.is_empty():
             stats = filter_stats(conn, _filter_spec)
-            print(f"  Filters active:")
+            print("  Filters active:")
             if _filter_spec.tags_include:
                 print(f"    tags_include : {_filter_spec.tags_include}")
             if _filter_spec.tags_exclude:
@@ -326,7 +324,6 @@ def _print_explain(chunk: dict) -> None:
     dense_r = _fmt_rank(chunk.get("dense_rank"))
     bm25_r  = _fmt_rank(chunk.get("bm25_rank"))
     sparse_r = _fmt_rank(chunk.get("sparse_rank"))
-    rrf_r   = _fmt_rank(chunk.get("rrf_rank"))
 
     print(f"       ┌─ signal ranks: dense[{dense_r}]  bm25[{bm25_r}]  sparse[{sparse_r}]")
     print(f"       │  rrf_rank={chunk.get('rrf_rank','–')}  chunk_id={chunk.get('chunk_id','?')[:16]}…")
@@ -337,7 +334,7 @@ def _print_explain(chunk: dict) -> None:
         reorder_flag = " ← MMR reordered" if reordered else ""
         print(f"       └─ mmr_score={mmr_score:.4f}{reorder_flag}")
     else:
-        print(f"       └─ MMR: not active")
+        print("       └─ MMR: not active")
 
 
 def main(argv=None) -> int:
