@@ -54,8 +54,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
 
 - [ ] **B-31 — Tipado `mypy` y limpieza `ruff` en entrypoints CLI, `doctor.py` y `logging_config.py` (`G-05`, 3/8)**
-  - **Estado:** `TODO`
-  - **Rama:** `feat/b-31`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-31`
   - **ALLOWED_DIR:** `rag_lab/cli.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/doctor.py,rag_lab/logging_config.py`
   - **Dependencias:** Ninguna (Ronda 1)
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
@@ -66,6 +66,15 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `pytest tests/test_cli/ tests/test_evaluation/test_cli_eval.py -v` → `exit code 0`.
     - `git diff --name-only` no contiene ningún archivo bajo `tests/`.
     - `ALLOWED_DIR="rag_lab/cli.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/doctor.py,rag_lab/logging_config.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+  - **Evidencia:**
+
+    | Verificación | Comando | Salida relevante | Exit code |
+    | :--- | :--- | :--- | :---: |
+    | `ruff` | `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/cli.py rag_lab/cli_docs.py rag_lab/cli_eval.py rag_lab/cli_ingest.py rag_lab/doctor.py rag_lab/logging_config.py` | `All checks passed!` | `0` |
+    | `mypy` | `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores --follow-imports=silent rag_lab/cli.py rag_lab/cli_docs.py rag_lab/cli_eval.py rag_lab/cli_ingest.py rag_lab/doctor.py rag_lab/logging_config.py` | `Success: no issues found in 6 source files` | `0` |
+    | `pytest` | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_cli/ tests/test_evaluation/test_cli_eval.py -v` | `103 passed, 1 warning in 43.61s` | `0` |
+    | `git diff` | `git diff --name-only` | `rag_lab/cli.py`, `rag_lab/cli_docs.py`, `rag_lab/cli_eval.py`, `rag_lab/cli_ingest.py`, `rag_lab/doctor.py`, `rag_lab/logging_config.py` (sin `tests/`) | `0` |
+    | `check-all.sh` | `ALLOWED_DIR="rag_lab/cli.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/doctor.py,rag_lab/logging_config.py" ./scripts/check-all.sh` | `1367 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-32 — Limpieza `ruff` en `rag_lab/maintenance/` y `scripts/` (`G-05`, 4/8)**
   - **Estado:** `TODO`

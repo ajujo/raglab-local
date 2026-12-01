@@ -3,7 +3,6 @@
 Provides commands for ingesting documents and querying the system.
 """
 
-import logging
 import os
 import sys
 from pathlib import Path

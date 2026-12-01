@@ -1,12 +1,15 @@
 """Typer sub-apps for docs and tags management commands."""
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional, cast
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
 from rag_lab import config
+
+if TYPE_CHECKING:
+    from chromadb.api.types import Where
 
 __all__ = ["docs_app", "tags_app"]
 
@@ -94,7 +97,7 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
     console.print(f"\n[bold cyan]Document:[/bold cyan] {doc_id}\n")
 
     # Document classification metadata
-    console.print(f"  [bold]Classification[/bold]")
+    console.print("  [bold]Classification[/bold]")
     for key in ("title", "domain", "source_type", "language", "version"):
         val = doc.get(key) or "[dim](not set)[/dim]"
         console.print(f"  {key:<28} {val}")
@@ -109,7 +112,7 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
 
     # Technical metadata
     console.print()
-    console.print(f"  [bold]Technical[/bold]")
+    console.print("  [bold]Technical[/bold]")
     for key in (
         "path", "content_hash", "source_id",
         "status", "created_at", "updated_at", "ingested_at",
@@ -208,7 +211,10 @@ def docs_delete(
 
     vs = VectorStore(storage_path=config.get_vector_store_path())
     vs.initialize()
-    vs._collection.delete(where={"doc_id": {"$eq": doc_id}})
+    collection = vs._collection
+    if collection is None:
+        raise RuntimeError("VectorStore collection is not initialized")
+    collection.delete(where=cast("Where", {"doc_id": {"$eq": doc_id}}))
 
     console.print(
         f"Deleted {doc_id}: {deleted_chunks} chunks from SQLite, vectors removed from ChromaDB."
@@ -222,7 +228,6 @@ def docs_set_source(
 ):
     """Set the source_id for a document."""
     from rag_lab.storage.metadata_store import MetadataStore
-    import sqlite3
 
     store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
@@ -230,11 +235,14 @@ def docs_set_source(
         if store.get_document(doc_id) is None:
             console.print(f"[red]Document not found: {doc_id}[/red]")
             raise typer.Exit(1)
-        store._conn.execute(
+        conn = store._conn
+        if conn is None:
+            raise RuntimeError("MetadataStore connection is not initialized")
+        conn.execute(
             "UPDATE documents SET source_id = ?, updated_at = datetime('now') WHERE doc_id = ?",
             (source_id, doc_id),
         )
-        store._conn.commit()
+        conn.commit()
     finally:
         store.close()
 
@@ -315,7 +323,7 @@ def docs_inspect(
     try:
         text = doc_path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        console.print(f"[red]File is not valid UTF-8[/red]")
+        console.print("[red]File is not valid UTF-8[/red]")
         raise typer.Exit(1)
 
     lines = text.splitlines()
@@ -351,7 +359,7 @@ def docs_inspect(
     console.print(f"\n[bold cyan]Inspect:[/bold cyan] {doc_path.name}\n")
 
     # Frontmatter fields
-    console.print(f"  [bold]Frontmatter[/bold]")
+    console.print("  [bold]Frontmatter[/bold]")
     console.print(f"  {'doc_id':<24} {fm.doc_id or '[dim](derived from filename: ' + doc_path.stem + ')[/dim]'}")
     console.print(f"  {'title':<24} {title or '(none)'}")
     console.print(f"  {'domain':<24} {fm.domain or '[dim](not set)[/dim]'}")
@@ -365,7 +373,7 @@ def docs_inspect(
 
     # Structural stats
     console.print()
-    console.print(f"  [bold]Structure[/bold]")
+    console.print("  [bold]Structure[/bold]")
     console.print(f"  {'file_size':<24} {file_size_kb:.1f} KB")
     console.print(f"  {'total_lines':<24} {len(lines):,}")
     console.print(f"  {'total_tokens (~)':<24} {total_tokens:,}")
@@ -530,7 +538,10 @@ def tags_delete(
     store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
-        row = store._conn.execute(
+        conn = store._conn
+        if conn is None:
+            raise RuntimeError("MetadataStore connection is not initialized")
+        row = conn.execute(
             """
             SELECT t.tag_id, COUNT(dt.doc_id) AS doc_count
             FROM tags t
