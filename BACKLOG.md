@@ -19,7 +19,7 @@ Tablero vivo único de tareas pendientes para el desarrollo y mantenimiento asis
 Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de menor a mayor complejidad.
 
 - [x] **B-11 — Tipado estricto `mypy` en `rag_lab/evaluation/`**
-  - **Estado:** `TODO`
+  - **Estado:** `DONE`
   - **Rama:** `—` *(usar `feat/B-11` o `bot/B-11`)*
   - **ALLOWED_DIR:** `rag_lab/evaluation`
   - **Objetivo:** Corregir la deuda de tipado `mypy` en `rag_lab/evaluation/e2e_runner.py` y retirar su override en `pyproject.toml` si aplica.
@@ -28,9 +28,10 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - [ ] `pytest tests/test_evaluation/ -v` pasa al 100% en CPU (`exit code 0`).
     - [ ] `ALLOWED_DIR=rag_lab/evaluation ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
   - **Evidencia / Bloqueo:** Pendiente.
+  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `bajo` — Tipado `mypy` aislado en un archivo con tests claros.
 
-- [ ] **B-14 — Tipado estricto `mypy` en `rag_lab/retrieval/`**
-  - **Estado:** `TODO`
+- [x] **B-14 — Tipado estricto `mypy` en `rag_lab/retrieval/`**
+  - **Estado:** `DONE`
   - **Rama:** `—` *(usar `feat/B-14` o `bot/B-14`)*
   - **ALLOWED_DIR:** `rag_lab/retrieval`
   - **Objetivo:** Corregir la deuda de tipado `mypy` en `hybrid_search.py`, `query_processor.py`, `reranker.py` y `sparse_scorer.py` y retirar sus overrides en `pyproject.toml` si aplica.
@@ -39,9 +40,10 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - [ ] `pytest tests/test_retrieval/ -v` pasa al 100% en CPU (`exit code 0`).
     - [ ] `ALLOWED_DIR=rag_lab/retrieval ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
   - **Evidencia / Bloqueo:** Pendiente.
+  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `bajo` — Tipado `mypy` mecánico en cuatro archivos, único módulo.
 
-- [ ] **B-15 — Tipado estricto `mypy` en `rag_lab/maintenance/`**
-  - **Estado:** `TODO`
+- [x] **B-15 — Tipado estricto `mypy` en `rag_lab/maintenance/`**
+  - **Estado:** `DONE`
   - **Rama:** `—` *(usar `feat/B-15` o `bot/B-15`)*
   - **ALLOWED_DIR:** `rag_lab/maintenance`
   - **Objetivo:** Corregir la deuda de tipado `mypy` en `backfill_sparse.py`, `diagnose.py`, `hnsw_profiles.py`, `migrate_to_v2.py`, `migrate_to_v3.py` y `reconcile.py` y retirar sus overrides en `pyproject.toml` si aplica.
@@ -50,6 +52,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - [ ] `pytest tests/test_maintenance/ -v` pasa al 100% en CPU (`exit code 0`).
     - [ ] `ALLOWED_DIR=rag_lab/maintenance ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
   - **Evidencia / Bloqueo:** Pendiente.
+  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `medio` — Tipado `mypy` mecánico en seis archivos, único módulo.
 
 ---
 
