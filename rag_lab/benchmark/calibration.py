@@ -26,9 +26,7 @@ import json
 import logging
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Union
-
-import numpy as np
+from typing import Any, Dict, List, Optional, Union
 
 from rag_lab.benchmark.metrics import (
     aggregate_metrics,
@@ -39,7 +37,7 @@ from rag_lab.benchmark.metrics import (
     signal_stats,
 )
 from rag_lab.retrieval.fusion import weighted_rrf
-from rag_lab.config import EMBEDDING_DEVICE, RERANKER_DEVICE, RETRIEVAL_TOP_K, RRF_K
+from rag_lab.config import EMBEDDING_DEVICE, RERANKER_DEVICE, RETRIEVAL_TOP_K
 from rag_lab.embedding.encoder import encode_chunks
 from rag_lab.retrieval.sparse_scorer import load_sparse_for_chunks, rank_candidates_by_sparse
 from rag_lab.storage.docstore import DocStore
@@ -75,13 +73,18 @@ class CalibrationRunner:
     # ------------------------------------------------------------------
 
     def _init_stores(self) -> None:
-        self.vs = VectorStore(); self.vs.initialize()
-        self.ds = DocStore();    self.ds.initialize()
-        self.fts = FTSStore();   self.fts.initialize()
+        self.vs = VectorStore()
+        self.vs.initialize()
+        self.ds = DocStore()
+        self.ds.initialize()
+        self.fts = FTSStore()
+        self.fts.initialize()
 
     def _close_stores(self) -> None:
-        if hasattr(self, "ds"): self.ds.close()
-        if hasattr(self, "fts"): self.fts.close()
+        if hasattr(self, "ds"):
+            self.ds.close()
+        if hasattr(self, "fts"):
+            self.fts.close()
 
     # ------------------------------------------------------------------
     # Main entry
@@ -132,7 +135,7 @@ class CalibrationRunner:
         # Step 2: Precompute candidates + sparse scores per query
         # ------------------------------------------------------------------
         logger.warning("  Precomputing candidates…")
-        query_data = []  # one dict per query
+        query_data: List[Dict[str, Any]] = []  # one dict per query
         for qi, (qitem, (q_dense, q_sparse)) in enumerate(zip(queries, encoded)):
             qtext = qitem.get("text", qitem.get("query", ""))
 
@@ -141,18 +144,18 @@ class CalibrationRunner:
             dense_lat: Dict[int, float] = {}
             for dk in sorted(set(grid["dense_k"])):
                 t0 = time.perf_counter()
-                raw = self.vs.query(q_dense, dk)
+                dense_raw = self.vs.query(q_dense, dk)
                 dense_lat[dk] = (time.perf_counter() - t0) * 1000
-                dense_at_k[dk] = raw["ids"]
+                dense_at_k[dk] = dense_raw["ids"]
 
             # Time FTS5 at each k
             bm25_at_k: Dict[int, List[dict]] = {}
             bm25_lat: Dict[int, float] = {}
             for bk in sorted(set(grid["bm25_k"])):
                 t0 = time.perf_counter()
-                raw = self.fts.query(qtext, bk)
+                bm25_raw = self.fts.query(qtext, bk)
                 bm25_lat[bk] = (time.perf_counter() - t0) * 1000
-                bm25_at_k[bk] = raw   # [{id, bm25_score}]
+                bm25_at_k[bk] = bm25_raw   # [{id, bm25_score}]
 
             # Build full candidate pool (union of all max-k results)
             all_ids: List[str] = []
@@ -164,8 +167,11 @@ class CalibrationRunner:
 
             # Compute sparse scores for all candidates
             t0 = time.perf_counter()
+            if self.ds._conn is None:
+                raise RuntimeError("DocStore connection is not initialized")
             sparse_data = load_sparse_for_chunks(self.ds._conn, all_ids)
-            sparse_full = rank_candidates_by_sparse(q_sparse, all_ids, sparse_data)
+            q_sparse_dict = q_sparse if isinstance(q_sparse, dict) else {}
+            sparse_full = rank_candidates_by_sparse(q_sparse_dict, all_ids, sparse_data)
             sparse_lat = (time.perf_counter() - t0) * 1000
 
             # Preload chunk metadata
@@ -247,7 +253,7 @@ class CalibrationRunner:
         # ------------------------------------------------------------------
         # Step 4: Aggregate and sort
         # ------------------------------------------------------------------
-        grid_rows = []
+        grid_rows: List[Dict[str, Any]] = []
         for dk, bk, sw, bw, rk in itertools.product(
             grid["dense_k"], grid["bm25_k"],
             grid["sparse_weight"], grid["bm25_weight"],
