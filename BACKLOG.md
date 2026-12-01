@@ -18,7 +18,97 @@ Tablero vivo único de tareas pendientes para el desarrollo y mantenimiento asis
 
 Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de menor a mayor complejidad.
 
-*(Sin tickets pendientes: Oleada 1 `G-03` + `G-04` cerrada con `B-16`–`B-21`. Pendiente trocear la Oleada 2 `G-02` + `G-01`.)*
+### Oleada 2 — Arquitectura núcleo (G-02 + G-01)
+
+> **Estrategia de paralelización (`G-02` y `G-01` sin archivos compartidos):**
+> - **Ronda 1 (paralelo):** `B-22` (Antigravity `/poteto-mode` + Gemini 4 Neon High) + `B-26` (OpenBot)
+> - **Ronda 2 (paralelo tras `B-22` y `B-26`):** `B-27` (Antigravity `/poteto-mode` + Gemini 4 Neon High) + `B-25` (OpenBot)
+> - **Ronda 3 (paralelo tras `B-22` y `B-27`):** `B-23` → `B-24` (Antigravity Hydrogen medio) en paralelo con `B-28` (Antigravity Hydrogen medio)
+
+- [ ] **B-22 — Crear motor compartido de consulta `rag_lab/query_engine.py` (`G-02`, 1/4)**
+  - **Estado:** `TODO`
+  - **Rama:** `feat/b-22`
+  - **ALLOWED_DIR:** `rag_lab/query_engine.py` *(+ `tests/`)*
+  - **Depende de:** —
+  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
+  - **Criterios de aceptación:**
+    - Existe `rag_lab/query_engine.py` con `QueryRequest`, `QueryStores`, `QueryResult` y `run_query()`, sin dependencias de Typer ni Rich.
+    - Respeta `use_for_sparse`, deduplicación por `chunk_id` (incluido `None`), filtro `doc_ids`, presupuesto `build_prompt_plan` (RAG-08), `PhaseTimer` con `profile=True`, caché por `namespace` + `filters` (con bypass seguro ante `CorpusFingerprintError`) y control explícito de verificación en resultados/respuestas vacías.
+    - Tests offline en `tests/test_query_engine/test_query_engine.py` en verde; `mypy` y `ruff format --check` limpios sobre el módulo nuevo.
+    - `ALLOWED_DIR="rag_lab/query_engine.py" ./scripts/check-all.sh` termina con `exit code 0`.
+
+- [ ] **B-23 — Migrar `rag-lab query` en `rag_lab/cli.py` al motor compartido (`G-02`, 2/4)**
+  - **Estado:** `TODO`
+  - **Rama:** `feat/b-23`
+  - **ALLOWED_DIR:** `rag_lab/cli.py` *(+ `tests/`)*
+  - **Depende de:** `B-22`
+  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)`
+  - **Criterios de aceptación:**
+    - `cli.py:query()` delega el pipeline completo a `run_query(..., cache_namespace="cli")` eliminando la secuencia duplicada inline; preserva salida Rich, hints, feedback `[s/n]`, `--profile` y manejo de excepciones (`LLMConnectionError`, `LLMContextOverflowError`, `RAGLabError`).
+    - `_CliHarness` en `tests/test_cli/test_query_cache_modes.py` y `tests/test_cli/test_cli_commands.py` pasan apuntando al motor compartido.
+    - `ALLOWED_DIR="rag_lab/cli.py" ./scripts/check-all.sh` termina con `exit code 0`.
+
+- [ ] **B-24 — Migrar `rag_lab/cli_chat.py` al motor compartido + caché (`--no-cache`, `/cache`), `use_for_sparse` y `--profile` (`G-02`, 3/4)**
+  - **Estado:** `TODO`
+  - **Rama:** `feat/b-24`
+  - **ALLOWED_DIR:** `rag_lab/cli_chat.py,rag_lab/cli.py` *(+ `tests/`)*
+  - **Depende de:** `B-23`
+  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)`
+  - **Criterios de aceptación:**
+    - `ChatSession._run_query()` delega a `run_query(..., cache_namespace="chat", doc_ids=self.active_docs)` manteniendo la firma de retorno de 4 elementos y `_filter_results()` (compatible con `object.__new__(ChatSession)` en tests existentes).
+    - Caché activa por defecto en `chat` con `filters={"doc_ids": sorted(active_docs)}` cuando hay `/docs` activo, comando `/cache [on|off]` + ayuda/banner actualizados y flag `--no-cache` en `rag-lab chat` (`rag_lab/cli.py`).
+    - `use_for_sparse=False` no contamina el vector sparse en `chat` y `--profile` imprime `generate_report()` y llama a `save_report_json()` por turno.
+    - Nuevos tests offline en `tests/test_cli/test_chat_commands.py` (y actualización de `TestCliChatEncoding` en `tests/test_fase0_regressions.py`) en verde.
+    - `ALLOWED_DIR="rag_lab/cli_chat.py,rag_lab/cli.py" ./scripts/check-all.sh` termina con `exit code 0`.
+
+- [ ] **B-25 — Migrar `rag_lab/evaluation/e2e_runner.py` al motor compartido sin caché (`G-02`, 4/4)**
+  - **Estado:** `TODO`
+  - **Rama:** `bot/b-25`
+  - **ALLOWED_DIR:** `rag_lab/evaluation/e2e_runner.py` *(+ `tests/`)*
+  - **Depende de:** `B-22`
+  - **Enrutamiento:** `OpenBot (Builder: OpenCode Go / local)`
+  - **Criterios de aceptación:**
+    - `EvalRunner.run_single()` delega a `run_query(..., use_cache=False, verify_on_empty_retrieval=True, verify_on_empty_response=True, enable_consistency_check=True)` garantizando que `eval run` nunca lee ni escribe en `QueryCache`.
+    - Mantiene intactos el esquema JSONL de `EvalResult`, `strip_inline_citations_for_eval`, `latency_ms` y la captura de errores por muestra sin abortar el run.
+    - `tests/test_evaluation/test_e2e_runner.py` pasa con test explícito de no-uso de caché.
+    - `ALLOWED_DIR="rag_lab/evaluation/e2e_runner.py" ./scripts/check-all.sh` termina con `exit code 0`.
+
+- [ ] **B-26 — Extraer preparación paralela y utilidades de ingesta a `rag_lab/ingest/preparation.py` y `manifest.py` (`G-01`, 1/3)**
+  - **Estado:** `TODO`
+  - **Rama:** `bot/b-26`
+  - **ALLOWED_DIR:** `rag_lab/ingest` *(+ `tests/`)*
+  - **Depende de:** —
+  - **Enrutamiento:** `OpenBot (Builder: OpenCode Go / local)`
+  - **Criterios de aceptación:**
+    - Existen `rag_lab/ingest/preparation.py` (`PrepResult`, `prepare_document`, `prepare_documents_parallel`, `collect_markdown_paths`, `attach_embedding_metadata`) y `manifest_has_hash` en `rag_lab/ingest/manifest.py`, con 0 imports de `typer` ni `rich`.
+    - Tests unitarios offline en `tests/test_ingest/test_preparation.py` sin importar `cli_ingest.py`, en verde; `mypy` y `ruff format --check` limpios.
+    - `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` termina con `exit code 0`.
+
+- [ ] **B-27 — Extraer orquestación transaccional de ingesta a `rag_lab/ingest/pipeline.py` (`G-01`, 2/3)**
+  - **Estado:** `TODO`
+  - **Rama:** `feat/b-27`
+  - **ALLOWED_DIR:** `rag_lab/ingest` *(+ `tests/`)*
+  - **Depende de:** `B-26`
+  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
+  - **Criterios de aceptación:**
+    - Existe `rag_lab/ingest/pipeline.py` (`IngestEvent`, `run_batch_ingest`, `ingest_single_document`, `resume_or_retry_legacy_runs`, helper único de publicación transaccional y guardia TOCTOU sobre `ownership.evaluate`), con 0 imports de `typer` ni `rich`.
+    - Mantiene estrictamente la garantía *single-writer*, `versioning.recover_pending_ops` previo, deduplicación de `doc_id` en lote con `ownership.normalize_path`, rollback transaccional y actualización advisory del manifest solo tras commit.
+    - Tests unitarios offline en `tests/test_ingest/test_pipeline.py` sin importar `cli_ingest.py`, en verde; `mypy` y `ruff format --check` limpios.
+    - `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` termina con `exit code 0`.
+
+- [ ] **B-28 — Adelgazar `rag_lab/cli_ingest.py` a capa CLI fina y retirar código muerto pre-P0C (`G-01`, 3/3)**
+  - **Estado:** `TODO`
+  - **Rama:** `feat/b-28`
+  - **ALLOWED_DIR:** `rag_lab/cli_ingest.py,rag_lab/ingest/__init__.py` *(+ `tests/`)*
+  - **Depende de:** `B-27`
+  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)`
+  - **Criterios de aceptación:**
+    - `rag_lab/cli_ingest.py` queda como capa Typer/Rich fina (< 400 líneas), sin cambios en comandos ni flags (`ingest`, `runs`, `batches`, `show`, `rollback`, `retry`), delegando a `rag_lab.ingest.preparation` y `rag_lab.ingest.pipeline`.
+    - Eliminadas las 10 funciones muertas pre-P0C (`_confirmed_owner`, `_identity_owner_conflict`, `_legacy_proof`, `_manifest_owner`, `_manifest_hash_for_path`, `_stored_content_md5`, `_incoming_chunk_set`, `_has_document_data`, `_active_run_id`, `_table_exists`) y `_norm_path`; preservados wrappers finos de compatibilidad (`_PrepResult`, `_prepare_no_db`, `_collect_paths`, `_manifest_has_hash`, `_run_batch_ingest`, `_ingest_one`) y actualizados los 3 patches de `_prepare_no_db` en `tests/test_ingest/test_batch_ingest.py`.
+    - Toda la suite `tests/test_ingest/`, `tests/test_storage/test_fts5_idempotency.py` y `tests/test_fase0_regressions.py` en verde.
+    - `ALLOWED_DIR="rag_lab/cli_ingest.py,rag_lab/ingest/__init__.py" ./scripts/check-all.sh` termina con `exit code 0`.
+
+> **Cierre de la Oleada 2 (recordatorio obligatorio tras el último ticket `B-22`–`B-28`):** Actualizar `FEATURE_MAP.md` (secciones Core transversal para `rag_lab/query_engine.py`, **F1** para `rag_lab/ingest/{preparation,pipeline}.py` + `cli_ingest.py`, **F9** para `chat --no-cache` + `/cache`, y **F12** para `e2e_runner.py` vía motor compartido) y marcar `G-01` y `G-02` como `DONE` en `BACKLOG.md` antes de preparar la Oleada 3 (`G-05`).
 
 ---
 
@@ -30,11 +120,11 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 1. **G-01 — Desacoplar `rag_lab/cli_ingest.py` (1.513 líneas) hacia `rag_lab/ingest/`**
    Separar el parsing Typer/Rich de la preparación paralela y la orquestación transaccional por lotes para facilitar el aislamiento por módulo y las pruebas unitarias sin depender de la capa CLI.
-   - *Decisión aprobada (Oleada 2):* Decisión técnica asumida — extraer preparación paralela, orquestación de lotes y resolución de propiedad a `rag_lab/ingest/`, dejando `cli_ingest.py` como capa fina sin cambios en comandos ni flags. *(Trocear al cerrar Oleada 1.)*
+   - *Decisión aprobada (Oleada 2):* Decisión técnica asumida — extraer preparación paralela, orquestación de lotes y resolución de propiedad a `rag_lab/ingest/`, dejando `cli_ingest.py` como capa fina sin cambios en comandos ni flags. *(Troceada en Oleada 2: `B-26`–`B-28`.)*
 
 2. **G-02 — Unificar el pipeline de consulta duplicado**
    Consolidar la secuencia `process_query -> encode_chunks -> hybrid_search -> rerank -> build_prompt_plan -> generate_response -> verify_and_score`, hoy duplicada entre `rag_lab/cli.py`, `rag_lab/cli_chat.py` y `rag_lab/evaluation/e2e_runner.py` (y alinear diferencias como `query_cache` o `use_for_sparse` ausentes en `cli_chat.py`).
-   - *Decisión aprobada (Oleada 2, 3A):* Unificar el pipeline de consulta en un único motor compartido; activar caché de recuperación por defecto también en `chat` (con `--no-cache` y `/cache on|off`), corregir `use_for_sparse` y `--profile` en `chat`, manteniendo `eval run` siempre sin caché. *(Trocear al cerrar Oleada 1.)*
+   - *Decisión aprobada (Oleada 2, 3A):* Unificar el pipeline de consulta en un único motor compartido; activar caché de recuperación por defecto también en `chat` (con `--no-cache` y `/cache on|off`), corregir `use_for_sparse` y `--profile` en `chat`, manteniendo `eval run` siempre sin caché. *(Troceada en Oleada 2: `B-22`–`B-25`.)*
 
 3. [x] **G-03 — Resolver o deprecar subsistemas legacy paralelos** *(Estado: `DONE`, cerrada en Oleada 1 con `B-16`–`B-17`)*
    Definir plan de retiro o aislamiento para `rag_lab/doc_manager/` (`storage/doc_manager.db`, paralelo a `cli_docs.py` + `MetadataStore`) y `rag_lab/feedback/feedback_store.py` (`feedback.db`, paralelo a `rag_lab/feedback/store.py` sobre `docstore.sqlite`).
