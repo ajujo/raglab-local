@@ -21,44 +21,9 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 ### Oleada 4 — Fase 1: Dataset con referencia y métricas RAGAS (G-07)
 
 > **Estrategia de paralelización (`G-07`, cero solapamiento de archivos):**
-> - **Ronda 1 (paralelo — código/tests offline):** `B-37` (Antigravity Hydrogen) + `B-38` (OpenBot)
+> - ~~**Ronda 1 (paralelo — código/tests offline):** `B-37` (Antigravity Hydrogen) + `B-38` (OpenBot)~~ *(completada y mergeada en `p1-f1-cache-v2`)*
 > - **Ronda 2 (paralelo tras merge de `B-37`):** `B-39` (Antigravity Hydrogen) + `B-40` (Antigravity `/poteto-mode` + Neon High)
 > - **Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)
-
-- [ ] **B-37 — Módulo puro `rag_lab/evaluation/reference_eval.py` y tests offline (`G-07`, 1/5)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Bloque:** `Código + tests offline`
-  - **Rama:** `feat/B-37`
-  - **ALLOWED_DIR:** `rag_lab/evaluation/reference_eval.py`
-  - **Dependencias:** Ninguna (Ronda 1)
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
-  - **Objetivo:** Crear `rag_lab/evaluation/reference_eval.py` en Python puro (sin dependencias de `ragas`/`datasets`, 100% tipado `mypy`) con catálogo de métricas (`REFERENCE_FREE_METRICS = {"faithfulness", "answer_relevancy"}`, `REFERENCE_BASED_METRICS = {"answer_correctness", "context_recall", "context_precision"}`), `load_reference_map()`, `hydrate_expected_answers()`, `partition_rows_by_reference()`, `plan_metric_execution()`, `build_reference_report()` (con desglose `by_language` y `by_category`) y `validate_reference_annotations()`, junto con suite offline en `tests/test_evaluation/test_reference_eval.py`.
-  - **Criterios de aceptación:**
-    - Sin imports de `ragas` ni `datasets` en `rag_lab/evaluation/reference_eval.py`.
-    - `mypy rag_lab` → `0` errores.
-    - `pytest tests/test_evaluation/test_reference_eval.py -v` cubre hidratación, partición 0/parcial/100%, degradación mixta, error en 0 referencias puras, agregación por idioma/categoría y validador (`exit code 0`).
-    - `ALLOWED_DIR="rag_lab/evaluation/reference_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-  - **Evidencia (`feat/B-37`):**
-
-    | Comprobación | Comando | Resultado | Exit code |
-    |---|---|---|---|
-    | Tests unitarios offline | `/Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_evaluation/test_reference_eval.py -v` | `13 passed in 0.44s` | `0` |
-    | Tipado y estilo | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/evaluation/reference_eval.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/evaluation/reference_eval.py tests/test_evaluation/test_reference_eval.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff format --check rag_lab/evaluation/reference_eval.py tests/test_evaluation/test_reference_eval.py` | `Success: no issues found in 1 source file`, `All checks passed!`, `2 files already formatted` | `0` |
-    | Gate global (`ALLOWED_DIR`) | `ALLOWED_DIR="rag_lab/evaluation/reference_eval.py" ./scripts/check-all.sh` | `176 files already formatted`, `mypy`: `0` errores en 83 archivos, `1380 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
-
-- [ ] **B-38 — Filtro `--with-reference-only` en `dataset.py` y `cli_eval.py` (`G-07`, 2/5)**
-  - **Estado:** `TODO`
-  - **Bloque:** `Código + tests offline`
-  - **Rama:** `bot/b-38`
-  - **ALLOWED_DIR:** `rag_lab/evaluation/dataset.py,rag_lab/cli_eval.py`
-  - **Dependencias:** Ninguna (Ronda 1, paralelo con `B-37`)
-  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
-  - **Objetivo:** Añadir parámetro opcional `with_expected_answer_only: bool = False` a `load_eval_samples()` en `rag_lab/evaluation/dataset.py` y flag `--with-reference-only` a `eval_run()` en `rag_lab/cli_eval.py`, más tests offline en `tests/test_evaluation/test_dataset.py` y `tests/test_evaluation/test_cli_eval.py`.
-  - **Criterios de aceptación:**
-    - Sin el flag, `load_eval_samples()` y `rag-lab eval run` mantienen conducta idéntica (62 oficiales).
-    - Con `with_expected_answer_only=True` / `--with-reference-only`, filtra solo muestras con `expected_answer` no vacío y sale limpiamente si resultan 0 muestras.
-    - `pytest tests/test_evaluation/test_dataset.py tests/test_evaluation/test_cli_eval.py -v` → `exit code 0`.
-    - `ALLOWED_DIR="rag_lab/evaluation/dataset.py,rag_lab/cli_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
 
 - [ ] **B-39 — Conectar métricas con referencia en `scripts/ragas_eval.py` y tests offline (`G-07`, 3/5)**
   - **Estado:** `TODO`
@@ -152,6 +117,8 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-38 — Filtro `--with-reference-only` en `dataset.py` y `cli_eval.py` (`G-07`, 2/5)** (`Estado: DONE`, `3bd9111`, merge `39de6ca`) — añadido `with_expected_answer_only: bool = False` a `load_eval_samples()` en `rag_lab/evaluation/dataset.py` y `--with-reference-only` a `eval_run()` en `rag_lab/cli_eval.py` con tests offline en `tests/test_evaluation/test_dataset.py` y `tests/test_evaluation/test_cli_eval.py`; verificado tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_evaluation/test_reference_eval.py tests/test_evaluation/test_dataset.py tests/test_evaluation/test_cli_eval.py -q` (`36 passed in 0.55s`, `exit code 0`).
+- [x] **B-37 — Módulo puro `rag_lab/evaluation/reference_eval.py` y tests offline (`G-07`, 1/5)** (`Estado: DONE`, `cfa9738`, merge `1aed341`) — creado `rag_lab/evaluation/reference_eval.py` en Python puro (sin imports de `ragas`/`datasets`) con `REFERENCE_FREE_METRICS`, `REFERENCE_BASED_METRICS`, `load_reference_map()`, `hydrate_expected_answers()`, `partition_rows_by_reference()`, `plan_metric_execution()`, `build_reference_report()` (`by_language`, `by_category`) y `validate_reference_annotations()`, más 13 tests offline en `tests/test_evaluation/test_reference_eval.py`; verificado con `mypy`, `ruff check`, `ruff format --check`, `ALLOWED_DIR="rag_lab/evaluation/reference_eval.py" ./scripts/check-all.sh` (`1380 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge conjunto (`36 passed in 0.55s`, `exit code 0`).
 - [x] **B-36 — Cierre `G-05`: retirar overrides de `mypy` y exclusiones de `ruff`, `ruff format` global y `check-all.sh` global (`G-05`, 8/8)** (`Estado: DONE`, `ff1d4c0`, `5741070`) — retirados `[[tool.mypy.overrides]]` e `ignore = [...]` de `[tool.ruff.lint]` en `pyproject.toml`, aplicado `ruff format rag_lab scripts tests` (`129` archivos reformateados en `ff1d4c0`), actualizado `scripts/check-all.sh` para exigir `ruff format --check rag_lab scripts tests` global y cerrado `G-05` como `DONE`; verificado con `ruff check` (`All checks passed!`), `ruff format --check` (`174 files already formatted`), `mypy --no-incremental rag_lab` (`Success: no issues found in 82 source files`), `pytest tests/test_benchmark/ -v` (`135 passed in 4.23s`), `ALLOWED_DIR="pyproject.toml,scripts/check-all.sh,rag_lab,scripts,tests,BACKLOG.md" ./scripts/check-all.sh` (`1367 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.57s`, `exit code 0`).
 - [x] **B-35 — Tipado `mypy` y limpieza `ruff` en `rag_lab/benchmark/` (`G-05`, 7/8)** (`Estado: DONE`, `05d4695`) — corregidos los 22 errores `mypy` y 15 avisos `ruff` en `calibration.py`, `runner.py`, `compare.py` y `report.py`, verificado `pipeline_variants.py` sin `cast` ni `# type: ignore`; verificado con `ruff check` (`All checks passed!`), `mypy` (`Success: no issues found in 10 source files`), `pytest tests/test_benchmark/ -v` (`135 passed in 4.57s`), `ALLOWED_DIR="rag_lab/benchmark" ./scripts/check-all.sh` (`1367 passed, 1 skipped`, `Fallos: 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.54s`, `exit code 0`).
 - [x] **B-34 — Limpieza `ruff` en el resto de `tests/` excluyendo `tests/test_ingest/` (`G-05`, 6/8)** (`Estado: DONE`, `25a15b5`, merge `f489e87`) — eliminados avisos `ruff` (`F401`, `E712`, `F841`, `E741`) en 34 archivos del resto de `tests/` sin tocar `tests/test_ingest/`.
