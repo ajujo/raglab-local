@@ -16,6 +16,7 @@ import argparse
 import logging
 import sys
 import time
+from typing import cast
 
 import numpy as np
 
@@ -35,8 +36,8 @@ logger = logging.getLogger("rag_lab")
 
 
 def backfill_sparse(
-    device: str = None,
-    batch_size: int = None,
+    device: str | None = None,
+    batch_size: int | None = None,
     dry_run: bool = False,
 ) -> dict:
     """Backfill sparse BLOBs in-place for all chunks that lack them.
@@ -53,8 +54,7 @@ def backfill_sparse(
     batch_size = batch_size or EMBEDDING_BATCH_SIZE
 
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
+    conn = ds._ensure_open()
 
     # Find chunks without sparse BLOBs
     rows = conn.execute(
@@ -109,8 +109,10 @@ def backfill_sparse(
             cid = chunk_d["chunk_id"]
             sparse = sparse_embeddings.get(cid, {})
             if sparse:
-                tokens_arr = np.array(list(sparse.keys()), dtype=np.int32)
-                weights_arr = np.array(list(sparse.values()), dtype=np.float32)
+                # The BLOB writer expects the encoder's token-to-weight mapping.
+                token_weights = cast(dict[int, float], sparse)
+                tokens_arr = np.array(list(token_weights.keys()), dtype=np.int32)
+                weights_arr = np.array(list(token_weights.values()), dtype=np.float32)
                 conn.execute(
                     "UPDATE chunks SET sparse_tokens=?, sparse_weights=?, "
                     "embedding_model_name=?, embedding_model_version=?, "

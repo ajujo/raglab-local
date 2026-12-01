@@ -13,15 +13,22 @@ Output:
     Per-profile table with latency stats and recall vs production.
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import shutil
 import tempfile
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import TYPE_CHECKING, Dict, List, Tuple
 
 import numpy as np
+from numpy.typing import NDArray
+
+if TYPE_CHECKING:
+    from chromadb.api.models.Collection import Collection
+    from chromadb.api.types import Metadata
 
 from rag_lab.config import VECTOR_STORE_PATH, VECTOR_HNSW_SPACE
 
@@ -65,7 +72,7 @@ COLLECTION_NAME = "sdmx_rag"
 
 def _load_production_embeddings(
     production_path: Path,
-) -> Tuple[List[str], np.ndarray, List[str], List[dict]]:
+) -> tuple[list[str], NDArray[np.float32], list[str] | None, list[Metadata] | None]:
     """Read all ids, embeddings, documents, metadatas from the production collection."""
     import chromadb
 
@@ -89,10 +96,10 @@ def _build_temp_collection(
     profile_name: str,
     profile_meta: dict,
     ids: List[str],
-    embeddings: np.ndarray,
-    documents: List[str],
-    metadatas: List[dict],
-) -> Tuple[object, float]:
+    embeddings: NDArray[np.float32],
+    documents: list[str] | None,
+    metadatas: list[Metadata] | None,
+) -> tuple[Collection, float]:
     """Create a temp collection with given params, index all vectors, return (col, build_ms)."""
     import chromadb
 
@@ -114,7 +121,7 @@ def _build_temp_collection(
 
 
 def _measure_query_latency(
-    col: object,
+    col: Collection,
     n_queries: int = N_QUERY_ITERS,
     top_k: int = TOP_K,
     seed: int = 42,
@@ -136,8 +143,8 @@ def _measure_query_latency(
 
 
 def _compute_recall(
-    production_col: object,
-    temp_col: object,
+    production_col: Collection,
+    temp_col: Collection,
     n_queries: int = 30,
     top_k: int = TOP_K,
     seed: int = 99,

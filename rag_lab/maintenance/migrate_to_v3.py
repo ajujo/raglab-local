@@ -48,8 +48,7 @@ def migrate() -> dict:
     # including _migrate_v3() which creates the metadata tables.
     # ------------------------------------------------------------------
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
+    conn = ds._ensure_open()
 
     # MetadataStore shares the same connection so every write lands in the
     # same SQLite transaction without a separate commit cycle.

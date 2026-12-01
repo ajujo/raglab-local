@@ -38,8 +38,7 @@ def migrate() -> dict:
 
     # Step 1: Open DocStore — initialize() applies the idempotent schema migration
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
+    conn = ds._ensure_open()
 
     total_chunks = ds.count()
     print(f"  Chunks in docstore: {total_chunks}")

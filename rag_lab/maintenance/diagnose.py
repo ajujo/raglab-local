@@ -12,6 +12,7 @@ Usage:
 import argparse
 import logging
 import sys
+from typing import cast
 
 from rag_lab.logging_config import setup_logging
 from rag_lab.retrieval.filters import FilterSpec, filter_stats
@@ -22,11 +23,11 @@ logger = logging.getLogger("rag_lab")
 
 
 def diagnose(
-    query: str = None,
+    query: str | None = None,
     explain: bool = False,
-    doc_id: str = None,
-    tags_include: list = None,
-    tags_exclude: list = None,
+    doc_id: str | None = None,
+    tags_include: list[str] | None = None,
+    tags_exclude: list[str] | None = None,
 ) -> dict:
     """Run full system diagnostic.
 
@@ -44,8 +45,7 @@ def diagnose(
     print(sep)
 
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
+    conn = ds._ensure_open()
 
     # Build filter spec (may be empty)
     _filter_spec = FilterSpec(
@@ -100,10 +100,11 @@ def diagnose(
     ).fetchall()
 
     # --- ChromaDB ---
+    chroma_count: int | str
     try:
         vs = VectorStore()
         vs.initialize()
-        chroma_count = vs._collection.count()
+        chroma_count = vs.count()
     except Exception as e:
         chroma_count = f"ERROR: {e}"
 
@@ -241,7 +242,7 @@ def _run_test_query(
     query: str,
     ds: DocStore,
     explain: bool = False,
-    filter_spec=None,
+    filter_spec: FilterSpec | None = None,
 ) -> None:
     """Run a retrieval test and print five-score details."""
     try:
@@ -267,7 +268,7 @@ def _run_test_query(
         from rag_lab.config import QUERY_CACHE_ENABLED
         from rag_lab.cache.query_cache import make_cache_key, get_corpus_fingerprint, get_cache
 
-        corpus_fp = get_corpus_fingerprint(ds._conn)
+        corpus_fp = get_corpus_fingerprint(ds._require_conn())
         cache_key = make_cache_key(query, top_k=5, corpus_fingerprint=corpus_fp)
         cache_hit = False
         results = None
@@ -281,7 +282,8 @@ def _run_test_query(
             results = hybrid_search(
                 query, vs, ds, fts,
                 query_dense=query_dense,
-                query_sparse=query_sparse,
+                # The sparse scorer expects the BGE-M3 token-to-weight mapping.
+                query_sparse=cast(dict[int, float], query_sparse),
                 top_k=5,
                 filter_spec=filter_spec,
             )
