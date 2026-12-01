@@ -25,25 +25,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 2 (paralelo tras `B-22` y `B-26`):** `B-27` (Antigravity `/poteto-mode` + Gemini 4 Neon High) + `B-25` (OpenBot)
 > - **Ronda 3 (paralelo tras `B-22` y `B-27`):** `B-23` → `B-24` (Antigravity Hydrogen medio) en paralelo con `B-28` (Antigravity Hydrogen medio)
 
-- [ ] **B-22 — Crear motor compartido de consulta `rag_lab/query_engine.py` (`G-02`, 1/4)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-22` *(desde `p1-f1-cache-v2`, commit `a7f82fe`)*
-  - **ALLOWED_DIR:** `rag_lab/query_engine.py` *(+ `tests/`)*
-  - **Depende de:** —
-  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
-  - **Criterios de aceptación:**
-    - [x] Existe `rag_lab/query_engine.py` con `QueryRequest`, `QueryStores`, `QueryResult` y `run_query()`, sin dependencias de Typer ni Rich.
-    - [x] Respeta `use_for_sparse`, deduplicación por `chunk_id` (incluido `None`), filtro `doc_ids`, presupuesto `build_prompt_plan` (RAG-08), `PhaseTimer` con `profile=True`, caché por `namespace` + `filters` (con bypass seguro ante `CorpusFingerprintError`) y control explícito de verificación en resultados/respuestas vacías.
-    - [x] Tests offline en `tests/test_query_engine/test_query_engine.py` en verde; `mypy` y `ruff format --check` limpios sobre el módulo nuevo.
-    - [x] `ALLOWED_DIR="rag_lab/query_engine.py" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:**
-
-    | Comprobación | Comando exacto | Resultado observado | Exit code |
-    | :--- | :--- | :--- | :---: |
-    | Linter, formato y tipado del módulo | `/Users/ajujo/miniconda3/envs/rag/bin/ruff format --check rag_lab/query_engine.py tests/test_query_engine/test_query_engine.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/query_engine.py tests/test_query_engine/ && /Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/query_engine.py` | `2 files already formatted`, `All checks passed!`, `Success: no issues found in 1 source file` | `0` |
-    | Suite unitaria offline del motor | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_query_engine/ -v` | `11 passed in 0.78s` en `tests/test_query_engine/test_query_engine.py` | `0` |
-    | Gate global `check-all.sh` | `ALLOWED_DIR="rag_lab/query_engine.py" ./scripts/check-all.sh` | `ALLOWED_DIR` (`rag_lab/query_engine.py + tests/`), secretos, `compileall`, `ruff check`, `ruff format --check` (`3 files already formatted`), `mypy rag_lab` (`80 source files`), `pytest` (`1331 passed, 1 skipped, 1 warning in 93.57s`), `Fallos: 0`, `Advertencias: 0` | `0` |
-
 - [ ] **B-23 — Migrar `rag-lab query` en `rag_lab/cli.py` al motor compartido (`G-02`, 2/4)**
   - **Estado:** `TODO`
   - **Rama:** `feat/b-23`
@@ -79,17 +60,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - Mantiene intactos el esquema JSONL de `EvalResult`, `strip_inline_citations_for_eval`, `latency_ms` y la captura de errores por muestra sin abortar el run.
     - `tests/test_evaluation/test_e2e_runner.py` pasa con test explícito de no-uso de caché.
     - `ALLOWED_DIR="rag_lab/evaluation/e2e_runner.py" ./scripts/check-all.sh` termina con `exit code 0`.
-
-- [ ] **B-26 — Extraer preparación paralela y utilidades de ingesta a `rag_lab/ingest/preparation.py` y `manifest.py` (`G-01`, 1/3)**
-  - **Estado:** `TODO`
-  - **Rama:** `bot/b-26`
-  - **ALLOWED_DIR:** `rag_lab/ingest` *(+ `tests/`)*
-  - **Depende de:** —
-  - **Enrutamiento:** `OpenBot (Builder: OpenCode Go / local)`
-  - **Criterios de aceptación:**
-    - Existen `rag_lab/ingest/preparation.py` (`PrepResult`, `prepare_document`, `prepare_documents_parallel`, `collect_markdown_paths`, `attach_embedding_metadata`) y `manifest_has_hash` en `rag_lab/ingest/manifest.py`, con 0 imports de `typer` ni `rich`.
-    - Tests unitarios offline en `tests/test_ingest/test_preparation.py` sin importar `cli_ingest.py`, en verde; `mypy` y `ruff format --check` limpios.
-    - `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` termina con `exit code 0`.
 
 - [ ] **B-27 — Extraer orquestación transaccional de ingesta a `rag_lab/ingest/pipeline.py` (`G-01`, 2/3)**
   - **Estado:** `TODO`
@@ -166,6 +136,8 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-26 — Extraer preparación paralela y utilidades de ingesta a `rag_lab/ingest/preparation.py` y `manifest.py` (`G-01`, 1/3)** (`Estado: DONE`, `1aa00a0`, merge `b001460`) — creados `rag_lab/ingest/preparation.py` y `rag_lab/ingest/manifest.py` con tests offline en `tests/test_ingest/test_preparation.py`, integrados en `p1-f1-cache-v2` y verificados conjuntamente tras el merge con `pytest tests/test_query_engine/ tests/test_ingest/test_preparation.py -q` (`20 passed in 0.49s`, `exit code 0`).
+- [x] **B-22 — Crear motor compartido de consulta `rag_lab/query_engine.py` (`G-02`, 1/4)** (`Estado: DONE`, `a7f82fe`, merge `38fd7d3`) — creado `rag_lab/query_engine.py` (`QueryRequest`, `QueryStores`, `QueryResult`, `run_query`) sin dependencias de Typer ni Rich y con 11 tests offline en `tests/test_query_engine/test_query_engine.py`, verificado con `ruff format --check` + `ruff check` + `mypy rag_lab/query_engine.py` (`0` errores), `pytest tests/test_query_engine/ -v` (`11 passed in 0.78s`), `ALLOWED_DIR="rag_lab/query_engine.py" ./scripts/check-all.sh` (`1331 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_query_engine/ tests/test_ingest/test_preparation.py -q` (`20 passed in 0.49s`, `exit code 0`).
 - [x] **B-21 — Migrar `rag_lab/maintenance/` a rutas dinámicas y simplificar `_PATH_BINDINGS` en `tests/conftest.py` (`G-04`, 4/4)** (`Estado: DONE`, `fab7879`) — migrados `backfill_sparse.py`, `hnsw_profiles.py`, `migrate_to_v2.py` y `migrate_to_v3.py` (`get_doc_manager_db_path()`) a resolución dinámica vía `rag_lab.config`, reducido `_PATH_BINDINGS` en `tests/conftest.py` a 7 entradas sobre `rag_lab.config`, añadidos tests de invariantes en `tests/test_cli/test_store_isolation_guard.py` y de rutas dinámicas en `tests/test_maintenance/test_runtime_paths.py`, actualizada la nota de aislamiento en `FEATURE_MAP.md` y verificado con `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/` (solo `rag_lab/config.py`), `pytest tests/test_maintenance/ tests/test_cli/test_store_isolation_guard.py -v` (`78 passed`, `exit code 0`), `mypy rag_lab/maintenance/ --follow-imports=silent` (`0` errores) y `ALLOWED_DIR="rag_lab/maintenance,FEATURE_MAP.md" ./scripts/check-all.sh` (`1320 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
 - [x] **B-20 — Migrar entrypoints CLI, `evaluation/` y `benchmark/` a rutas dinámicas (`G-04`, 3/4)** (`Estado: DONE`, `32bfd89`, merge `f8c6ae0`) — migrados `cli.py`, `cli_chat.py`, `cli_docs.py`, `cli_eval.py`, `cli_ingest.py`, `rag_lab/evaluation/{config,dataset,ragas_applicability}.py` y `rag_lab/benchmark/{__main__,calibrate,runner}.py` a resolución dinámica vía `rag_lab.config`, retirados sus bindings en `tests/conftest.py` (conflicto de merge con `B-19` resuelto en `f8c6ae0`) y verificado con `pytest tests/test_cli/test_store_isolation_guard.py tests/test_storage/ tests/test_cli/ -q` (`205 passed`, `exit code 0`).
 - [x] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)** (`Estado: DONE`, `404539a`) — migrados `rag_lab/storage/{docstore,fts_store,metadata_store,vector_store}.py`, `rag_lab/cache/query_cache.py`, `rag_lab/feedback/store.py` y `rag_lab/ingest/{cleaner,manifest}.py` a resolución dinámica vía `rag_lab.config`, retirados sus bindings y sentinels `_DATA_DIR_AT_IMPORT` de `tests/conftest.py`, y verificado tras el merge con `pytest tests/test_cli/test_store_isolation_guard.py tests/test_storage/ tests/test_cli/ -q` (`205 passed`, `exit code 0`).
