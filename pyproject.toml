@@ -29,7 +29,6 @@ exclude = [".hermes", ".claude", "corpus_referencia", "data", "storage"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
-ignore = ["E701", "E702", "E712", "E713", "E741", "F401", "F541", "F841"]
 
 [tool.mypy]
 python_version = "3.11"
@@ -37,41 +36,3 @@ ignore_missing_imports = true
 implicit_optional = true
 check_untyped_defs = false
 warn_unused_ignores = true
-
-# Deuda heredada previa a la activación de mypy; retirar gradualmente por módulo.
-[[tool.mypy.overrides]]
-module = [
-    "rag_lab.benchmark.calibration",
-    "rag_lab.benchmark.pipeline_variants",
-    "rag_lab.benchmark.runner",
-    "rag_lab.cache.query_cache",
-    "rag_lab.chunking.parser",
-    "rag_lab.chunking.splitter",
-    "rag_lab.cli",
-    "rag_lab.cli_chat",
-    "rag_lab.cli_docs",
-    "rag_lab.cli_eval",
-    "rag_lab.cli_ingest",
-    "rag_lab.doctor",
-    "rag_lab.embedding.encoder",
-    "rag_lab.evaluation.e2e_runner",
-    "rag_lab.feedback.store",
-    "rag_lab.ingest.transaction",
-    "rag_lab.logging_config",
-    "rag_lab.maintenance.backfill_sparse",
-    "rag_lab.maintenance.diagnose",
-    "rag_lab.maintenance.hnsw_profiles",
-    "rag_lab.maintenance.migrate_to_v2",
-    "rag_lab.maintenance.migrate_to_v3",
-    "rag_lab.maintenance.reconcile",
-    "rag_lab.retrieval.hybrid_search",
-    "rag_lab.retrieval.query_processor",
-    "rag_lab.retrieval.reranker",
-    "rag_lab.retrieval.sparse_scorer",
-    "rag_lab.storage.docstore",
-    "rag_lab.storage.fts_store",
-    "rag_lab.storage.metadata_store",
-    "rag_lab.storage.vector_store",
-    "rag_lab.verification.pipeline",
-]
-ignore_errors = true

@@ -26,8 +26,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (cierre tras merge de `B-29`–`B-35`):** `B-36` (Antigravity Hydrogen)
 
 - [ ] **B-36 — Cierre `G-05`: retirar overrides de `mypy` y exclusiones de `ruff`, `ruff format` global y `check-all.sh` global (`G-05`, 8/8)**
-  - **Estado:** `TODO`
-  - **Rama:** `feat/b-36`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-36`
   - **ALLOWED_DIR:** `pyproject.toml,scripts/check-all.sh,rag_lab,scripts,tests,BACKLOG.md`
   - **Dependencias:** `B-29`, `B-30`, `B-31`, `B-32`, `B-33`, `B-34`, `B-35` (Ronda 3, tras merge de toda la Oleada 3)
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
@@ -39,6 +39,14 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `mypy --no-incremental rag_lab` → `exit code 0`.
     - `./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
     - `G-05` marcado `[x]` (`Estado: DONE`) en `BACKLOG.md`.
+  - **Evidencias:**
+    | Verificación | Comando | Resultado relevante | Exit code |
+    |---|---|---|---|
+    | Ruff check | `ruff check rag_lab scripts tests` | `All checks passed!` | `0` |
+    | Ruff format | `ruff format --check rag_lab scripts tests` | `174 files already formatted` | `0` |
+    | Mypy global | `mypy --no-incremental rag_lab` | `Success: no issues found in 82 source files` | `0` |
+    | Benchmark tests | `pytest tests/test_benchmark/ -v` | `135 passed in 4.23s` | `0` |
+    | Gate global | `ALLOWED_DIR="pyproject.toml,scripts/check-all.sh,rag_lab,scripts,tests,BACKLOG.md" ./scripts/check-all.sh` | `1367 passed, 1 skipped, 1 warning in 87.78s`, `Fallos: 0`, `Advertencias: 0` | `0` |
 
 ---
 
@@ -64,7 +72,7 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
    Sustituir las constantes de ruta importadas por valor en múltiples módulos (que obligan a 44 monkeypatches en `tests/conftest.py:_PATH_BINDINGS`) por resolución dinámica o configuración inyectable, y renombrar `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` manteniendo alias temporal de compatibilidad.
    - *Decisión aprobada y ejecutada (Oleada 1 — `B-18`–`B-21`):* Resolución dinámica de rutas desde `rag_lab/config.py` en runtime, corregido `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` manteniendo alias temporal solo en `rag_lab/config.py`, y reducido `_PATH_BINDINGS` en `tests/conftest.py` a 7 entradas sobre `rag_lab.config`.
 
-5. **G-05 — Endurecimiento global de `ruff` y retirada de overrides de `mypy`**
+5. [x] **G-05 — Endurecimiento global de `ruff` y retirada de overrides de `mypy`** *(Estado: `DONE`, cerrada en Oleada 3 con `B-29`–`B-36`)*
    Una vez completadas `B-06`–`B-15` (más los entrypoints CLI `cli*.py` y `doctor.py`), retirar `[[tool.mypy.overrides]]` de `pyproject.toml`, eliminar las exclusiones heredadas de `ruff` (`F401`, `F541`, `F841`, `E7xx`) y decidir la adopción global de `ruff format`.
    - *Decisión aprobada (Oleada 3):* Decisión técnica asumida — retirar todos los overrides de `mypy` en `pyproject.toml`, activar reglas pendientes de `ruff` y aplicar `ruff format` global en un commit dedicado al cerrar la Oleada 2. *(Troceada en Oleada 3: `B-29`–`B-36`.)*
 

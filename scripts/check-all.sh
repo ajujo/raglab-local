@@ -184,21 +184,10 @@ if [[ -n "$RUFF_BIN" ]]; then
         fail "ruff check reportó errores."
     fi
 
-    # Formato incremental: comprobar solo archivos .py nuevos sin trackear para no
-    # romper el gate por deuda de formato preexistente en archivos heredados.
-    NEW_PY_FILES=()
-    while IFS= read -r pyf; do
-        [[ -n "$pyf" ]] && [[ -f "$pyf" ]] && NEW_PY_FILES+=("$pyf")
-    done < <(git ls-files --others --exclude-standard -- 'rag_lab/*.py' 'rag_lab/**/*.py' 'scripts/*.py' 'tests/*.py' 'tests/**/*.py')
-
-    if [[ "${#NEW_PY_FILES[@]}" -gt 0 ]]; then
-        if "$RUFF_BIN" format --check "${NEW_PY_FILES[@]}"; then
-            pass "ruff format --check OK en archivos nuevos."
-        else
-            fail "ruff format --check detectó archivos nuevos sin formatear."
-        fi
+    if "$RUFF_BIN" format --check rag_lab scripts tests; then
+        pass "ruff format --check OK."
     else
-        pass "ruff format --check OK (sin archivos .py nuevos pendientes de formato)."
+        fail "ruff format --check reportó archivos sin formatear."
     fi
 else
     warn "ruff no está instalado en este entorno; linter y formato omitidos."
