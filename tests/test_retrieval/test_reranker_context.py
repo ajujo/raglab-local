@@ -2,7 +2,6 @@
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from rag_lab.retrieval.reranker import build_reranker_text, rerank, reset_reranker_cache
 
@@ -64,7 +63,7 @@ class TestBuildRerankerText:
         result = build_reranker_text(chunk, use_heading_context=True)
         # heading in result must be at most _HEADING_PATH_MAX_LEN chars
         lines = result.split("\n")
-        section_line = next(l for l in lines if l.startswith("Section:"))
+        section_line = next(line for line in lines if line.startswith("Section:"))
         heading_value = section_line[len("Section: "):]
         assert len(heading_value) <= 200
 

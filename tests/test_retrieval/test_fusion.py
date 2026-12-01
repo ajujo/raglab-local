@@ -79,7 +79,6 @@ class TestWeightedRRF:
             sparse_w=0.0,
         )
         ids_with = [r["id"] for r in result_with]
-        ids_without = [r["id"] for r in result_without]
         assert "b" in ids_with
         # sparse_w=0 → b contributes 0 to rrf_scores; it still appears but at score 0.0
         b_score = next((r["rrf_score"] for r in result_without if r["id"] == "b"), None)

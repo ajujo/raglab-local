@@ -1,6 +1,5 @@
 """Tests for rag_lab/utils/tokenizer.py."""
 
-import importlib
 import sys
 from unittest.mock import MagicMock, patch
 

@@ -2,7 +2,6 @@
 
 import json
 
-import pytest
 
 from rag_lab.evaluation.types import EvalResult, EvalSample
 

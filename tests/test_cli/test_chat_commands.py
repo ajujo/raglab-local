@@ -27,13 +27,13 @@ class TestChatCommands:
 
     def test_hyde_on(self, session):
         result = session.handle_command("/hyde", "on")
-        assert session.hyde_enabled == True
+        assert session.hyde_enabled is True
         assert "activado" in result
 
     def test_hyde_off(self, session):
         session.hyde_enabled = True
         result = session.handle_command("/hyde", "off")
-        assert session.hyde_enabled == False
+        assert session.hyde_enabled is False
         assert "desactivado" in result
 
     def test_hyde_status(self, session):
@@ -43,37 +43,37 @@ class TestChatCommands:
 
     def test_rewrite_on(self, session):
         result = session.handle_command("/rewrite", "on")
-        assert session.rewrite_enabled == True
+        assert session.rewrite_enabled is True
         assert "activado" in result
 
     def test_rewrite_off(self, session):
         session.rewrite_enabled = True
         result = session.handle_command("/rewrite", "off")
-        assert session.rewrite_enabled == False
+        assert session.rewrite_enabled is False
         assert "desactivado" in result
 
     def test_feedback_on(self, session):
         session.feedback_enabled = False
         result = session.handle_command("/feedback", "on")
-        assert session.feedback_enabled == True
+        assert session.feedback_enabled is True
         assert "activado" in result
 
     def test_feedback_off(self, session):
         result = session.handle_command("/feedback", "off")
-        assert session.feedback_enabled == False
+        assert session.feedback_enabled is False
         assert "desactivado" in result
 
     def test_mode_hyde_sets_hyde_flag(self, session):
-        result = session.handle_command("/mode", "hyde")
+        session.handle_command("/mode", "hyde")
         assert session.mode == "hyde"
-        assert session.hyde_enabled == True
+        assert session.hyde_enabled is True
 
     def test_mode_standard_clears_hyde_flag(self, session):
         session.hyde_enabled = True
         session.mode = "hyde"
-        result = session.handle_command("/mode", "standard")
+        session.handle_command("/mode", "standard")
         assert session.mode == "standard"
-        assert session.hyde_enabled == False
+        assert session.hyde_enabled is False
 
     def test_unknown_command(self, session):
         result = session.handle_command("/unknown")
@@ -127,21 +127,21 @@ class TestChatStatePersistence:
     def test_state_persists_across_turns(self, session):
         # Activar HyDE
         session.handle_command("/hyde", "on")
-        assert session.hyde_enabled == True
+        assert session.hyde_enabled is True
 
         # Simular otro turno — el estado se mantiene
-        assert session.hyde_enabled == True
-        assert session.rewrite_enabled == False
-        assert session.feedback_enabled == True
+        assert session.hyde_enabled is True
+        assert session.rewrite_enabled is False
+        assert session.feedback_enabled is True
 
     def test_multiple_flags_independent(self, session):
         session.handle_command("/hyde", "on")
         session.handle_command("/rewrite", "on")
         session.handle_command("/feedback", "off")
 
-        assert session.hyde_enabled == True
-        assert session.rewrite_enabled == True
-        assert session.feedback_enabled == False
+        assert session.hyde_enabled is True
+        assert session.rewrite_enabled is True
+        assert session.feedback_enabled is False
 
 
 class TestChatEngineDelegationAndCache:

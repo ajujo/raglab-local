@@ -1,7 +1,6 @@
 """Tests for maintenance/migrate_to_v3.py — migrate() function."""
 
 import sqlite3
-import pytest
 from pathlib import Path
 from rag_lab import config
 from rag_lab.storage.docstore import DocStore

@@ -12,7 +12,6 @@ Benchmarks:
 """
 
 import pytest
-from unittest.mock import patch, MagicMock
 from rag_lab.retrieval.hybrid_search import hybrid_search
 from rag_lab.retrieval.reranker import rerank
 from rag_lab.retrieval.query_processor import process_query

@@ -1,8 +1,7 @@
 """Smoke tests for the rag-lab eval CLI commands."""
 
 import json
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
@@ -69,7 +68,7 @@ class TestCliEvalRun:
             assert listed.exit_code == shown.exit_code == 0
             assert "Eval Runs" in listed.output
             assert out.name in shown.output
-        lines = [json.loads(l) for l in out.read_text().strip().split("\n")]
+        lines = [json.loads(line) for line in out.read_text().strip().split("\n")]
         assert len(lines) == 2
 
     def test_eval_run_with_limit(self, tmp_path):

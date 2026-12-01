@@ -1,6 +1,5 @@
 """Tests for v1.8 benchmark query format: new fields, filter_queries, backward compat."""
 
-import pytest
 
 from rag_lab.benchmark.runner import BenchmarkRunner
 

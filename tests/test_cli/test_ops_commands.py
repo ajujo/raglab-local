@@ -85,7 +85,7 @@ class TestBenchmarkFlags:
         result = runner.invoke(app, ["benchmark", "--help"])
         # --variants will match, but we must not find bare "--variant " as a flag name
         lines = result.output.splitlines()
-        flag_lines = [l for l in lines if "--variant " in l and "--variants" not in l]
+        flag_lines = [line for line in lines if "--variant " in line and "--variants" not in line]
         assert flag_lines == [], f"Found --variant singular: {flag_lines}"
 
     def test_benchmark_accepts_suite_flag(self, runner):

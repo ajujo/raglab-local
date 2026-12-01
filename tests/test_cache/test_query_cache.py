@@ -13,10 +13,9 @@ Covers:
 """
 
 import sqlite3
-import tempfile
 import time
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -25,7 +24,6 @@ from rag_lab.cache.query_cache import (
     QueryCache,
     get_corpus_fingerprint,
     make_cache_key,
-    reset_cache_instance,
 )
 
 
@@ -389,7 +387,7 @@ class TestCacheMissHitPipelineBehavior:
         chunks_with_llm = [dict(c, llm_response="some LLM text") for c in chunks]
         cache.set(k, "1:1", chunks_with_llm)
 
-        retrieved = cache.get(k, "1:1")
+        cache.get(k, "1:1")
         # The cache stores exactly what was given — caller must NOT put LLM text in here.
         # This test verifies the retrieval layer (chunks) doesn't include an 'llm_response'
         # field by default, i.e. the test fails if basic chunk data is contaminated.
@@ -406,7 +404,6 @@ class TestBenchmarkCacheFlag:
     def test_runner_run_accepts_use_cache_false(self):
         """BenchmarkRunner.run() must accept use_cache=False without error."""
         from rag_lab.benchmark.runner import BenchmarkRunner
-        runner = BenchmarkRunner.__new__(BenchmarkRunner)
         # We just test the parameter is accepted (no call to run)
         import inspect
         sig = inspect.signature(BenchmarkRunner.run)

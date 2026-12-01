@@ -1,6 +1,5 @@
 """Tests for eval_utils: strip_inline_citations_for_eval and is_abstention."""
 
-import pytest
 
 from rag_lab.evaluation.eval_utils import is_abstention, strip_inline_citations_for_eval
 

@@ -5,7 +5,6 @@ import textwrap
 from pathlib import Path
 
 import pytest
-import yaml
 
 from rag_lab.evaluation.config import get_benchmark_queries_path
 from rag_lab.evaluation.ragas_applicability import (
