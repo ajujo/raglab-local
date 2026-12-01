@@ -6,9 +6,6 @@ the *approved* policy: an exact equivalence from another path is a NO-OP with
 no documental writes and no ownership/generation change.
 """
 
-import hashlib
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -232,7 +229,6 @@ def test_contradictory_committed_hashes_denied(env):
 def test_mutated_active_hash_denied(env):
     e = env
     seed(e)
-    before = doc_state(e)
     e.d._conn.execute("UPDATE document_versions SET content_hash=?",
                       (compute_md5(e.b),))
     e.d._conn.commit()

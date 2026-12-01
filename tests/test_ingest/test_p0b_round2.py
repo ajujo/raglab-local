@@ -55,9 +55,12 @@ def _ids(d, vs):
 
 @pytest.fixture
 def stores(tmp_path, monkeypatch):
-    d = DocStore(db_path=tmp_path / "db.sqlite"); d.initialize()
-    vs = VectorStore(storage_path=tmp_path / "chroma"); vs.initialize()
-    data = tmp_path / "data"; data.mkdir()
+    d = DocStore(db_path=tmp_path / "db.sqlite")
+    d.initialize()
+    vs = VectorStore(storage_path=tmp_path / "chroma")
+    vs.initialize()
+    data = tmp_path / "data"
+    data.mkdir()
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data)
     monkeypatch.setattr("rag_lab.embedding.encoder.encode_chunks",
                         lambda rows, **kw: (np.ones((len(rows), 1024), dtype=np.float32),
@@ -68,11 +71,16 @@ def stores(tmp_path, monkeypatch):
 
 def _seed(stores, metadata=False, active=False):
     d, vs, t, data = stores
-    a = t / "a" / "source.md"; a.parent.mkdir(); a.write_text(_body("ORIGINAL"))
-    b = t / "b" / "source.md"; b.parent.mkdir(); b.write_text(_body("FOREIGN"))
+    a = t / "a" / "source.md"
+    a.parent.mkdir()
+    a.write_text(_body("ORIGINAL"))
+    b = t / "b" / "source.md"
+    b.parent.mkdir()
+    b.write_text(_body("FOREIGN"))
     _add(d, vs, "old", a.read_text())
     r = IngestRunStore(d._conn)
-    r.create("owner", "shared", str(a)); r.update("owner", status="COMMITTED")
+    r.create("owner", "shared", str(a))
+    r.update("owner", status="COMMITTED")
     if metadata:
         MetadataStore(conn=d._conn).upsert_document("shared", path=str(a), content_hash=compute_md5(a))
     if active:
@@ -164,7 +172,8 @@ def test_verified_identical_legacy_positive(stores, route):
 def test_foreign_attempt_matrix(stores, status, metadata, active, route):
     d, vs, t, data, a, b = _seed(stores, metadata, active)
     r = IngestRunStore(d._conn)
-    r.create("foreign", "shared", str(b)); r.update("foreign", status=status)
+    r.create("foreign", "shared", str(b))
+    r.update("foreign", status=status)
     assert _ingest(d, vs, b, route) == 0
     assert _ids(d, vs) == ({"old"}, {"old"})
 
@@ -198,10 +207,12 @@ def test_stale_committed_batch_hash_not_bound_to_active(stores, route):
 
 def _attempt(stores):
     d, vs, t, data, a, b = _seed(stores, True, True)
-    tx = IngestTransaction("shared", a, d, vector_store=vs, chunk_ids=["new"]); tx.__enter__()
+    tx = IngestTransaction("shared", a, d, vector_store=vs, chunk_ids=["new"])
+    tx.__enter__()
     batch = IngestBatchStore(d._conn).create()
     docs = IngestDocumentStore(d._conn)
-    row = docs.create(batch, "shared", str(a)); docs.update(row, status="WRITING", run_id=tx.run_id)
+    row = docs.create(batch, "shared", str(a))
+    docs.update(row, status="WRITING", run_id=tx.run_id)
     _add(d, vs, "new")
     return d, vs, t, data, a, b, tx, batch, row
 
@@ -213,7 +224,8 @@ def _control(d, tx, row):
 
 def test_commit_done_boundary_public_batch(stores, monkeypatch):
     d, vs, t, data = stores
-    p = t / "source.md"; p.write_text(_body("NEW"))
+    p = t / "source.md"
+    p.write_text(_body("NEW"))
     monkeypatch.setattr("rag_lab.ingest.manifest.create_manifest",
                         Mock(side_effect=Cut("power loss after commit")))
     with pytest.raises(Cut):

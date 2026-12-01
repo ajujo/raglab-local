@@ -1,7 +1,8 @@
 """Tests for Markdown validation (validation.py and markdown_contract.py)."""
 
+import importlib.util
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
@@ -179,12 +180,9 @@ class TestMarkdownValidation:
         doc = self._write(tmp_path, "badfm.md", "---\ninvalid: [unclosed\n---\n# Title\n\nContent.\n")
         report = validate_markdown(doc)
         # Only fails if yaml is available
-        try:
-            import yaml
+        if importlib.util.find_spec("yaml") is not None:
             assert report.has_errors
             assert any(i.code == "frontmatter_invalid_yaml" for i in report.errors)
-        except ImportError:
-            pass  # yaml not installed; skip the check
 
     def test_valid_frontmatter_ok(self, tmp_path):
         doc = self._write(tmp_path, "fm.md", "---\ntitle: My Doc\nauthor: Test\n---\n# Title\n\nContent.\n")

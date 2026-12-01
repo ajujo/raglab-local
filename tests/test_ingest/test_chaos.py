@@ -5,7 +5,6 @@ that the system is left in a clean, consistent state (no partial data).
 """
 
 import pytest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from rag_lab.storage.docstore import DocStore
