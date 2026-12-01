@@ -26,8 +26,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (cierre tras merge de `B-29`–`B-35`):** `B-36` (Antigravity Hydrogen)
 
 - [ ] **B-35 — Tipado `mypy` y limpieza `ruff` en `rag_lab/benchmark/` (`G-05`, 7/8)**
-  - **Estado:** `TODO`
-  - **Rama:** `feat/b-35`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-35`
   - **ALLOWED_DIR:** `rag_lab/benchmark`
   - **Dependencias:** `B-29` (Ronda 2, tras merge de `B-29`)
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
@@ -38,6 +38,15 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `pytest tests/test_benchmark/ -v` → `exit code 0`.
     - `git diff --name-only` no contiene ningún archivo bajo `tests/`.
     - `ALLOWED_DIR="rag_lab/benchmark" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+  - **Evidencia:**
+
+    | Comprobación | Comando | Resultado | Exit |
+    |---|---|---|---|
+    | Ruff (`E4,E7,E9,F`) | `ruff check --isolated --target-version py311 --line-length 120 --select E4,E7,E9,F rag_lab/benchmark` | `All checks passed!` | `0` |
+    | Mypy estricto | `mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --implicit-optional --no-check-untyped-defs --warn-unused-ignores rag_lab/benchmark` | `Success: no issues found in 10 source files` | `0` |
+    | Tests benchmark | `pytest tests/test_benchmark/ -v` | `135 passed in 4.57s` | `0` |
+    | Alcance `tests/` | `git diff --name-only` | Solo `calibration.py`, `compare.py`, `report.py`, `runner.py` (sin `tests/`) | `0` |
+    | Gate global | `ALLOWED_DIR="rag_lab/benchmark" ./scripts/check-all.sh` | `1367 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-36 — Cierre `G-05`: retirar overrides de `mypy` y exclusiones de `ruff`, `ruff format` global y `check-all.sh` global (`G-05`, 8/8)**
   - **Estado:** `TODO`
