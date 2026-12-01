@@ -26,7 +26,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)
 
 - [ ] **B-40 — Anotación auditada de 24 `expected_answer` en `data/benchmark_queries.yaml` (`G-07`, 4/5)**
-  - **Estado:** `TODO`
+  - **Estado:** `READY_FOR_MERGE`
   - **Bloque:** `Anotación del dataset (validable offline)`
   - **Rama:** `feat/B-40`
   - **ALLOWED_DIR:** `data/benchmark_queries.yaml`
@@ -39,6 +39,13 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - Sin cambios en `id`, `text`, `suite`, `validated`, `doc_relevance` ni bloques `ragas` existentes (`test_format.py` y `test_ragas_applicability.py` intactos).
     - `git status` sin cambios en `data/cleaned/`.
     - `ALLOWED_DIR="data/benchmark_queries.yaml" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+  - **Evidencias:**
+
+    | Comprobación | Comando | Resultado | Exit code |
+    | :--- | :--- | :--- | :--- |
+    | Suite iterativa dataset + aplicabilidad + formato | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_evaluation/test_reference_dataset.py tests/test_evaluation/test_ragas_applicability.py tests/test_benchmark/test_format.py -v` | `66 passed in 1.23s` | `0` |
+    | Formato y linter test nuevo | `/Users/ajujo/miniconda3/envs/rag/bin/ruff format tests/test_evaluation/test_reference_dataset.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check tests/test_evaluation/test_reference_dataset.py` | `All checks passed!` | `0` |
+    | Gate global con `ALLOWED_DIR` | `ALLOWED_DIR="data/benchmark_queries.yaml" ./scripts/check-all.sh` | `1398 passed, 1 skipped, 1 warning in 89.42s`, `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-41 — Entorno `ragas`, línea base `v1.22` con referencia y cierre de `G-07` (`G-07`, 5/5)**
   - **Estado:** `TODO`
