@@ -22,6 +22,7 @@ from pathlib import Path
 # 0. CARGA DE .env (antes que cualquier os.getenv)
 # =============================================================================
 
+
 def _load_dotenv() -> None:
     """Load .env from the repo root if it exists. Never fails silently."""
     env_path = Path(__file__).parent.parent / ".env"
@@ -39,6 +40,7 @@ def _load_dotenv() -> None:
             # (shell exports take precedence over .env)
             os.environ.setdefault(key, value)
 
+
 _load_dotenv()
 
 # =============================================================================
@@ -48,7 +50,7 @@ _load_dotenv()
 BASE_DIR = Path(__file__).parent.parent
 DATA_DIR = BASE_DIR / "data"
 STORAGE_DIR = BASE_DIR / "storage"
-SOURCES_DIR = BASE_DIR
+SOURCES_DIR = BASE_DIR / "corpus_referencia"
 
 # Fuentes de documentos — lista de rutas
 SOURCES = [
@@ -162,11 +164,13 @@ CHUNK_MIN_TOKENS = 50
 
 # Rutas centralizadas para los almacenes
 VECTOR_STORE_PATH = STORAGE_DIR / "chroma_db"
-DOCDSTORE_SQLITE_PATH = STORAGE_DIR / "docstore.sqlite"
+DOCSTORE_SQLITE_PATH = STORAGE_DIR / "docstore.sqlite"
+# Alias temporal de compatibilidad (deprecado; usar DOCSTORE_SQLITE_PATH o get_docstore_path()).
+DOCDSTORE_SQLITE_PATH = DOCSTORE_SQLITE_PATH
 
 # Structured chunk-level feedback (v1.15+). Stored in docstore.sqlite alongside
 # corpus metadata so a single DB backup captures both operational data and user feedback.
-FEEDBACK_DB_PATH = DOCDSTORE_SQLITE_PATH
+FEEDBACK_DB_PATH = DOCSTORE_SQLITE_PATH
 
 # =============================================================================
 # 6.6 CACHÉ DE QUERIES (RETRIEVAL CACHE)
@@ -179,6 +183,54 @@ FEEDBACK_DB_PATH = DOCDSTORE_SQLITE_PATH
 QUERY_CACHE_ENABLED: bool = True
 QUERY_CACHE_PATH = DATA_DIR / "query_cache.sqlite"
 QUERY_CACHE_TTL_SECONDS: int = 604800  # 7 días; 0 = sin expiración por tiempo
+
+_DEFAULT_DATA_DIR: Path = DATA_DIR
+_DEFAULT_STORAGE_DIR: Path = STORAGE_DIR
+_DEFAULT_VECTOR_STORE_PATH: Path = VECTOR_STORE_PATH
+_DEFAULT_DOCSTORE_SQLITE_PATH: Path = DOCSTORE_SQLITE_PATH
+_DEFAULT_FEEDBACK_DB_PATH: Path = FEEDBACK_DB_PATH
+_DEFAULT_QUERY_CACHE_PATH: Path = QUERY_CACHE_PATH
+
+
+def get_data_dir() -> Path:
+    """Resolve DATA_DIR dynamically from ``rag_lab.config``."""
+    return Path(DATA_DIR)
+
+
+def get_storage_dir() -> Path:
+    """Resolve STORAGE_DIR dynamically from ``rag_lab.config``."""
+    return Path(STORAGE_DIR)
+
+
+def get_docstore_path() -> Path:
+    """Resolve the DocStore SQLite path dynamically from ``rag_lab.config``."""
+    if DOCSTORE_SQLITE_PATH != _DEFAULT_DOCSTORE_SQLITE_PATH:
+        return Path(DOCSTORE_SQLITE_PATH)
+    if DOCDSTORE_SQLITE_PATH != _DEFAULT_DOCSTORE_SQLITE_PATH:
+        return Path(DOCDSTORE_SQLITE_PATH)
+    return get_storage_dir() / "docstore.sqlite"
+
+
+def get_vector_store_path() -> Path:
+    """Resolve the ChromaDB vector store path dynamically from ``rag_lab.config``."""
+    if VECTOR_STORE_PATH != _DEFAULT_VECTOR_STORE_PATH:
+        return Path(VECTOR_STORE_PATH)
+    return get_storage_dir() / "chroma_db"
+
+
+def get_feedback_db_path() -> Path:
+    """Resolve the feedback DB path dynamically from ``rag_lab.config``."""
+    if FEEDBACK_DB_PATH != _DEFAULT_FEEDBACK_DB_PATH:
+        return Path(FEEDBACK_DB_PATH)
+    return get_docstore_path()
+
+
+def get_query_cache_path() -> Path:
+    """Resolve the query cache SQLite path dynamically from ``rag_lab.config``."""
+    if QUERY_CACHE_PATH != _DEFAULT_QUERY_CACHE_PATH:
+        return Path(QUERY_CACHE_PATH)
+    return get_data_dir() / "query_cache.sqlite"
+
 
 # =============================================================================
 # 6.5 PARÁMETROS HNSW DEL VECTOR STORE
@@ -283,8 +335,8 @@ HYDE_TIMEOUT_SECONDS: int = 15
 
 # Signal routing: hypothetical text improves dense recall but contaminates
 # BM25 (generated vocabulary ≠ document vocabulary) and adds noise to sparse.
-HYDE_USE_FOR_DENSE: bool = True   # use hypothetical embedding for dense retrieval
-HYDE_USE_FOR_BM25: bool = False   # do NOT use hypothetical text for BM25 search
+HYDE_USE_FOR_DENSE: bool = True  # use hypothetical embedding for dense retrieval
+HYDE_USE_FOR_BM25: bool = False  # do NOT use hypothetical text for BM25 search
 HYDE_USE_FOR_SPARSE: bool = False  # do NOT use hypothetical for sparse scoring
 
 # ---------------------------------------------------------------------------
@@ -292,7 +344,7 @@ HYDE_USE_FOR_SPARSE: bool = False  # do NOT use hypothetical for sparse scoring
 # ---------------------------------------------------------------------------
 # Disabled by default. Rewrites the query before processing (replaces, not adds).
 QUERY_REWRITING_ENABLED: bool = False
-QUERY_REWRITING_MAX_TOKENS: int = 200   # rewritten query is just a question — short
+QUERY_REWRITING_MAX_TOKENS: int = 200  # rewritten query is just a question — short
 QUERY_REWRITING_TEMPERATURE: float = 0.0  # deterministic rewriting
 QUERY_REWRITING_TIMEOUT_SECONDS: int = 10
 
@@ -398,7 +450,7 @@ Si la respuesta no está en los fragmentos, indícalo explícitamente.
 # document_cap: máximo de chunks por doc_id en el resultado final.
 # Desactivado por defecto — hybrid_mmr ofrece mejor diversidad sin límite duro.
 DOC_CAP_ENABLED = False
-DOC_CAP_N = 3           # límite por doc si se activa
+DOC_CAP_N = 3  # límite por doc si se activa
 
 # MMR doc-diversity reranking (aplicado después del RRF weighted).
 # Activado por defecto en v1.1 con λ=0.6 (calibrado sobre 28 queries, 610 chunks).

@@ -19,6 +19,7 @@ class TestPhaseTimer:
         timer = PhaseTimer()
         timer.start("test_phase")
         import time
+
         time.sleep(0.01)
         duration = timer.stop()
         assert duration > 0

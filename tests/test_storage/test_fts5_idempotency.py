@@ -20,6 +20,7 @@ from rag_lab.maintenance.reconcile import reconcile, _has_issues
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _chunk(chunk_id: str, doc_id: str, text: str = "") -> dict:
     return {
         "chunk_id": chunk_id,
@@ -39,16 +40,12 @@ def _fts_count(ds: DocStore) -> int:
 
 
 def _fts_count_for_doc(ds: DocStore, doc_id: str) -> int:
-    return ds._conn.execute(
-        "SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", (doc_id,)
-    ).fetchone()[0]
+    return ds._conn.execute("SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", (doc_id,)).fetchone()[0]
 
 
 def _fts_dups(ds: DocStore) -> list:
     """Return chunk_ids that appear more than once in chunks_fts."""
-    rows = ds._conn.execute(
-        "SELECT chunk_id FROM chunks_fts GROUP BY chunk_id HAVING COUNT(*) > 1"
-    ).fetchall()
+    rows = ds._conn.execute("SELECT chunk_id FROM chunks_fts GROUP BY chunk_id HAVING COUNT(*) > 1").fetchall()
     return [r[0] for r in rows]
 
 
@@ -63,6 +60,7 @@ def ds(tmp_path):
 # ---------------------------------------------------------------------------
 # Core idempotency
 # ---------------------------------------------------------------------------
+
 
 class TestFTS5WriteIdempotency:
     def test_single_add_creates_exactly_one_fts_row(self, ds):
@@ -139,6 +137,7 @@ class TestFTS5WriteIdempotency:
 # BM25 — no duplicate results
 # ---------------------------------------------------------------------------
 
+
 class TestBM25NoDuplicates:
     def test_bm25_query_no_duplicate_chunk_ids(self, ds):
         """Re-ingest must not cause the same chunk to appear twice in BM25 results."""
@@ -149,9 +148,7 @@ class TestBM25NoDuplicates:
         fts = FTSStore(db_path=ds.db_path)
         results = fts.query("SDMX terminology", top_k=20)
         result_ids = [r["id"] for r in results]
-        assert len(result_ids) == len(set(result_ids)), (
-            f"BM25 returned duplicate chunk_ids: {result_ids}"
-        )
+        assert len(result_ids) == len(set(result_ids)), f"BM25 returned duplicate chunk_ids: {result_ids}"
 
     def test_bm25_scores_not_inflated_by_duplicates(self, ds):
         """After N re-ingests, BM25 score for a chunk must equal single-ingest score."""
@@ -171,14 +168,13 @@ class TestBM25NoDuplicates:
 
         assert score_once is not None
         assert score_multi is not None
-        assert abs(score_once - score_multi) < 1e-6, (
-            f"BM25 score changed after re-ingest: {score_once} → {score_multi}"
-        )
+        assert abs(score_once - score_multi) < 1e-6, f"BM25 score changed after re-ingest: {score_once} → {score_multi}"
 
 
 # ---------------------------------------------------------------------------
 # delete_by_doc_id still cleans FTS5
 # ---------------------------------------------------------------------------
+
 
 class TestDeleteByDocIdFTS5:
     def test_delete_removes_fts5_rows(self, ds):
@@ -224,6 +220,7 @@ _patch_manifest = patch("rag_lab.ingest.manifest.create_manifest")
 
 def _fake_encode(chunk_dicts, batch_size=8, device="cpu"):
     import numpy as np
+
     n = len(chunk_dicts)
     dense = np.random.rand(n, 1024).astype(np.float32)
     sparse = {c["chunk_id"]: {} for c in chunk_dicts}
@@ -233,11 +230,10 @@ def _fake_encode(chunk_dicts, batch_size=8, device="cpu"):
 class TestBatchIngestFTS5Idempotency:
     @_patch_manifest
     @_patch_encode
-    def test_force_reingest_single_doc_no_fts5_duplicates(
-        self, mock_enc, mock_manifest, tmp_path
-    ):
+    def test_force_reingest_single_doc_no_fts5_duplicates(self, mock_enc, mock_manifest, tmp_path):
         """BUG: would fail before v1.16.1 — FTS5 inflated after --force."""
         from unittest.mock import MagicMock
+
         mock_enc.side_effect = _fake_encode
         p = tmp_path / "alpha.md"
         p.write_text(_VALID_MD, encoding="utf-8")
@@ -250,6 +246,7 @@ class TestBatchIngestFTS5Idempotency:
         vs.delete_by_doc_id.return_value = 0
 
         from rag_lab.cli_ingest import _run_batch_ingest
+
         _run_batch_ingest([p], db, vs, force=False, device="cpu", strict=False)
         chunks_first = db.count()
         fts_first = _fts_count(db)
@@ -264,10 +261,9 @@ class TestBatchIngestFTS5Idempotency:
 
     @_patch_manifest
     @_patch_encode
-    def test_force_reingest_three_docs_no_fts5_duplicates(
-        self, mock_enc, mock_manifest, tmp_path
-    ):
+    def test_force_reingest_three_docs_no_fts5_duplicates(self, mock_enc, mock_manifest, tmp_path):
         from unittest.mock import MagicMock
+
         mock_enc.side_effect = _fake_encode
         paths = []
         for i, suffix in enumerate(["A", "B", "C"]):
@@ -282,6 +278,7 @@ class TestBatchIngestFTS5Idempotency:
         vs.delete_by_doc_id.return_value = 0
 
         from rag_lab.cli_ingest import _run_batch_ingest
+
         _run_batch_ingest(paths, db, vs, force=False, device="cpu", strict=False)
         fts_first = _fts_count(db)
 
@@ -296,9 +293,11 @@ class TestBatchIngestFTS5Idempotency:
 # Rollback — no FTS5 residue
 # ---------------------------------------------------------------------------
 
+
 class TestRollbackFTS5:
     def test_rollback_does_not_leave_fts5_rows(self, ds):
         from rag_lab.ingest.transaction import IngestTransaction
+
         # Fresh document: a failed ingest must leave no FTS5 rows.
         txn = IngestTransaction("doc_rb", None, ds, chunk_ids=["rb1", "rb2"])
         txn.__enter__()
@@ -312,6 +311,7 @@ class TestRollbackFTS5:
         ds.add(chunks)
         ds.add(chunks)  # idempotent, still 2
         from rag_lab.ingest.transaction import IngestTransaction
+
         txn = IngestTransaction("doc_rr", None, ds, chunk_ids=["rb5"])
         txn.__enter__()
         ds.add([_chunk("rb5", "doc_rr")])
@@ -322,6 +322,7 @@ class TestRollbackFTS5:
 # ---------------------------------------------------------------------------
 # Reconcile — detects and repairs FTS5 duplicates
 # ---------------------------------------------------------------------------
+
 
 def _make_reconcile_ds_vs(ds: DocStore, chunk_ids: list):
     """Return (mock_ds_class, mock_vs_class) for reconcile patching."""
@@ -342,8 +343,10 @@ class TestReconcileFTS5Detection:
         ds.add([_chunk("c1", "doc_clean"), _chunk("c2", "doc_clean")])
         mock_ds_cls, mock_vs_cls = _make_reconcile_ds_vs(ds, ["c1", "c2"])
 
-        with patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls), \
-             patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls):
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls),
+            patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls),
+        ):
             result = reconcile(quiet=True)
 
         assert result["fts_duplicate_chunk_ids"] == []
@@ -360,8 +363,10 @@ class TestReconcileFTS5Detection:
         assert ds._conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0] == 2
 
         mock_ds_cls, mock_vs_cls = _make_reconcile_ds_vs(ds, ["dup1"])
-        with patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls), \
-             patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls):
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls),
+            patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls),
+        ):
             result = reconcile(quiet=True)
 
         assert "dup1" in result["fts_duplicate_chunk_ids"]
@@ -379,8 +384,10 @@ class TestReconcileFTS5Detection:
         assert ds._conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0] == 4
 
         mock_ds_cls, mock_vs_cls = _make_reconcile_ds_vs(ds, ["r1", "r2"])
-        with patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls), \
-             patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls):
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls),
+            patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls),
+        ):
             result = reconcile(repair_fts=True, quiet=True)
 
         assert result["fts_repaired"] is True
@@ -389,22 +396,32 @@ class TestReconcileFTS5Detection:
 
     def test_reconcile_has_issues_returns_true_for_fts_duplicates(self):
         result = {
-            "chroma_orphans": [], "missing_from_chroma": [],
+            "chroma_orphans": [],
+            "missing_from_chroma": [],
             "duplicate_chunk_ids": [],
             "fts_duplicate_chunk_ids": ["abc123"],
-            "model_version_mismatches": [], "embedding_dim_mismatches": [],
-            "sparse_format_version_mismatches": [], "orphaned_documents": [],
-            "orphaned_document_tags": [], "stale_ingest_runs": [], "failed_ingest_runs": [],
+            "model_version_mismatches": [],
+            "embedding_dim_mismatches": [],
+            "sparse_format_version_mismatches": [],
+            "orphaned_documents": [],
+            "orphaned_document_tags": [],
+            "stale_ingest_runs": [],
+            "failed_ingest_runs": [],
         }
         assert _has_issues(result) is True
 
     def test_reconcile_has_issues_returns_false_when_no_fts_dups(self):
         result = {
-            "chroma_orphans": [], "missing_from_chroma": [],
+            "chroma_orphans": [],
+            "missing_from_chroma": [],
             "duplicate_chunk_ids": [],
             "fts_duplicate_chunk_ids": [],
-            "model_version_mismatches": [], "embedding_dim_mismatches": [],
-            "sparse_format_version_mismatches": [], "orphaned_documents": [],
-            "orphaned_document_tags": [], "stale_ingest_runs": [], "failed_ingest_runs": [],
+            "model_version_mismatches": [],
+            "embedding_dim_mismatches": [],
+            "sparse_format_version_mismatches": [],
+            "orphaned_documents": [],
+            "orphaned_document_tags": [],
+            "stale_ingest_runs": [],
+            "failed_ingest_runs": [],
         }
         assert _has_issues(result) is False

@@ -94,6 +94,72 @@ class TestVectorStore:
         results = store.query(np.random.rand(1024), top_k=2)
         assert len(results["metadatas"]) == 2
 
+    def test_lazy_open_operations_and_empty_doc_ids_filter(self, store):
+        assert store.count() == 0
+
+        embeddings = np.random.rand(2, 1024)
+        store.add(
+            ["c1", "c2"],
+            embeddings,
+            ["doc1 chunk", "doc2 chunk"],
+            [{"doc_id": "doc1"}, {"doc_id": "doc2"}],
+        )
+        assert store.count() == 2
+
+        empty_filter = store.query(np.random.rand(1024), top_k=2, doc_ids=[])
+        assert empty_filter == {
+            "ids": [],
+            "distances": [],
+            "documents": [],
+            "metadatas": [],
+        }
+
+        fetched = store.get_by_doc_id("doc1")
+        assert fetched["ids"] == ["c1"]
+        assert fetched["documents"] == ["doc1 chunk"]
+
+        assert store.delete_ids(["c1"]) == 1
+        assert store.count() == 1
+
+        store.restore_vectors(
+            fetched["ids"],
+            fetched["embeddings"],
+            fetched["documents"],
+            fetched["metadatas"],
+        )
+        assert store.count() == 2
+
+        assert store.delete_by_doc_id("doc1") == 1
+        assert store.count() == 1
+
+    def test_unavailable_collection_raises_runtime_error(self, store, monkeypatch):
+        monkeypatch.setattr(store, "initialize", lambda: None)
+
+        with pytest.raises(RuntimeError, match="unavailable"):
+            store.count()
+
+    def test_query_handles_optional_none_columns(self, store):
+        class FakeCollection:
+            def count(self):
+                return 1
+
+            def query(self, **kwargs):
+                return {
+                    "ids": [["c1"]],
+                    "distances": None,
+                    "documents": None,
+                    "metadatas": None,
+                }
+
+        store._collection = FakeCollection()
+        result = store.query(np.random.rand(4), top_k=1)
+        assert result == {
+            "ids": ["c1"],
+            "distances": [],
+            "documents": [],
+            "metadatas": [],
+        }
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])

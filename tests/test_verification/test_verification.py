@@ -9,7 +9,7 @@ from rag_lab.verification.verifier import (
     CitationResult,
     CitationStatus,
 )
-from rag_lab.verification.scoring import calculate_score, ScoreResult, ConfidenceLevel
+from rag_lab.verification.scoring import calculate_score, ConfidenceLevel
 from rag_lab.verification.consistency import ConsistencyResult, run_consistency_check, _parse_response, _compute_score
 from rag_lab.verification.pipeline import verify_and_score, VerificationResult, _score_bar
 
@@ -35,9 +35,7 @@ class TestVerifier:
 
     def test_verify_valid_citation(self):
         response = "SDMX es un estándar [[1] Fuente: doc1 | Sección: Section 1 | Líneas: 10-20]"
-        chunks = [
-            {"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}
-        ]
+        chunks = [{"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}]
         results = verify_citations_layer(response, chunks)
         assert len(results) == 1
         assert results[0].status == CitationStatus.VALID
@@ -45,9 +43,7 @@ class TestVerifier:
 
     def test_verify_invalid_citation(self):
         response = "Algo [[1] Fuente: doc_missing | Sección: Section X | Líneas: 99-100]"
-        chunks = [
-            {"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}
-        ]
+        chunks = [{"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}]
         results = verify_citations_layer(response, chunks)
         assert len(results) == 1
         assert results[0].status == CitationStatus.INVALID
@@ -55,18 +51,14 @@ class TestVerifier:
 
     def test_verify_partial_citation(self):
         response = "Dato [[1] Fuente: doc1 | Sección: Section 1 | Líneas: 10-30]"
-        chunks = [
-            {"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}
-        ]
+        chunks = [{"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}]
         results = verify_citations_layer(response, chunks)
         assert len(results) == 1
         assert results[0].status == CitationStatus.PARTIAL
 
     def test_no_citations(self):
         response = "Esta respuesta no tiene citas."
-        chunks = [
-            {"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}
-        ]
+        chunks = [{"chunk_id": "c1", "doc_id": "doc1", "heading_path": "Section 1", "line_start": 10, "line_end": 20}]
         results = verify_citations_layer(response, chunks)
         assert len(results) == 0
 
@@ -88,7 +80,12 @@ class TestConsistency:
         assert result is None
 
     def test_compute_score_hallucinations(self):
-        parsed = {"UNSUPPORTED": "NO", "CONTRADICTIONS": "NO", "HALLUCINATIONS": "SI", "DETAILS": "Hallucination detected"}
+        parsed = {
+            "UNSUPPORTED": "NO",
+            "CONTRADICTIONS": "NO",
+            "HALLUCINATIONS": "SI",
+            "DETAILS": "Hallucination detected",
+        }
         assert _compute_score(parsed) == 0.0
 
     def test_compute_score_unsupported(self):
@@ -109,9 +106,9 @@ class TestConsistency:
             llm_call=mock_llm_call,
             max_retries=2,
         )
-        assert result.parse_success == True
+        assert result.parse_success is True
         assert result.score == 1.0
-        assert result.has_hallucinations == False
+        assert result.has_hallucinations is False
 
 
 class TestScoring:

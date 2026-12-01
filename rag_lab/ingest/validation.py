@@ -62,4 +62,5 @@ class ValidationReport:
 def count_tokens_approx(text: str) -> int:
     """Token count via real tokenizer, with char-based fallback (~4 chars/token)."""
     from rag_lab.utils.tokenizer import count_tokens
+
     return count_tokens(text)

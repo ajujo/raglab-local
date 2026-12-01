@@ -26,10 +26,15 @@ Usage::
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import TYPE_CHECKING, Any, List, Literal, Optional
 
-from rag_lab.storage.vector_store import VectorStore
 from rag_lab.exceptions import VersioningError
+
+# Re-exported so tests can patch("rag_lab.ingest.transaction.VectorStore").
+from rag_lab.storage.vector_store import VectorStore as VectorStore
+
+if TYPE_CHECKING:
+    from rag_lab.ingest.versioning import VersionHandle
 
 logger = logging.getLogger("rag_lab")
 
@@ -50,22 +55,50 @@ _INGEST_RUNS_COLS = [
 ]
 
 _INGEST_BATCHES_COLS = [
-    "batch_id", "started_at", "finished_at", "status", "source_path",
-    "total_docs", "committed_docs", "skipped_docs", "failed_docs",
-    "rolled_back_docs", "total_chunks",
+    "batch_id",
+    "started_at",
+    "finished_at",
+    "status",
+    "source_path",
+    "total_docs",
+    "committed_docs",
+    "skipped_docs",
+    "failed_docs",
+    "rolled_back_docs",
+    "total_chunks",
 ]
 
 _INGEST_DOCS_COLS = [
-    "id", "batch_id", "run_id", "doc_id", "path", "content_hash",
-    "status", "error_message", "started_at", "finished_at",
-    "chunks_count", "retry_count", "validation_summary",
+    "id",
+    "batch_id",
+    "run_id",
+    "doc_id",
+    "path",
+    "content_hash",
+    "status",
+    "error_message",
+    "started_at",
+    "finished_at",
+    "chunks_count",
+    "retry_count",
+    "validation_summary",
 ]
 
 # Valid status values for ingest_documents
-INGEST_DOC_STATUSES = frozenset([
-    "PENDING", "VALIDATING", "VALIDATED", "CHUNKING", "EMBEDDING",
-    "WRITING", "COMMITTED", "FAILED", "ROLLED_BACK", "SKIPPED",
-])
+INGEST_DOC_STATUSES = frozenset(
+    [
+        "PENDING",
+        "VALIDATING",
+        "VALIDATED",
+        "CHUNKING",
+        "EMBEDDING",
+        "WRITING",
+        "COMMITTED",
+        "FAILED",
+        "ROLLED_BACK",
+        "SKIPPED",
+    ]
+)
 
 
 def _now() -> str:
@@ -105,9 +138,7 @@ class IngestRunStore:
         self._conn.commit()
 
     def get(self, run_id: str) -> Optional[dict]:
-        row = self._conn.execute(
-            "SELECT * FROM ingest_runs WHERE run_id = ?", (run_id,)
-        ).fetchone()
+        row = self._conn.execute("SELECT * FROM ingest_runs WHERE run_id = ?", (run_id,)).fetchone()
         return _row_to_dict(row) if row else None
 
     def list_runs(
@@ -116,7 +147,8 @@ class IngestRunStore:
         status: Optional[str] = None,
         limit: int = 50,
     ) -> List[dict]:
-        where, params = [], []
+        where: list[str] = []
+        params: list[Any] = []
         if doc_id:
             where.append("doc_id = ?")
             params.append(doc_id)
@@ -136,9 +168,7 @@ class IngestRunStore:
 
     def get_stale_in_progress(self, minutes: int = 30) -> List[dict]:
         rows = self._conn.execute(
-            "SELECT * FROM ingest_runs "
-            "WHERE status = 'IN_PROGRESS' "
-            "AND started_at < datetime('now', ?)",
+            "SELECT * FROM ingest_runs WHERE status = 'IN_PROGRESS' AND started_at < datetime('now', ?)",
             (f"-{minutes} minutes",),
         ).fetchall()
         return [_row_to_dict(r) for r in rows]
@@ -153,8 +183,7 @@ class IngestBatchStore:
     def create(self, source_path=None) -> str:
         batch_id = uuid.uuid4().hex[:12]
         self._conn.execute(
-            "INSERT INTO ingest_batches (batch_id, started_at, source_path) "
-            "VALUES (?, ?, ?)",
+            "INSERT INTO ingest_batches (batch_id, started_at, source_path) VALUES (?, ?, ?)",
             (batch_id, _now(), str(source_path) if source_path else None),
         )
         self._conn.commit()
@@ -165,9 +194,7 @@ class IngestBatchStore:
             return
         set_parts = ", ".join(f"{k} = ?" for k in fields)
         values = list(fields.values()) + [batch_id]
-        self._conn.execute(
-            f"UPDATE ingest_batches SET {set_parts} WHERE batch_id = ?", values
-        )
+        self._conn.execute(f"UPDATE ingest_batches SET {set_parts} WHERE batch_id = ?", values)
         self._conn.commit()
 
     def finalize(self, batch_id: str) -> None:
@@ -209,9 +236,7 @@ class IngestBatchStore:
         self._conn.commit()
 
     def get(self, batch_id: str) -> Optional[dict]:
-        row = self._conn.execute(
-            "SELECT * FROM ingest_batches WHERE batch_id = ?", (batch_id,)
-        ).fetchone()
+        row = self._conn.execute("SELECT * FROM ingest_batches WHERE batch_id = ?", (batch_id,)).fetchone()
         if row is None:
             return None
         return dict(zip(_INGEST_BATCHES_COLS, row))
@@ -219,8 +244,7 @@ class IngestBatchStore:
     def get_latest_incomplete(self) -> Optional[str]:
         """Return batch_id of most recent IN_PROGRESS batch, or None."""
         row = self._conn.execute(
-            "SELECT batch_id FROM ingest_batches WHERE status='IN_PROGRESS' "
-            "ORDER BY started_at DESC LIMIT 1"
+            "SELECT batch_id FROM ingest_batches WHERE status='IN_PROGRESS' ORDER BY started_at DESC LIMIT 1"
         ).fetchone()
         return row[0] if row else None
 
@@ -238,8 +262,7 @@ class IngestDocumentStore:
     def __init__(self, conn) -> None:
         self._conn = conn
 
-    def create(self, batch_id: str, doc_id: str, path: str,
-               content_hash: Optional[str] = None) -> int:
+    def create(self, batch_id: str, doc_id: str, path: str, content_hash: Optional[str] = None) -> int:
         cur = self._conn.execute(
             """
             INSERT INTO ingest_documents
@@ -256,9 +279,7 @@ class IngestDocumentStore:
             return
         set_parts = ", ".join(f"{k} = ?" for k in fields)
         values = list(fields.values()) + [id]
-        self._conn.execute(
-            f"UPDATE ingest_documents SET {set_parts} WHERE id = ?", values
-        )
+        self._conn.execute(f"UPDATE ingest_documents SET {set_parts} WHERE id = ?", values)
         self._conn.commit()
 
     def set_status(self, id: int, status: str, **kwargs) -> None:
@@ -270,8 +291,7 @@ class IngestDocumentStore:
         if not content_hash:
             return False
         row = self._conn.execute(
-            "SELECT 1 FROM ingest_documents "
-            "WHERE doc_id=? AND content_hash=? AND status='COMMITTED' LIMIT 1",
+            "SELECT 1 FROM ingest_documents WHERE doc_id=? AND content_hash=? AND status='COMMITTED' LIMIT 1",
             (doc_id, content_hash),
         ).fetchone()
         return row is not None
@@ -296,21 +316,17 @@ class IngestDocumentStore:
         """Return FAILED/ROLLED_BACK docs, optionally filtered by batch."""
         if batch_id:
             rows = self._conn.execute(
-                "SELECT * FROM ingest_documents "
-                "WHERE batch_id=? AND status IN ('FAILED','ROLLED_BACK') ORDER BY id",
+                "SELECT * FROM ingest_documents WHERE batch_id=? AND status IN ('FAILED','ROLLED_BACK') ORDER BY id",
                 (batch_id,),
             ).fetchall()
         else:
             rows = self._conn.execute(
-                "SELECT * FROM ingest_documents "
-                "WHERE status IN ('FAILED','ROLLED_BACK') ORDER BY id",
+                "SELECT * FROM ingest_documents WHERE status IN ('FAILED','ROLLED_BACK') ORDER BY id",
             ).fetchall()
         return [dict(zip(_INGEST_DOCS_COLS, r)) for r in rows]
 
     def get_by_id(self, id: int) -> Optional[dict]:
-        row = self._conn.execute(
-            "SELECT * FROM ingest_documents WHERE id=?", (id,)
-        ).fetchone()
+        row = self._conn.execute("SELECT * FROM ingest_documents WHERE id=?", (id,)).fetchone()
         return dict(zip(_INGEST_DOCS_COLS, row)) if row else None
 
 
@@ -324,15 +340,16 @@ class IngestTransaction:
                      the ingest_runs table.
     """
 
-    def __init__(self, doc_id: str, source_path, doc_store,
-                 vector_store=None, chunk_ids=None, content_hash=None) -> None:
+    def __init__(
+        self, doc_id: str, source_path, doc_store, vector_store=None, chunk_ids=None, content_hash=None
+    ) -> None:
         self.doc_id = doc_id
         self.source_path = str(source_path) if source_path else None
         self._ds = doc_store
         self._vs = vector_store
         self._new_chunk_ids: List[str] = list(chunk_ids) if chunk_ids else []
         self._content_hash = content_hash
-        self._handle = None
+        self._handle: Optional["VersionHandle"] = None
         self._run_store = IngestRunStore(doc_store._conn)
         self.run_id: Optional[str] = None
 
@@ -346,24 +363,23 @@ class IngestTransaction:
         self.run_id = uuid.uuid4().hex[:12]
         self._run_store.create(self.run_id, self.doc_id, self.source_path)
         try:
-            self._handle = versioning.begin_replace(
-                self.doc_id, self._ds._conn, self._vs, run_id=self.run_id
-            )
+            self._handle = versioning.begin_replace(self.doc_id, self._ds._conn, self._vs, run_id=self.run_id)
         except Exception as exc:
             # Fail closed: without a restorable snapshot we must not overwrite
             # the existing version.
             self._run_store.update(
-                self.run_id, status="FAILED", finished_at=_now(),
+                self.run_id,
+                status="FAILED",
+                finished_at=_now(),
                 error_message=f"snapshot failed: {exc}"[:500],
             )
             logger.error(
-                "IngestTransaction: aborting before writes; cannot snapshot "
-                "previous version for %r: %s", self.doc_id, exc,
+                "IngestTransaction: aborting before writes; cannot snapshot previous version for %r: %s",
+                self.doc_id,
+                exc,
             )
             raise
-        logger.info(
-            f"IngestTransaction started: run_id={self.run_id} doc_id={self.doc_id!r}"
-        )
+        logger.info(f"IngestTransaction started: run_id={self.run_id} doc_id={self.doc_id!r}")
         return self
 
     def update(self, **fields) -> None:
@@ -377,15 +393,14 @@ class IngestTransaction:
         Fails closed: without a snapshot handle there is no way to restore the
         previous version, so the rollback raises instead of deleting data.
         """
-        logger.warning(
-            f"Rolling back ingest: run_id={self.run_id} doc_id={self.doc_id!r}"
-        )
+        logger.warning(f"Rolling back ingest: run_id={self.run_id} doc_id={self.doc_id!r}")
         if self._handle is None:
             raise VersioningError(
                 "rollback requested without a snapshot handle; refusing to "
                 f"delete data for {self.doc_id!r} (fail-closed)"
             )
         from rag_lab.ingest import versioning
+
         versioning.rollback_replace(self._handle, self._ds._conn, self._vs)
         if self.run_id:
             self._run_store.update(
@@ -395,18 +410,19 @@ class IngestTransaction:
             )
         logger.info(f"Rollback complete: run_id={self.run_id}")
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> bool:
+    def __exit__(self, exc_type, exc_val, exc_tb) -> Literal[False]:
         from rag_lab.ingest import versioning
 
         if exc_type is None:
             try:
-                if self._handle is None:
-                    raise VersioningError(
-                        "no snapshot handle; refusing to commit"
-                    )
+                if self._handle is None or self.run_id is None:
+                    raise VersioningError("no snapshot handle; refusing to commit")
                 versioning.commit_replace(
-                    self._handle, self._ds._conn, self._vs,
-                    self.run_id, self._new_chunk_ids,
+                    self._handle,
+                    self._ds._conn,
+                    self._vs,
+                    self.run_id,
+                    self._new_chunk_ids,
                     content_hash=self._content_hash,
                 )
                 self._run_store.update(
@@ -416,39 +432,32 @@ class IngestTransaction:
                 )
                 logger.info(f"IngestTransaction committed: run_id={self.run_id}")
             except Exception as exc:
-                logger.error(
-                    f"IngestTransaction commit failed: run_id={self.run_id} "
-                    f"doc={self.doc_id!r} error={exc}"
-                )
-                self._run_store.update(
-                    self.run_id,
-                    status="FAILED",
-                    finished_at=_now(),
-                    error_message=str(exc)[:500],
-                )
+                logger.error(f"IngestTransaction commit failed: run_id={self.run_id} doc={self.doc_id!r} error={exc}")
+                if self.run_id:
+                    self._run_store.update(
+                        self.run_id,
+                        status="FAILED",
+                        finished_at=_now(),
+                        error_message=str(exc)[:500],
+                    )
                 try:
                     self.rollback()
                 except Exception:
                     logger.exception(
-                        "IngestTransaction: rollback after commit failure failed; "
-                        "operation left pending for recovery"
+                        "IngestTransaction: rollback after commit failure failed; operation left pending for recovery"
                     )
                 raise
         else:
-            self._run_store.update(
-                self.run_id,
-                status="FAILED",
-                finished_at=_now(),
-                error_message=str(exc_val)[:500] if exc_val else "unknown error",
-            )
-            logger.error(
-                f"IngestTransaction failed: run_id={self.run_id} "
-                f"doc={self.doc_id!r} error={exc_val}"
-            )
+            if self.run_id:
+                self._run_store.update(
+                    self.run_id,
+                    status="FAILED",
+                    finished_at=_now(),
+                    error_message=str(exc_val)[:500] if exc_val else "unknown error",
+                )
+            logger.error(f"IngestTransaction failed: run_id={self.run_id} doc={self.doc_id!r} error={exc_val}")
             try:
                 self.rollback()
             except Exception:
-                logger.exception(
-                    "IngestTransaction: rollback failed; operation left pending for recovery"
-                )
+                logger.exception("IngestTransaction: rollback failed; operation left pending for recovery")
         return False  # always re-raise

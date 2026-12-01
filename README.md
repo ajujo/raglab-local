@@ -13,8 +13,11 @@ RAG-Lab is a local, CLI-only Retrieval-Augmented Generation system for querying 
 ## Current state
 
 Version **v1.22 (P0-C cerrado)** — integridad de datos verificada por auditoría
-adversarial independiente. 1289 tests passing. Production corpus: 610 chunks,
+adversarial independiente. Production corpus: 610 chunks,
 coherentes entre SQLite, FTS5 y ChromaDB.
+
+The quick test suite (`./scripts/check-all.sh`) reported **1282 passed, 1 skipped
+(requires an LLM server), and 0 failures**.
 
 El contrato de propiedad documental (`rag_lab/ingest/ownership.py`) decide de
 forma determinista entre `CREATE`, `NOOP`, `REPLACE` y `DENY` a partir del run
@@ -28,7 +31,7 @@ Historial de cierre, evidencia y limitaciones conocidas:
 ## Quick start
 
 ```bash
-conda activate rag-lab
+conda activate rag
 # (clone the repo if you have not already, then:)
 cp .env.example .env            # set LLM_BASE_URL, LLM_MODEL, EMBEDDING_DEVICE, RERANKER_DEVICE
 rag-lab ingest                  # ingest all configured source documents

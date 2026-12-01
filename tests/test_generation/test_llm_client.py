@@ -16,7 +16,7 @@ class TestExtractContent:
         choice = Mock()
         choice.message.content = "This is the answer"
         choice.message.reasoning_content = "Some reasoning"
-        
+
         result = _extract_content(choice)
         assert result == "This is the answer"
 
@@ -24,7 +24,7 @@ class TestExtractContent:
         choice = Mock()
         choice.message.content = ""
         choice.message.reasoning_content = "Some reasoning about the answer"
-        
+
         result = _extract_content(choice)
         assert len(result) > 0
 
@@ -32,7 +32,7 @@ class TestExtractContent:
         choice = Mock()
         choice.message.content = ""
         choice.message.reasoning_content = ""
-        
+
         result = _extract_content(choice)
         assert result == ""
 
@@ -40,7 +40,7 @@ class TestExtractContent:
         choice = Mock()
         choice.message.content = "  \n  "
         choice.message.reasoning_content = "Real content"
-        
+
         result = _extract_content(choice)
         assert result == "Real content"
 
@@ -69,7 +69,7 @@ class TestGenerateResponse:
             mock_choice = Mock()
             mock_choice.message.content = "This is the response"
             mock_choice.message.reasoning_content = ""
-            
+
             mock_response = Mock()
             mock_response.choices = [mock_choice]
             mock_response.usage = Mock()
@@ -77,9 +77,9 @@ class TestGenerateResponse:
             mock_response.usage.completion_tokens = 5
             mock_response.usage.completion_tokens_details = Mock()
             mock_response.usage.completion_tokens_details.reasoning_tokens = 0
-            
+
             mock_client.return_value.chat.completions.create.return_value = mock_response
-            
+
             result = _extract_content(mock_choice)
             assert result == "This is the response"
 

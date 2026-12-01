@@ -173,8 +173,12 @@ def build_prompt_plan(
         logger.warning(
             "Prompt budget: %d/%d chunks included; %d dropped to fit "
             "context window (prompt≈%d tokens, output budget=%d). Dropped ids: %s",
-            len(used), len(used) + len(dropped), len(dropped),
-            prompt_tokens, output_tokens, dropped_ids[:20],
+            len(used),
+            len(used) + len(dropped),
+            len(dropped),
+            prompt_tokens,
+            output_tokens,
+            dropped_ids[:20],
         )
 
     return PromptPlan(

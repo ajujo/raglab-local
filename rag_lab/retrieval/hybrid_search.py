@@ -17,7 +17,8 @@ Result shape per chunk (five-score):
 """
 
 import logging
-from typing import Dict, List, Optional
+from sqlite3 import Connection
+from typing import Dict, List, Literal, Optional, TypedDict, overload
 
 import numpy as np
 
@@ -47,7 +48,15 @@ logger = logging.getLogger("rag_lab")
 _CANDIDATE_MULTIPLIER = 3
 
 
-def _get_sparse_coverage(conn) -> float:
+class _SearchStats(TypedDict):
+    candidate_pool_size: int
+    n_dense: int
+    n_bm25: int
+    n_sparse: int
+    sparse_used: bool
+
+
+def _get_sparse_coverage(conn: Connection) -> float:
     """Return fraction of chunks that have sparse BLOBs (0.0–1.0)."""
     try:
         row = conn.execute(
@@ -59,25 +68,91 @@ def _get_sparse_coverage(conn) -> float:
         return 0.0
 
 
+@overload
 def hybrid_search(
     query: str,
     vector_store: VectorStore,
     doc_store: DocStore,
     fts_store: FTSStore,
-    query_dense: np.ndarray = None,
-    query_sparse: Dict[int, float] = None,
-    top_k: int = None,
-    rrf_k: int = None,
+    query_dense: np.ndarray | None = None,
+    query_sparse: Dict[int, float] | None = None,
+    top_k: int | None = None,
+    rrf_k: int | None = None,
     doc_ids: Optional[List[str]] = None,
     filter_spec: Optional[FilterSpec] = None,
-    dense_weight: float = None,
-    bm25_weight: float = None,
-    sparse_weight: float = None,
+    dense_weight: float | None = None,
+    bm25_weight: float | None = None,
+    sparse_weight: float | None = None,
+    diversity_mode: Optional[str] = None,
+    doc_cap: Optional[int] = None,
+    mmr_lambda: Optional[float] = None,
+    _return_stats: Literal[False] = False,
+) -> List[dict]: ...
+
+
+@overload
+def hybrid_search(
+    query: str,
+    vector_store: VectorStore,
+    doc_store: DocStore,
+    fts_store: FTSStore,
+    query_dense: np.ndarray | None = None,
+    query_sparse: Dict[int, float] | None = None,
+    top_k: int | None = None,
+    rrf_k: int | None = None,
+    doc_ids: Optional[List[str]] = None,
+    filter_spec: Optional[FilterSpec] = None,
+    dense_weight: float | None = None,
+    bm25_weight: float | None = None,
+    sparse_weight: float | None = None,
+    diversity_mode: Optional[str] = None,
+    doc_cap: Optional[int] = None,
+    mmr_lambda: Optional[float] = None,
+    _return_stats: Literal[True] = True,
+) -> tuple[List[dict], _SearchStats]: ...
+
+
+@overload
+def hybrid_search(
+    query: str,
+    vector_store: VectorStore,
+    doc_store: DocStore,
+    fts_store: FTSStore,
+    query_dense: np.ndarray | None = None,
+    query_sparse: Dict[int, float] | None = None,
+    top_k: int | None = None,
+    rrf_k: int | None = None,
+    doc_ids: Optional[List[str]] = None,
+    filter_spec: Optional[FilterSpec] = None,
+    dense_weight: float | None = None,
+    bm25_weight: float | None = None,
+    sparse_weight: float | None = None,
     diversity_mode: Optional[str] = None,
     doc_cap: Optional[int] = None,
     mmr_lambda: Optional[float] = None,
     _return_stats: bool = False,
-) -> List[dict]:
+) -> List[dict] | tuple[List[dict], _SearchStats]: ...
+
+
+def hybrid_search(
+    query: str,
+    vector_store: VectorStore,
+    doc_store: DocStore,
+    fts_store: FTSStore,
+    query_dense: np.ndarray | None = None,
+    query_sparse: Dict[int, float] | None = None,
+    top_k: int | None = None,
+    rrf_k: int | None = None,
+    doc_ids: Optional[List[str]] = None,
+    filter_spec: Optional[FilterSpec] = None,
+    dense_weight: float | None = None,
+    bm25_weight: float | None = None,
+    sparse_weight: float | None = None,
+    diversity_mode: Optional[str] = None,
+    doc_cap: Optional[int] = None,
+    mmr_lambda: Optional[float] = None,
+    _return_stats: bool = False,
+) -> List[dict] | tuple[List[dict], _SearchStats]:
     """Perform two-stage hybrid search with weighted RRF fusion.
 
     Args:
@@ -101,9 +176,12 @@ def hybrid_search(
           "off" = explicitly disable diversity regardless of config.
         doc_cap: Max chunks per doc_id for "cap" mode (default from config DOC_CAP_N).
         mmr_lambda: Lambda for "mmr" mode (default from config MMR_LAMBDA).
+        _return_stats: Include candidate counts and sparse usage for benchmarks.
 
     Returns:
         List of chunk dicts sorted by rrf_score, each with five-score fields.
+        With _return_stats, returns (chunks, stats), except when candidate
+        generation yields no IDs, in which case it returns an empty list.
     """
     top_k = top_k or RETRIEVAL_TOP_K
     rrf_k = rrf_k or RRF_K
@@ -119,9 +197,7 @@ def hybrid_search(
     if filter_spec is not None and not filter_spec.is_empty():
         # Never fail open: a requested filter must be applied.  DocStore may not
         # have been opened yet (lazy init), so open it before resolving.
-        if doc_store._conn is None:
-            doc_store.initialize()
-        resolved = resolve_filter(doc_store._conn, filter_spec)
+        resolved = resolve_filter(doc_store._ensure_open(), filter_spec)
         if resolved is not None:
             effective_doc_ids = resolved
             filter_active = True
@@ -133,8 +209,11 @@ def hybrid_search(
         logger.info("Hybrid search: filter resolved to an empty document set; no results")
         if _return_stats:
             return [], {
-                "candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0,
-                "n_sparse": 0, "sparse_used": False,
+                "candidate_pool_size": 0,
+                "n_dense": 0,
+                "n_bm25": 0,
+                "n_sparse": 0,
+                "sparse_used": False,
             }
         return []
 
@@ -155,7 +234,7 @@ def hybrid_search(
     # ------------------------------------------------------------------
     # Candidate pool = ordered union (dense order preserved first)
     # ------------------------------------------------------------------
-    seen: set = set()
+    seen: set[str] = set()
     candidate_ids: List[str] = []
     for cid in dense_ids + [r["id"] for r in bm25_results]:
         if cid not in seen:
@@ -187,8 +266,12 @@ def hybrid_search(
     # Stage 3: Weighted RRF fusion
     # ------------------------------------------------------------------
     fused = weighted_rrf(
-        dense_ids, bm25_results, sparse_ranking,
-        dense_w=dense_weight, bm25_w=bm25_weight, sparse_w=sparse_weight,
+        dense_ids,
+        bm25_results,
+        sparse_ranking,
+        dense_w=dense_weight,
+        bm25_w=bm25_weight,
+        sparse_w=sparse_weight,
         k=rrf_k,
     )
     top_fused = fused[:top_k]
@@ -257,7 +340,7 @@ def hybrid_search(
     )
 
     if _return_stats:
-        stats = {
+        stats: _SearchStats = {
             "candidate_pool_size": len(candidate_ids),
             "n_dense": len(dense_ids),
             "n_bm25": len(bm25_results),

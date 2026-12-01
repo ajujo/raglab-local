@@ -12,12 +12,10 @@ Usage
 
 import json
 import logging
-import time
 from pathlib import Path
-from typing import Dict, List, Optional, Union
+from typing import List, Optional, Union
 
-import numpy as np
-
+from rag_lab import config
 from rag_lab.benchmark.metrics import (
     aggregate_metrics,
     diversity_stats,
@@ -113,9 +111,15 @@ class BenchmarkRunner:
         for name in variants:
             try:
                 run_variant(
-                    name, "warmup", q_dense, q_sparse,
-                    self.vector_store, self.doc_store, self.fts_store,
-                    top_k=3, rrf_k=self.rrf_k,
+                    name,
+                    "warmup",
+                    q_dense,
+                    q_sparse,
+                    self.vector_store,
+                    self.doc_store,
+                    self.fts_store,
+                    top_k=3,
+                    rrf_k=self.rrf_k,
                     rerank_device=self.rerank_device,
                     embedding_device=self.embedding_device,
                 )
@@ -159,14 +163,30 @@ class BenchmarkRunner:
         # Cache setup
         _query_cache = None
         _corpus_fp = None
+        _make_cache_key = None
         if use_cache:
             from rag_lab.cache.query_cache import (
-                QueryCache, make_cache_key, get_corpus_fingerprint,
+                QueryCache,
+                make_cache_key,
+                get_corpus_fingerprint,
             )
-            from rag_lab.config import QUERY_CACHE_PATH
-            _query_cache = QueryCache(db_path=QUERY_CACHE_PATH)
-            _query_cache.initialize()
-            _corpus_fp = get_corpus_fingerprint(self.doc_store._conn)
+
+            try:
+                conn = self.doc_store._conn
+                if conn is None:
+                    raise RuntimeError("DocStore connection is not initialized")
+                _corpus_fp = get_corpus_fingerprint(conn)
+            except Exception as exc:
+                # Do not compare variants through a cache built on unknown state.
+                logger.warning(
+                    "Benchmark query cache bypassed: corpus fingerprint unavailable (%s)",
+                    exc,
+                )
+                _corpus_fp = None
+            else:
+                _query_cache = QueryCache(db_path=config.get_query_cache_path())
+                _query_cache.initialize()
+                _make_cache_key = make_cache_key
 
         result = {
             "config": {
@@ -195,32 +215,57 @@ class BenchmarkRunner:
                 # Encode (excluded from retrieval latency; always needed for cache key)
                 q_dense, q_sparse = self._encode(qtext)
 
-                # Cache probe
+                # Cache probe — the key signs the variant's effective request,
+                # not just the query text and generic top_k/rrf_k.
                 cache_hit = False
                 chunks, stats = [], {}
-                if _query_cache is not None and _corpus_fp is not None:
-                    from rag_lab.cache.query_cache import make_cache_key
-                    ck = make_cache_key(
+                ck: Optional[str] = None
+                if _query_cache is not None and _corpus_fp is not None and _make_cache_key is not None:
+                    ck = _make_cache_key(
                         qtext,
+                        namespace="benchmark",
+                        variant=variant,
+                        filters=None,
                         top_k=self.top_k,
                         rrf_k=self.rrf_k,
+                        doc_cap=self.doc_cap,
+                        mmr_lambda=self.mmr_lambda,
+                        fast=variant not in ("full", "full_hyde"),
+                        reranking=variant in ("full", "full_hyde"),
+                        hyde_enabled=variant == "full_hyde",
+                        rewrite=False,
+                        query_variant_stopword=False,
+                        query_variant_last_terms=False,
+                        embedding_device=self.embedding_device,
+                        reranker_device=self.rerank_device,
                         corpus_fingerprint=_corpus_fp,
                     )
                     cached = _query_cache.get(ck, _corpus_fp)
                     if cached is not None:
                         chunks = cached
-                        stats = {"latency_ms": 0.0, "cache_hit": True,
-                                 "candidate_pool_size": 0, "n_dense": 0,
-                                 "n_bm25": 0, "n_sparse": 0}
+                        stats = {
+                            "latency_ms": 0.0,
+                            "cache_hit": True,
+                            "candidate_pool_size": 0,
+                            "n_dense": 0,
+                            "n_bm25": 0,
+                            "n_sparse": 0,
+                        }
                         cache_hit = True
 
                 if not cache_hit:
                     # Run variant
                     try:
                         chunks, stats = run_variant(
-                            variant, qtext, q_dense, q_sparse,
-                            self.vector_store, self.doc_store, self.fts_store,
-                            top_k=self.top_k, rrf_k=self.rrf_k,
+                            variant,
+                            qtext,
+                            q_dense,
+                            q_sparse,
+                            self.vector_store,
+                            self.doc_store,
+                            self.fts_store,
+                            top_k=self.top_k,
+                            rrf_k=self.rrf_k,
                             rerank_device=self.rerank_device,
                             doc_cap=self.doc_cap,
                             mmr_lambda=self.mmr_lambda,
@@ -228,17 +273,12 @@ class BenchmarkRunner:
                         )
                     except Exception as exc:
                         logger.error(f"Variant {variant} failed on query {qid}: {exc}")
-                        chunks, stats = [], {"latency_ms": 0, "candidate_pool_size": 0,
-                                            "n_dense": 0, "n_bm25": 0, "n_sparse": 0}
-                    # Store in cache
-                    if _query_cache is not None and _corpus_fp is not None and chunks:
-                        from rag_lab.cache.query_cache import make_cache_key
-                        ck = make_cache_key(
-                            qtext,
-                            top_k=self.top_k,
-                            rrf_k=self.rrf_k,
-                            corpus_fingerprint=_corpus_fp,
+                        chunks, stats = (
+                            [],
+                            {"latency_ms": 0, "candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0},
                         )
+                    # Store in cache under the same effective-request key.
+                    if _query_cache is not None and _corpus_fp is not None and ck is not None and chunks:
                         _query_cache.set(ck, _corpus_fp, chunks, query_norm=qtext.lower())
 
                 lat = stats.get("latency_ms", 0.0)
@@ -295,6 +335,8 @@ class BenchmarkRunner:
             }
 
         self._close_stores()
+        if _query_cache is not None:
+            _query_cache.close()
         return result
 
     # ------------------------------------------------------------------
@@ -312,6 +354,7 @@ class BenchmarkRunner:
         path = Path(path)
         if path.suffix in (".yaml", ".yml"):
             import yaml
+
             with open(path, encoding="utf-8") as f:
                 data = yaml.safe_load(f)
         elif path.suffix == ".json":
@@ -346,15 +389,9 @@ class BenchmarkRunner:
         """
         result = queries
         if suite is not None:
-            result = [
-                q for q in result
-                if q.get("suite", "official") == suite
-            ]
+            result = [q for q in result if q.get("suite", "official") == suite]
         if validated_only:
-            result = [
-                q for q in result
-                if q.get("validated", True) is True
-            ]
+            result = [q for q in result if q.get("validated", True) is True]
         return result
 
     @staticmethod

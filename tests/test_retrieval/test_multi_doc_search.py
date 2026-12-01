@@ -15,6 +15,7 @@ class TestMultiDocSearch:
 
         # Añadir vectores de múltiples documentos
         import numpy as np
+
         embeddings = np.random.rand(4, 1024)
         store.add(
             ids=["c1", "c2", "c3", "c4"],
@@ -40,6 +41,7 @@ class TestMultiDocSearch:
         # Nota: No se puede probar completamente sin un entorno completo,
         # pero se verifica que la firma de la función acepta el parámetro
         import inspect
+
         sig = inspect.signature(hybrid_search)
         params = list(sig.parameters.keys())
         assert "doc_ids" in params
@@ -50,6 +52,7 @@ class TestMultiDocSearch:
         store.initialize()
 
         import numpy as np
+
         embeddings = np.random.rand(4, 1024)
         store.add(
             ids=["c1", "c2", "c3", "c4"],

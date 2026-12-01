@@ -2,7 +2,6 @@
 
 from unittest.mock import MagicMock, patch
 
-import pytest
 
 from rag_lab.retrieval.reranker import build_reranker_text, rerank, reset_reranker_cache
 
@@ -10,6 +9,7 @@ from rag_lab.retrieval.reranker import build_reranker_text, rerank, reset_rerank
 # ---------------------------------------------------------------------------
 # build_reranker_text
 # ---------------------------------------------------------------------------
+
 
 class TestBuildRerankerText:
     def _chunk(self, text="content", doc_id="SDMX_Notes", heading_path="## Section"):
@@ -64,8 +64,8 @@ class TestBuildRerankerText:
         result = build_reranker_text(chunk, use_heading_context=True)
         # heading in result must be at most _HEADING_PATH_MAX_LEN chars
         lines = result.split("\n")
-        section_line = next(l for l in lines if l.startswith("Section:"))
-        heading_value = section_line[len("Section: "):]
+        section_line = next(line for line in lines if line.startswith("Section:"))
+        heading_value = section_line[len("Section: ") :]
         assert len(heading_value) <= 200
 
     def test_no_text_duplication(self):
@@ -96,6 +96,7 @@ class TestBuildRerankerText:
 # ---------------------------------------------------------------------------
 # rerank() integration — heading_path_used stamp
 # ---------------------------------------------------------------------------
+
 
 class TestRerankHeadingContext:
     def setup_method(self):
@@ -176,10 +177,7 @@ class TestRerankHeadingContext:
 
     def test_candidate_generation_unchanged(self):
         """rerank() does not modify chunk count (candidate generation not touched)."""
-        chunks = [
-            {"text": f"text{i}", "doc_id": "D", "heading_path": f"## S{i}"}
-            for i in range(10)
-        ]
+        chunks = [{"text": f"text{i}", "doc_id": "D", "heading_path": f"## S{i}"} for i in range(10)]
         mock = self._mock_reranker(list(range(10)))
         with (
             patch("rag_lab.retrieval.reranker.load_reranker", return_value=mock),

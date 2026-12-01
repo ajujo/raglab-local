@@ -12,6 +12,7 @@ def _chunk(chunk_id: str, doc_id: str, rrf_score: float) -> dict:
 # apply_document_cap
 # ---------------------------------------------------------------------------
 
+
 class TestDocumentCap:
     def test_empty_input(self):
         assert apply_document_cap([], cap=2) == []
@@ -65,6 +66,7 @@ class TestDocumentCap:
 # ---------------------------------------------------------------------------
 # apply_mmr
 # ---------------------------------------------------------------------------
+
 
 class TestMMR:
     def test_empty_input(self):
@@ -130,6 +132,7 @@ class TestMMR:
 # diversity_stats metric function
 # ---------------------------------------------------------------------------
 
+
 class TestDiversityStats:
     def test_basic_unique_docs(self):
         from rag_lab.benchmark.metrics import diversity_stats
@@ -166,8 +169,10 @@ class TestDiversityStats:
         chunks = [_chunk(f"c{i}", "doc1", 1.0 - i * 0.05) for i in range(10)]
         stats = diversity_stats(chunks, k_values=(5, 10))
         assert set(stats.keys()) == {
-            "unique_docs@5", "max_chunks_same_doc@5",
-            "unique_docs@10", "max_chunks_same_doc@10",
+            "unique_docs@5",
+            "max_chunks_same_doc@5",
+            "unique_docs@10",
+            "max_chunks_same_doc@10",
         }
         assert stats["unique_docs@5"] == 1.0
         assert stats["max_chunks_same_doc@5"] == 5.0

@@ -10,25 +10,10 @@ import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
-from rag_lab.config import DATA_DIR
+from rag_lab import config
 from rag_lab.exceptions import DocumentIngestionError
 
 logger = logging.getLogger("rag_lab")
-
-# `rag_lab.config.DATA_DIR` is the single source of truth and is resolved at
-# call time, so monkeypatching it redirects every manifest write (this is how
-# the test suite keeps its manifest out of the real `data/` directory).
-# The module-level `DATA_DIR` is kept for backwards compatibility: tests that
-# monkeypatch *this* attribute still take precedence.
-_DATA_DIR_AT_IMPORT = DATA_DIR
-
-
-def _data_dir() -> Path:
-    """Return the effective data directory (config wins unless patched here)."""
-    if DATA_DIR is not _DATA_DIR_AT_IMPORT:
-        return DATA_DIR
-    from rag_lab import config as _config
-    return _config.DATA_DIR
 
 
 def compute_md5(file_path: Path) -> str:
@@ -45,6 +30,30 @@ def compute_md5(file_path: Path) -> str:
         for chunk in iter(lambda: f.read(8192), b""):
             md5_hash.update(chunk)
     return md5_hash.hexdigest()
+
+
+def manifest_has_hash(source_path: Path, content_hash: str, doc_id: str | None = None) -> bool:
+    """Check whether the advisory manifest contains the document ID and hash."""
+    if not content_hash:
+        return False
+    manifest_path = config.get_data_dir() / "ingested.jsonl"
+    resolved_doc_id = doc_id or source_path.stem
+    try:
+        with manifest_path.open(encoding="utf-8") as manifest:
+            for line in manifest:
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if (
+                    isinstance(entry, dict)
+                    and entry.get("doc_id") == resolved_doc_id
+                    and entry.get("hash") == content_hash
+                ):
+                    return True
+    except OSError:
+        return False
+    return False
 
 
 def create_manifest(
@@ -72,8 +81,8 @@ def create_manifest(
     if not source_path.exists():
         raise DocumentIngestionError(f"Source file not found: {source_path}")
 
-    manifest_path = _data_dir() / "ingested.jsonl"
-    _data_dir().mkdir(parents=True, exist_ok=True)
+    manifest_path = config.get_data_dir() / "ingested.jsonl"
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Load existing manifest
     manifest = {}

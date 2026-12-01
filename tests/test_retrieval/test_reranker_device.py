@@ -5,15 +5,12 @@ the requested device — a call with device="cpu" after a device="cuda" load
 would silently return the cuda model. These tests verify correct behaviour.
 """
 
-from unittest.mock import MagicMock, patch, call
+from unittest.mock import MagicMock, patch
 
-import pytest
 
 from rag_lab.retrieval.reranker import (
     load_reranker,
     reset_reranker_cache,
-    _reranker_cache,
-    _reranker_cache_device,
 )
 
 
@@ -27,6 +24,7 @@ class TestRerankerDeviceCache:
     def test_reset_clears_both_cache_and_device(self):
         """reset_reranker_cache clears model AND device tracker."""
         import rag_lab.retrieval.reranker as _mod
+
         _mod._reranker_cache = MagicMock()
         _mod._reranker_cache_device = "cuda"
 
@@ -63,6 +61,7 @@ class TestRerankerDeviceCache:
     def test_device_tracked_after_load(self):
         """_reranker_cache_device reflects the device of the loaded model."""
         import rag_lab.retrieval.reranker as _mod
+
         mock_model = MagicMock()
 
         with patch("FlagEmbedding.FlagReranker", return_value=mock_model):
@@ -74,6 +73,7 @@ class TestRerankerDeviceCache:
     def test_none_device_uses_config_default(self):
         """Calling load_reranker() without device uses RERANKER_DEVICE from config."""
         import rag_lab.retrieval.reranker as _mod
+
         mock_model = MagicMock()
 
         with (

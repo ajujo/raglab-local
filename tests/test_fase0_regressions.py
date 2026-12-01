@@ -1,58 +1,19 @@
 """Regression tests for Fase 0 bug fixes.
 
 Covers:
-- Bug 2: _delete_chunks_from_chroma uses where filter, not broken query_embedding
 - Bug 3: cli_chat._run_query encodes each query variant exactly once (no triple-encoding)
 - Bug 4: ingest command does not write chunks.jsonl
 - Bug 5: chunk_id is unique across chunks with identical first 100 chars
 """
 
 import inspect
-import json
-import pytest
-from pathlib import Path
-from unittest.mock import MagicMock, patch, call
-
-
-# ---------------------------------------------------------------------------
-# Bug 2: _delete_chunks_from_chroma uses where= filter
-# ---------------------------------------------------------------------------
-
-class TestDeleteChunksFromChroma:
-    def test_uses_where_filter_not_query_embedding(self, tmp_path):
-        """_delete_chunks_from_chroma must call collection.delete(where=...) directly."""
-        from rag_lab.doc_manager.doc_store import DocManager
-
-        manager = DocManager(db_path=tmp_path / "test.db")
-
-        mock_collection = MagicMock()
-        mock_vector_store = MagicMock()
-        mock_vector_store._collection = mock_collection
-
-        with patch("rag_lab.doc_manager.doc_store.VectorStore", return_value=mock_vector_store):
-            manager._delete_chunks_from_chroma("some_doc")
-
-        mock_collection.delete.assert_called_once_with(where={"doc_id": "some_doc"})
-
-    def test_does_not_call_query_before_delete(self, tmp_path):
-        """The old buggy code called vector_store.query() first — must not happen."""
-        from rag_lab.doc_manager.doc_store import DocManager
-
-        manager = DocManager(db_path=tmp_path / "test.db")
-
-        mock_collection = MagicMock()
-        mock_vector_store = MagicMock()
-        mock_vector_store._collection = mock_collection
-
-        with patch("rag_lab.doc_manager.doc_store.VectorStore", return_value=mock_vector_store):
-            manager._delete_chunks_from_chroma("some_doc")
-
-        mock_vector_store.query.assert_not_called()
+from unittest.mock import MagicMock, patch
 
 
 # ---------------------------------------------------------------------------
 # Bug 3: cli_chat — no triple-encoding
 # ---------------------------------------------------------------------------
+
 
 class TestCliChatEncoding:
     def test_each_query_variant_encoded_once(self):
@@ -65,6 +26,7 @@ class TestCliChatEncoding:
         def fake_encode(items, batch_size, device):
             captured_calls.append(len(items))
             import numpy as np
+
             n = len(items)
             dense = np.zeros((n, 4), dtype="float32")
             sparse = {f"fake_{i}": {} for i in range(n)}
@@ -74,10 +36,14 @@ class TestCliChatEncoding:
         fake_session.hyde_enabled = False
         fake_session.rewrite_enabled = False
         fake_session.embedding_device = "cpu"
+        fake_session.reranker_device = "cpu"
         fake_session.top_k = 5
         fake_session.rerank_top_k = 3
         fake_session.mode = "fast"
         fake_session.active_docs = None
+        fake_session.use_cache = False
+        fake_session.profile = False
+        fake_session.cache = None
 
         fake_session.vector_store = MagicMock()
         fake_session.fts_store = MagicMock()
@@ -88,17 +54,31 @@ class TestCliChatEncoding:
 
         fake_chunks = [{"chunk_id": "c1", "doc_id": "d1", "text": "hello"}]
 
-        with patch("rag_lab.cli_chat.process_query", return_value=[{"text": "test query", "type": "original"}]), \
-             patch("rag_lab.cli_chat.encode_chunks", side_effect=fake_encode), \
-             patch("rag_lab.cli_chat.hybrid_search", return_value=fake_chunks), \
-             patch("rag_lab.cli_chat.build_prompt", return_value=("sys", "usr")), \
-             patch("rag_lab.cli_chat.generate_response", return_value="answer"), \
-             patch("rag_lab.cli_chat.verify_and_score", return_value=MagicMock(
-                 response="answer",
-                 get_warnings=lambda: [],
-                 format_verification_block=lambda: "",
-                 score_result=MagicMock(final_score=0.8, confidence_level=MagicMock(value="HIGH")),
-             )):
+        with (
+            patch("rag_lab.query_engine.process_query", return_value=[{"text": "test query", "type": "original"}]),
+            patch("rag_lab.query_engine.encode_chunks", side_effect=fake_encode),
+            patch("rag_lab.query_engine.hybrid_search", return_value=fake_chunks),
+            patch(
+                "rag_lab.query_engine.build_prompt_plan",
+                return_value=MagicMock(
+                    system="sys",
+                    user="usr",
+                    prompt_tokens=10,
+                    output_tokens=50,
+                    used_chunks=fake_chunks,
+                ),
+            ),
+            patch("rag_lab.query_engine.generate_response", return_value="answer"),
+            patch(
+                "rag_lab.query_engine.verify_and_score",
+                return_value=MagicMock(
+                    response="answer",
+                    get_warnings=lambda: [],
+                    format_verification_block=lambda: "",
+                    score_result=MagicMock(final_score=0.8, confidence_level=MagicMock(value="HIGH")),
+                ),
+            ),
+        ):
             ChatSession._run_query(fake_session, "test query")
 
         assert len(captured_calls) == 1, "encode_chunks must be called once per query variant"
@@ -112,6 +92,7 @@ class TestCliChatEncoding:
 # Bug 4: ingest does not write chunks.jsonl
 # ---------------------------------------------------------------------------
 
+
 class TestIngestNoChunksJsonl:
     def test_ingest_source_does_not_write_chunks_jsonl(self):
         """The ingest command must not append to chunks.jsonl.
@@ -119,6 +100,7 @@ class TestIngestNoChunksJsonl:
         chunks.jsonl grows unboundedly and duplicates what DocStore already stores.
         """
         import rag_lab.cli_ingest as cli_ingest_module
+
         source = inspect.getsource(cli_ingest_module._ingest_one)
         assert "chunks.jsonl" not in source, (
             "_ingest_one() must not write chunks.jsonl — DocStore is the source of truth. "
@@ -129,6 +111,7 @@ class TestIngestNoChunksJsonl:
 # ---------------------------------------------------------------------------
 # Bug 5: chunk_id uniqueness — same 100-char prefix, different position
 # ---------------------------------------------------------------------------
+
 
 class TestChunkIdUniqueness:
     def test_different_positions_yield_different_ids(self):
@@ -165,6 +148,4 @@ class TestChunkIdUniqueness:
 
         chunks = chunk_document(sample_text, doc_id="test_doc")
         ids = [c.chunk_id for c in chunks]
-        assert len(ids) == len(set(ids)), (
-            f"chunk_ids must be unique; found duplicates among: {ids}"
-        )
+        assert len(ids) == len(set(ids)), f"chunk_ids must be unique; found duplicates among: {ids}"

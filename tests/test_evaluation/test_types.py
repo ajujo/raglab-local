@@ -2,7 +2,6 @@
 
 import json
 
-import pytest
 
 from rag_lab.evaluation.types import EvalResult, EvalSample
 
@@ -56,9 +55,7 @@ class TestEvalSample:
 
 class TestEvalResult:
     def _make_sample(self) -> EvalSample:
-        return EvalSample.from_yaml_entry(
-            {"id": "q001", "text": "What is SDMX?", "doc_relevance": {"DocA": 3}}
-        )
+        return EvalSample.from_yaml_entry({"id": "q001", "text": "What is SDMX?", "doc_relevance": {"DocA": 3}})
 
     def test_to_jsonl_dict_schema(self):
         result = EvalResult(
@@ -74,10 +71,22 @@ class TestEvalResult:
         d = result.to_jsonl_dict()
 
         required_keys = {
-            "query_id", "question", "language", "category",
-            "answer", "answer_for_eval", "contexts", "context_metadata", "citations",
-            "trust_score", "trust_level", "latency_ms",
-            "expected_answer", "expected_doc_ids", "doc_relevance", "error",
+            "query_id",
+            "question",
+            "language",
+            "category",
+            "answer",
+            "answer_for_eval",
+            "contexts",
+            "context_metadata",
+            "citations",
+            "trust_score",
+            "trust_level",
+            "latency_ms",
+            "expected_answer",
+            "expected_doc_ids",
+            "doc_relevance",
+            "error",
         }
         assert required_keys == set(d.keys())
 

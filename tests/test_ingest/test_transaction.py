@@ -1,7 +1,6 @@
 """Unit tests for IngestTransaction and IngestRunStore."""
 
 import pytest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from rag_lab.storage.docstore import DocStore
@@ -12,6 +11,7 @@ from rag_lab.exceptions import VersioningError
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def ds(tmp_path):
@@ -47,6 +47,7 @@ def _chunk(chunk_id: str, doc_id: str) -> dict:
 # ---------------------------------------------------------------------------
 # IngestRunStore CRUD
 # ---------------------------------------------------------------------------
+
 
 class TestIngestRunStore:
     def test_create_and_get(self, run_store):
@@ -128,6 +129,7 @@ class TestIngestRunStore:
 # IngestTransaction context manager
 # ---------------------------------------------------------------------------
 
+
 class TestIngestTransaction:
     def test_enter_creates_in_progress_run(self, ds):
         with IngestTransaction("doc_t", "/data/doc_t.md", ds) as txn:
@@ -166,8 +168,11 @@ class TestIngestTransaction:
             run_id = None
             try:
                 with IngestTransaction(
-                    doc_id, None, ds,
-                    vector_store=mock_vs, chunk_ids=["new1", "new2"],
+                    doc_id,
+                    None,
+                    ds,
+                    vector_store=mock_vs,
+                    chunk_ids=["new1", "new2"],
                 ) as txn:
                     run_id = txn.run_id
                     ds.add([_chunk("new1", doc_id), _chunk("new2", doc_id)])
@@ -179,12 +184,7 @@ class TestIngestTransaction:
         assert r["status"] == "ROLLED_BACK"
         assert "Injected failure" in (r["error_message"] or "")
         # RAG-01: previous version preserved, failed new version removed.
-        ids = {
-            row[0]
-            for row in ds._conn.execute(
-                "SELECT chunk_id FROM chunks WHERE doc_id = ?", (doc_id,)
-            )
-        }
+        ids = {row[0] for row in ds._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id = ?", (doc_id,))}
         assert ids == {"cx1", "cx2"}
 
     def test_exception_is_reraised(self, ds):
@@ -206,6 +206,7 @@ class TestIngestTransaction:
 # ---------------------------------------------------------------------------
 # Rollback compensation
 # ---------------------------------------------------------------------------
+
 
 class TestRollbackCompensation:
     def test_rollback_without_handle_fails_closed(self, ds):
@@ -231,19 +232,9 @@ class TestRollbackCompensation:
 
         r = IngestRunStore(ds._conn).get(txn.run_id)
         assert r["status"] == "ROLLED_BACK"
-        ids = {
-            row[0]
-            for row in ds._conn.execute(
-                "SELECT chunk_id FROM chunks WHERE doc_id = ?", (doc_id,)
-            )
-        }
+        ids = {row[0] for row in ds._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id = ?", (doc_id,))}
         assert ids == {"old1", "old2"}
-        fts_ids = {
-            row[0]
-            for row in ds._conn.execute(
-                "SELECT chunk_id FROM chunks_fts WHERE doc_id = ?", (doc_id,)
-            )
-        }
+        fts_ids = {row[0] for row in ds._conn.execute("SELECT chunk_id FROM chunks_fts WHERE doc_id = ?", (doc_id,))}
         assert fts_ids == {"old1", "old2"}
 
     def test_versioned_rollback_is_idempotent(self, ds):
@@ -254,12 +245,7 @@ class TestRollbackCompensation:
         ds.add([_chunk("id_new", doc_id)])
         txn.rollback()
         txn.rollback()  # second call must be safe
-        ids = {
-            row[0]
-            for row in ds._conn.execute(
-                "SELECT chunk_id FROM chunks WHERE doc_id = ?", (doc_id,)
-            )
-        }
+        ids = {row[0] for row in ds._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id = ?", (doc_id,))}
         assert ids == {"id_old"}
 
     def test_fresh_rollback_removes_new_data(self, ds):
@@ -270,9 +256,5 @@ class TestRollbackCompensation:
         ds.add([_chunk("f1", doc_id), _chunk("f2", doc_id)])
         txn.rollback()
         assert ds.count_chunks(doc_id) == 0
-        assert ds._conn.execute(
-            "SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", (doc_id,)
-        ).fetchone()[0] == 0
-        assert ds._conn.execute(
-            "SELECT COUNT(*) FROM documents WHERE doc_id = ?", (doc_id,)
-        ).fetchone()[0] == 0
+        assert ds._conn.execute("SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0
+        assert ds._conn.execute("SELECT COUNT(*) FROM documents WHERE doc_id = ?", (doc_id,)).fetchone()[0] == 0

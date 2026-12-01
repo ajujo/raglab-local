@@ -4,10 +4,9 @@ Transforms the user's question into representations optimal for retrieval.
 """
 
 import logging
-from typing import List
+from typing import NotRequired, TypedDict
 
 from rag_lab.config import (
-    HYDE_ENABLED,
     HYDE_MAX_TOKENS,
     HYDE_TEMPERATURE,
     HYDE_FORCE_NO_THINKING,
@@ -15,7 +14,6 @@ from rag_lab.config import (
     HYDE_USE_FOR_DENSE,
     HYDE_USE_FOR_BM25,
     HYDE_USE_FOR_SPARSE,
-    QUERY_REWRITING_ENABLED,
     QUERY_REWRITING_MAX_TOKENS,
     QUERY_REWRITING_TEMPERATURE,
     QUERY_REWRITING_TIMEOUT_SECONDS,
@@ -29,12 +27,20 @@ from rag_lab.retrieval.query_rewriter import rewrite_query
 logger = logging.getLogger("rag_lab")
 
 
+class _QueryVariant(TypedDict):
+    text: str
+    type: str
+    use_for_dense: NotRequired[bool]
+    use_for_bm25: NotRequired[bool]
+    use_for_sparse: NotRequired[bool]
+
+
 def process_query(
     query: str,
     use_hyde: bool = False,
     use_rewriting: bool = False,
     top_k: int = 20,
-) -> List[dict]:
+) -> list[_QueryVariant]:
     """Process a user query for retrieval.
 
     Args:
@@ -44,7 +50,7 @@ def process_query(
         top_k: Number of results to retrieve.
 
     Returns:
-        List of query dicts with 'text', 'dense', 'sparse' keys.
+        Query variants with text and type, plus optional retrieval flags.
     """
     # Step 1: Query rewriting (if enabled)
     if use_rewriting:
@@ -61,19 +67,21 @@ def process_query(
             ),
         )
 
-    queries = [{"text": query, "type": "original"}]
+    queries: list[_QueryVariant] = [{"text": query, "type": "original"}]
 
     # Step 2: HyDE (if enabled, operates on the potentially rewritten query)
     if use_hyde:
         hypothetical = _generate_hypothetical_answer(query)
         if hypothetical and hypothetical != query:
-            queries.append({
-                "text": hypothetical,
-                "type": "hyde",
-                "use_for_dense": HYDE_USE_FOR_DENSE,
-                "use_for_bm25": HYDE_USE_FOR_BM25,
-                "use_for_sparse": HYDE_USE_FOR_SPARSE,
-            })
+            queries.append(
+                {
+                    "text": hypothetical,
+                    "type": "hyde",
+                    "use_for_dense": HYDE_USE_FOR_DENSE,
+                    "use_for_bm25": HYDE_USE_FOR_BM25,
+                    "use_for_sparse": HYDE_USE_FOR_SPARSE,
+                }
+            )
 
     # Step 3: Query expansion variants (disabled by default — see A/B results in v1.11)
     if QUERY_VARIANT_STOPWORD_ENABLED:
@@ -138,8 +146,9 @@ def _generate_hypothetical_answer(query: str) -> str:
         if hypothetical:
             n_tokens = _count_tokens(hypothetical)
             logger.info(
-                "HyDE: hypothesis generated (%d tokens) for query: \"%s...\"",
-                n_tokens, query[:60],
+                'HyDE: hypothesis generated (%d tokens) for query: "%s..."',
+                n_tokens,
+                query[:60],
             )
             return hypothetical
         else:
@@ -151,22 +160,78 @@ def _generate_hypothetical_answer(query: str) -> str:
         return query
 
 
-_STOP_WORDS = frozenset({
-    # English
-    "what", "is", "the", "of", "in", "on", "about", "how", "which",
-    "are", "was", "were", "do", "does", "did", "a", "an", "and", "or",
-    "to", "for", "with", "by", "from", "at", "that", "this", "it",
-    # Spanish
-    "qué", "cuál", "cuáles", "cómo", "dónde", "cuando", "cuándo",
-    "quién", "quiénes", "por", "para", "una", "uno", "un", "los",
-    "las", "del", "con", "que", "se", "en", "el", "la", "es", "son",
-    "de", "al", "como", "este", "esta", "estos", "estas",
-    # Punctuation-like
-    "¿", "?",
-})
+_STOP_WORDS = frozenset(
+    {
+        # English
+        "what",
+        "is",
+        "the",
+        "of",
+        "in",
+        "on",
+        "about",
+        "how",
+        "which",
+        "are",
+        "was",
+        "were",
+        "do",
+        "does",
+        "did",
+        "a",
+        "an",
+        "and",
+        "or",
+        "to",
+        "for",
+        "with",
+        "by",
+        "from",
+        "at",
+        "that",
+        "this",
+        "it",
+        # Spanish
+        "qué",
+        "cuál",
+        "cuáles",
+        "cómo",
+        "dónde",
+        "cuando",
+        "cuándo",
+        "quién",
+        "quiénes",
+        "por",
+        "para",
+        "una",
+        "uno",
+        "un",
+        "los",
+        "las",
+        "del",
+        "con",
+        "que",
+        "se",
+        "en",
+        "el",
+        "la",
+        "es",
+        "son",
+        "de",
+        "al",
+        "como",
+        "este",
+        "esta",
+        "estos",
+        "estas",
+        # Punctuation-like
+        "¿",
+        "?",
+    }
+)
 
 
-def _filtered_terms(query: str) -> list:
+def _filtered_terms(query: str) -> list[str]:
     """Return query words that are not stop words, lowercased, stripped of punctuation."""
     words = query.lower().replace("¿", "").replace("?", "").split()
     stripped = [w.strip("'\"(),.:;") for w in words]
@@ -193,7 +258,7 @@ def _generate_last_terms_variant(query: str) -> str:
     filtered = _filtered_terms(query)
     if not filtered:
         return query
-    return " ".join(filtered[max(0, len(filtered) - 5):])
+    return " ".join(filtered[max(0, len(filtered) - 5) :])
 
 
 def _generate_query_variant(query: str, variant_idx: int) -> str:

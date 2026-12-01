@@ -56,7 +56,7 @@ def is_abstention(answer: str, trust_score: float | None = None) -> bool:
 
 # Matches: [[N] Fuente: doc_id | Sección: heading | Líneas: X-Y]
 # The outer brackets delimit the whole annotation; [N] is the citation number.
-_INLINE_CITATION_RE = re.compile(r'\[\[\d+\][^\]]*\]')
+_INLINE_CITATION_RE = re.compile(r"\[\[\d+\][^\]]*\]")
 
 
 def strip_inline_citations_for_eval(text: str) -> str:

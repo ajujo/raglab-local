@@ -5,11 +5,9 @@ sin inventar información ni contradecir las fuentes.
 """
 
 import logging
-import re
 from dataclasses import dataclass
 from typing import Callable, List
 
-from rag_lab.generation.llm_client import generate_response
 from rag_lab.exceptions import LLMContextOverflowError
 
 logger = logging.getLogger("rag_lab")
@@ -44,11 +42,11 @@ class ConsistencyResult:
     has_contradictions: bool
     has_hallucinations: bool
     details: str
-    score: float          # 1.0 OK | 0.5 problemas menores | 0.0 alucinaciones
-    parse_success: bool   # False si se agotaron los reintentos
+    score: float  # 1.0 OK | 0.5 problemas menores | 0.0 alucinaciones
+    parse_success: bool  # False si se agotaron los reintentos
 
 
-def _parse_response(raw: str) -> dict | None:
+def _parse_response(raw: str) -> dict[str, str] | None:
     """
     Parsea el formato clave:valor simple.
     Devuelve None si algún campo obligatorio falta o no es SÍ/NO.
@@ -78,7 +76,7 @@ def _normalize(value: str) -> bool:
     return value.upper() in {"SÍ", "SI"}
 
 
-def _compute_score(parsed: dict) -> float:
+def _compute_score(parsed: dict[str, str]) -> float:
     if _normalize(parsed["HALLUCINATIONS"]):
         return 0.0
     if _normalize(parsed["UNSUPPORTED"]) or _normalize(parsed["CONTRADICTIONS"]):
@@ -106,10 +104,7 @@ def run_consistency_check(
         ConsistencyResult con score y parse_success.
     """
     # Construir el bloque de chunks para el prompt
-    chunks_text = "\n\n".join(
-        f"[{i+1}] {chunk.get('text', '')}"
-        for i, chunk in enumerate(retrieved_chunks)
-    )
+    chunks_text = "\n\n".join(f"[{i + 1}] {chunk.get('text', '')}" for i, chunk in enumerate(retrieved_chunks))
 
     prompt = CONSISTENCY_PROMPT.format(
         chunks=chunks_text,
@@ -137,8 +132,7 @@ def run_consistency_check(
 
         except LLMContextOverflowError:
             logger.error(
-                "Consistency check: prompt exceeds the context window; "
-                "not retrying the same impossible prompt."
+                "Consistency check: prompt exceeds the context window; not retrying the same impossible prompt."
             )
             break
         except Exception as e:

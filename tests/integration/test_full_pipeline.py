@@ -7,27 +7,18 @@ These tests verify that the complete pipeline works end-to-end:
 All ML models run on CPU via conftest.py fixtures to avoid GPU OOM.
 """
 
-import json
-import os
-import tempfile
-from pathlib import Path
-
 import pytest
 from typer.testing import CliRunner
 
 from rag_lab.cli import app
-from rag_lab.config import DATA_DIR, STORAGE_DIR
 from rag_lab.ingest.cleaner import clean_document
-from rag_lab.ingest.manifest import create_manifest
 from rag_lab.chunking.splitter import chunk_document
 from rag_lab.embedding.encoder import encode_chunks
 from rag_lab.storage.vector_store import VectorStore
 from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.fts_store import FTSStore
-from rag_lab.retrieval.query_processor import process_query
 from rag_lab.retrieval.hybrid_search import hybrid_search
 from rag_lab.retrieval.reranker import rerank
-from rag_lab.generation.prompt_builder import build_prompt
 
 
 class TestFullPipeline:
@@ -46,32 +37,24 @@ class TestFullPipeline:
         storage_dir.mkdir()
 
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
 
         originals = {
             "config.DATA_DIR": config.DATA_DIR,
             "config.STORAGE_DIR": config.STORAGE_DIR,
-            "config.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+            "config.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
             "config.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
-            "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-            "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = data_dir
         config.STORAGE_DIR = storage_dir
-        config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
+        config.DOCSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
-        _ds_mod.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
-        _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
 
         yield
 
         config.DATA_DIR = originals["config.DATA_DIR"]
         config.STORAGE_DIR = originals["config.STORAGE_DIR"]
-        config.DOCDSTORE_SQLITE_PATH = originals["config.DOCDSTORE_SQLITE_PATH"]
+        config.DOCSTORE_SQLITE_PATH = originals["config.DOCSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = originals["config.VECTOR_STORE_PATH"]
-        _ds_mod.DOCDSTORE_SQLITE_PATH = originals["ds.DOCDSTORE_SQLITE_PATH"]
-        _vs_mod.VECTOR_STORE_PATH = originals["vs.VECTOR_STORE_PATH"]
 
     def test_full_ingest_pipeline(self, tmp_path, sample_text):
         """Test the complete ingestion pipeline: clean → chunk → embed → store."""
@@ -98,17 +81,17 @@ class TestFullPipeline:
 
         # Phase 3: Embedding (CPU)
         chunk_dicts = [chunk.to_dict() for chunk in chunks]
-        dense_embeddings, sparse_embeddings = encode_chunks(
-            chunk_dicts, batch_size=4, device="cpu"
-        )
+        dense_embeddings, sparse_embeddings = encode_chunks(chunk_dicts, batch_size=4, device="cpu")
         assert dense_embeddings is not None
         assert len(dense_embeddings) == len(chunks)
 
         # Phase 4: Storage
         import numpy as np
         from rag_lab.config import (
-            EMBEDDING_MODEL, EMBEDDING_MODEL_VERSION,
-            EMBEDDING_DIM, SPARSE_FORMAT_VERSION,
+            EMBEDDING_MODEL,
+            EMBEDDING_MODEL_VERSION,
+            EMBEDDING_DIM,
+            SPARSE_FORMAT_VERSION,
         )
 
         vector_store = VectorStore()
@@ -165,32 +148,24 @@ class TestCLIIntegration:
         storage_dir = tmp_path / "storage"
         storage_dir.mkdir()
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
 
         orig = {
             "c.DATA_DIR": config.DATA_DIR,
             "c.STORAGE_DIR": config.STORAGE_DIR,
-            "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+            "c.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
             "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
-            "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-            "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = tmp_path / "data"
         config.STORAGE_DIR = storage_dir
-        config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
+        config.DOCSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
-        _ds_mod.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
-        _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
 
         yield
 
         config.DATA_DIR = orig["c.DATA_DIR"]
         config.STORAGE_DIR = orig["c.STORAGE_DIR"]
-        config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
+        config.DOCSTORE_SQLITE_PATH = orig["c.DOCSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
-        _ds_mod.DOCDSTORE_SQLITE_PATH = orig["ds.DOCDSTORE_SQLITE_PATH"]
-        _vs_mod.VECTOR_STORE_PATH = orig["vs.VECTOR_STORE_PATH"]
 
     def test_ingest_cli(self, tmp_path, sample_text):
         """Test the ingest CLI command end-to-end."""
@@ -239,7 +214,7 @@ class TestEdgeCases:
         doc_path.write_text("", encoding="utf-8")
 
         with pytest.raises(Exception):
-            cleaned_path = clean_document(doc_path)
+            clean_document(doc_path)
 
     def test_document_with_only_headings(self, tmp_path):
         """Test document with only headings, no content."""

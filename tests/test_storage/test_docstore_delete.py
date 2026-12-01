@@ -1,14 +1,12 @@
 """Tests for DocStore.delete_by_doc_id() (v1.3 addition)."""
 
-import sqlite3
-import pytest
-
 from rag_lab.storage.docstore import DocStore
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_store(tmp_path) -> DocStore:
     db_path = tmp_path / "test.sqlite"
@@ -39,14 +37,17 @@ def _chunk(chunk_id: str, doc_id: str, text: str = "some text") -> dict:
 # Tests
 # ---------------------------------------------------------------------------
 
+
 class TestDeleteByDocId:
     def test_delete_by_doc_id_removes_chunks(self, tmp_path):
         ds = _make_store(tmp_path)
-        ds.add([
-            _chunk("c1", "doc1"),
-            _chunk("c2", "doc1"),
-            _chunk("c3", "doc2"),
-        ])
+        ds.add(
+            [
+                _chunk("c1", "doc1"),
+                _chunk("c2", "doc1"),
+                _chunk("c3", "doc2"),
+            ]
+        )
 
         ds.delete_by_doc_id("doc1")
 
@@ -60,31 +61,31 @@ class TestDeleteByDocId:
 
     def test_delete_by_doc_id_removes_fts5(self, tmp_path):
         ds = _make_store(tmp_path)
-        ds.add([
-            _chunk("c1", "doc_to_delete", "alpha bravo charlie"),
-            _chunk("c2", "doc_to_keep", "delta echo foxtrot"),
-        ])
+        ds.add(
+            [
+                _chunk("c1", "doc_to_delete", "alpha bravo charlie"),
+                _chunk("c2", "doc_to_keep", "delta echo foxtrot"),
+            ]
+        )
 
         ds.delete_by_doc_id("doc_to_delete")
 
-        rows = ds._conn.execute(
-            "SELECT chunk_id FROM chunks_fts WHERE doc_id = 'doc_to_delete'"
-        ).fetchall()
+        rows = ds._conn.execute("SELECT chunk_id FROM chunks_fts WHERE doc_id = 'doc_to_delete'").fetchall()
         assert rows == [], "FTS5 should have no rows for the deleted doc_id"
 
-        kept = ds._conn.execute(
-            "SELECT chunk_id FROM chunks_fts WHERE doc_id = 'doc_to_keep'"
-        ).fetchall()
+        kept = ds._conn.execute("SELECT chunk_id FROM chunks_fts WHERE doc_id = 'doc_to_keep'").fetchall()
         assert len(kept) == 1
         ds.close()
 
     def test_delete_by_doc_id_returns_count(self, tmp_path):
         ds = _make_store(tmp_path)
-        ds.add([
-            _chunk("c1", "doc1"),
-            _chunk("c2", "doc1"),
-            _chunk("c3", "doc1"),
-        ])
+        ds.add(
+            [
+                _chunk("c1", "doc1"),
+                _chunk("c2", "doc1"),
+                _chunk("c3", "doc1"),
+            ]
+        )
 
         deleted = ds.delete_by_doc_id("doc1")
         assert deleted == 3

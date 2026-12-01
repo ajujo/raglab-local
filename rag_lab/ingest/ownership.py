@@ -74,6 +74,7 @@ class Decision:
 # Value objects
 # ---------------------------------------------------------------------------
 
+
 @dataclass(frozen=True)
 class ChunkRef:
     chunk_id: str
@@ -81,8 +82,7 @@ class ChunkRef:
 
 
 Embedding = Tuple[str, str, int, int]  # name, version, dim, sparse_format_version
-Classification = Tuple[Optional[str], Optional[str], Optional[str],
-                       Optional[str], Optional[str], Tuple[str, ...]]
+Classification = Tuple[Optional[str], Optional[str], Optional[str], Optional[str], Optional[str], Tuple[str, ...]]
 
 
 @dataclass(frozen=True)
@@ -132,6 +132,7 @@ class IncomingState:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def normalize_path(path) -> str:
     if path is None:
         return ""
@@ -147,14 +148,12 @@ def text_sha256(text: Optional[str]) -> str:
 
 def canonical_chunks(chunk_dicts: Iterable[dict]) -> Tuple[ChunkRef, ...]:
     """Canonical, order-independent chunk set sorted by ``chunk_id``."""
-    refs = [ChunkRef(str(c.get("chunk_id", "")), text_sha256(c.get("text", "")))
-            for c in chunk_dicts]
+    refs = [ChunkRef(str(c.get("chunk_id", "")), text_sha256(c.get("text", ""))) for c in chunk_dicts]
     refs.sort(key=lambda r: r.chunk_id)
     return tuple(refs)
 
 
-def classification_from_fields(title, domain, source_type, language, version,
-                               tags: Iterable[str]) -> Classification:
+def classification_from_fields(title, domain, source_type, language, version, tags: Iterable[str]) -> Classification:
     return (
         title or None,
         domain or None,
@@ -167,6 +166,7 @@ def classification_from_fields(title, domain, source_type, language, version,
 
 def embedding_from_config() -> Embedding:
     from rag_lab import config
+
     return (
         str(getattr(config, "EMBEDDING_MODEL", "")),
         str(getattr(config, "EMBEDDING_MODEL_VERSION", "")),
@@ -177,9 +177,7 @@ def embedding_from_config() -> Embedding:
 
 def _table_exists(conn, name: str) -> bool:
     try:
-        return conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
-        ).fetchone() is not None
+        return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
     except sqlite3.Error:
         return False
 
@@ -199,6 +197,7 @@ def _norm_hashes(values: Iterable[Optional[str]]) -> Tuple[str, ...]:
 # Read-only adapter
 # ---------------------------------------------------------------------------
 
+
 class OwnershipStore:
     """Builds a :class:`PersistedState` snapshot from existing stores."""
 
@@ -210,20 +209,19 @@ class OwnershipStore:
 
     def _chunks(self, doc_id: str) -> Tuple[Tuple[ChunkRef, ...], Optional[Embedding], bool]:
         try:
-            rows = self.conn.execute(
-                "SELECT chunk_id, text FROM chunks WHERE doc_id=?", (doc_id,)
-            ).fetchall()
+            rows = self.conn.execute("SELECT chunk_id, text FROM chunks WHERE doc_id=?", (doc_id,)).fetchall()
         except sqlite3.Error:
             return (), None, True
-        refs = tuple(sorted(
-            (ChunkRef(str(r[0]), text_sha256(r[1])) for r in rows),
-            key=lambda r: r.chunk_id,
-        ))
+        refs = tuple(
+            sorted(
+                (ChunkRef(str(r[0]), text_sha256(r[1])) for r in rows),
+                key=lambda r: r.chunk_id,
+            )
+        )
         cols = set(_columns(self.conn, "chunks"))
         embedding = None
         incoherent = False
-        if {"embedding_model_name", "embedding_model_version",
-                "embedding_dim", "sparse_format_version"} <= cols:
+        if {"embedding_model_name", "embedding_model_version", "embedding_dim", "sparse_format_version"} <= cols:
             try:
                 vals = self.conn.execute(
                     "SELECT DISTINCT embedding_model_name, embedding_model_version, "
@@ -232,10 +230,7 @@ class OwnershipStore:
                 ).fetchall()
             except sqlite3.Error:
                 vals = []
-            normalized = {
-                (str(v[0] or ""), str(v[1] or ""), int(v[2] or 0), int(v[3] or 0))
-                for v in vals
-            }
+            normalized = {(str(v[0] or ""), str(v[1] or ""), int(v[2] or 0), int(v[3] or 0)) for v in vals}
             if len(normalized) > 1:
                 incoherent = True
             elif len(normalized) == 1:
@@ -255,9 +250,7 @@ class OwnershipStore:
         if not _table_exists(self.conn, "chunks_fts"):
             return None
         try:
-            rows = self.conn.execute(
-                "SELECT chunk_id, text FROM chunks_fts WHERE doc_id=?", (doc_id,)
-            ).fetchall()
+            rows = self.conn.execute("SELECT chunk_id, text FROM chunks_fts WHERE doc_id=?", (doc_id,)).fetchall()
         except sqlite3.Error:
             return None
         mapping = {str(r[0]): text_sha256(r[1]) for r in rows}
@@ -285,13 +278,10 @@ class OwnershipStore:
         cols = set(_columns(self.conn, "documents"))
         if "path" not in cols:
             return None
-        wanted = ["path", "content_hash", "title", "domain", "source_type",
-                  "language", "version"]
+        wanted = ["path", "content_hash", "title", "domain", "source_type", "language", "version"]
         select = ", ".join(c for c in wanted if c in cols)
         try:
-            row = self.conn.execute(
-                f"SELECT {select} FROM documents WHERE doc_id=?", (doc_id,)
-            ).fetchone()
+            row = self.conn.execute(f"SELECT {select} FROM documents WHERE doc_id=?", (doc_id,)).fetchone()
         except sqlite3.Error:
             return None
         if row is None:
@@ -318,13 +308,12 @@ class OwnershipStore:
         try:
             if run_id is None:
                 rows = self.conn.execute(
-                    "SELECT content_hash FROM ingest_documents "
-                    "WHERE doc_id=? AND status='COMMITTED'", (doc_id,),
+                    "SELECT content_hash FROM ingest_documents WHERE doc_id=? AND status='COMMITTED'",
+                    (doc_id,),
                 ).fetchall()
             else:
                 rows = self.conn.execute(
-                    "SELECT content_hash FROM ingest_documents "
-                    "WHERE doc_id=? AND run_id=? AND status='COMMITTED'",
+                    "SELECT content_hash FROM ingest_documents WHERE doc_id=? AND run_id=? AND status='COMMITTED'",
                     (doc_id, run_id),
                 ).fetchall()
         except sqlite3.Error:
@@ -336,8 +325,8 @@ class OwnershipStore:
             return False
         try:
             row = self.conn.execute(
-                "SELECT 1 FROM version_ops WHERE doc_id=? AND state IN "
-                "('WRITING','COMMITTING','RESTORING') LIMIT 1", (doc_id,),
+                "SELECT 1 FROM version_ops WHERE doc_id=? AND state IN ('WRITING','COMMITTING','RESTORING') LIMIT 1",
+                (doc_id,),
             ).fetchone()
         except sqlite3.Error:
             return False
@@ -354,7 +343,7 @@ class OwnershipStore:
             fts_matches = not chunks
         else:
             fts_map, fts_count = fts
-            fts_matches = (fts_map == expected and fts_count == len(chunks))
+            fts_matches = fts_map == expected and fts_count == len(chunks)
         chroma_verifiable, chroma_matches = self._chroma(doc_id, chunks)
 
         doc = self._documents(doc_id)
@@ -362,8 +351,12 @@ class OwnershipStore:
         has_documents = doc is not None
         if doc is not None:
             classification = classification_from_fields(
-                doc.get("title"), doc.get("domain"), doc.get("source_type"),
-                doc.get("language"), doc.get("version"), tags,
+                doc.get("title"),
+                doc.get("domain"),
+                doc.get("source_type"),
+                doc.get("language"),
+                doc.get("version"),
+                tags,
             )
         else:
             classification = (None, None, None, None, None, ())
@@ -463,60 +456,58 @@ class OwnershipStore:
 # Pure decision
 # ---------------------------------------------------------------------------
 
-def decide(state: PersistedState, incoming: IncomingState, *,
-           force: bool = False) -> Decision:
+
+def decide(state: PersistedState, incoming: IncomingState, *, force: bool = False) -> Decision:
     """Return the authorization decision.  No I/O, no mutation."""
     # A pending journal operation means the confirmed state is not settled.
     if state.pending_ops:
-        return Decision(DecisionKind.DENY_INCOHERENT,
-                        "pending version operation; recovery required")
+        return Decision(DecisionKind.DENY_INCOHERENT, "pending version operation; recovery required")
 
-    same_path = bool(state.owner_path) and (
-        normalize_path(state.owner_path) == normalize_path(incoming.origin_path))
+    same_path = bool(state.owner_path) and (normalize_path(state.owner_path) == normalize_path(incoming.origin_path))
 
     if state.has_version:
         if not state.owner_run_status or state.owner_run_status != "COMMITTED":
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "active run is not a COMMITTED run")
+            return Decision(DecisionKind.DENY_INCOHERENT, "active run is not a COMMITTED run")
         if not state.hash_column_available:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "confirmed content-hash column unavailable")
+            return Decision(DecisionKind.DENY_INCOHERENT, "confirmed content-hash column unavailable")
         # Two persisted hashes describing the same confirmed version cannot
         # disagree.  This holds even when there are no batch rows to corrobo-
         # rate against (the ``retry`` route creates a version and metadata
         # without any ``ingest_documents`` row).  (P0C-SOL61-R2-F1)
-        if state.active_content_hash and state.documents_content_hash and \
-                state.active_content_hash != state.documents_content_hash:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "documents hash disagrees with the active version hash")
+        if (
+            state.active_content_hash
+            and state.documents_content_hash
+            and state.active_content_hash != state.documents_content_hash
+        ):
+            return Decision(DecisionKind.DENY_INCOHERENT, "documents hash disagrees with the active version hash")
         if len(set(state.committed_hashes)) > 1:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "contradictory COMMITTED hashes in the active run")
-        if state.active_content_hash and state.committed_hashes and \
-                state.active_content_hash not in state.committed_hashes:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "active version hash is not corroborated")
-        if state.documents_path and state.owner_path and \
-                normalize_path(state.documents_path) != normalize_path(state.owner_path):
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "documents.path disagrees with the active run path")
-        if state.documents_content_hash and state.committed_hashes and \
-                state.documents_content_hash not in state.committed_hashes:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "documents hash is not corroborated")
+            return Decision(DecisionKind.DENY_INCOHERENT, "contradictory COMMITTED hashes in the active run")
+        if (
+            state.active_content_hash
+            and state.committed_hashes
+            and state.active_content_hash not in state.committed_hashes
+        ):
+            return Decision(DecisionKind.DENY_INCOHERENT, "active version hash is not corroborated")
+        if (
+            state.documents_path
+            and state.owner_path
+            and normalize_path(state.documents_path) != normalize_path(state.owner_path)
+        ):
+            return Decision(DecisionKind.DENY_INCOHERENT, "documents.path disagrees with the active run path")
+        if (
+            state.documents_content_hash
+            and state.committed_hashes
+            and state.documents_content_hash not in state.committed_hashes
+        ):
+            return Decision(DecisionKind.DENY_INCOHERENT, "documents hash is not corroborated")
         if state.embedding_incoherent:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "incoherent embedding metadata across chunks")
+            return Decision(DecisionKind.DENY_INCOHERENT, "incoherent embedding metadata across chunks")
         if not state.chroma_verifiable:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "SQL/Chroma consistency is not verifiable")
+            return Decision(DecisionKind.DENY_INCOHERENT, "SQL/Chroma consistency is not verifiable")
         if not state.chroma_matches or not state.fts_matches:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "SQL/FTS/Chroma representations disagree")
-        if state.chunk_ids_version and \
-                set(state.chunk_ids_version) != {c.chunk_id for c in state.chunks}:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "document_versions.chunk_ids disagrees with chunks")
+            return Decision(DecisionKind.DENY_INCOHERENT, "SQL/FTS/Chroma representations disagree")
+        if state.chunk_ids_version and set(state.chunk_ids_version) != {c.chunk_id for c in state.chunks}:
+            return Decision(DecisionKind.DENY_INCOHERENT, "document_versions.chunk_ids disagrees with chunks")
 
         representation_equal = state.chunks == incoming.chunks
         embedding_equal = (state.embedding is None) or (state.embedding == incoming.embedding)
@@ -525,21 +516,35 @@ def decide(state: PersistedState, incoming: IncomingState, *,
 
         if same_path:
             if representation_equal and pipeline_equal and not force:
-                return Decision(DecisionKind.NOOP_OWNER,
-                                "owner re-ingest with identical persisted result",
-                                state.owner_path, state.generation, state.active_run_id)
-            return Decision(DecisionKind.REPLACE,
-                            "owner update (content/embedding/classification changed)",
-                            state.owner_path, state.generation, state.active_run_id)
+                return Decision(
+                    DecisionKind.NOOP_OWNER,
+                    "owner re-ingest with identical persisted result",
+                    state.owner_path,
+                    state.generation,
+                    state.active_run_id,
+                )
+            return Decision(
+                DecisionKind.REPLACE,
+                "owner update (content/embedding/classification changed)",
+                state.owner_path,
+                state.generation,
+                state.active_run_id,
+            )
         if representation_equal and pipeline_equal:
-            return Decision(DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE,
-                            "exact persisted equivalence from another path; "
-                            "no ownership change",
-                            state.owner_path, state.generation, state.active_run_id)
-        return Decision(DecisionKind.DENY_NOT_OWNER,
-                        f"doc_id {incoming.doc_id!r} is owned by "
-                        f"{state.owner_path!r}; different path with different content",
-                        state.owner_path, state.generation, state.active_run_id)
+            return Decision(
+                DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE,
+                "exact persisted equivalence from another path; no ownership change",
+                state.owner_path,
+                state.generation,
+                state.active_run_id,
+            )
+        return Decision(
+            DecisionKind.DENY_NOT_OWNER,
+            f"doc_id {incoming.doc_id!r} is owned by {state.owner_path!r}; different path with different content",
+            state.owner_path,
+            state.generation,
+            state.active_run_id,
+        )
 
     # No confirmed version: legacy or a genuinely new document.
     if not state.has_any_chunks and not state.has_documents:
@@ -548,74 +553,95 @@ def decide(state: PersistedState, incoming: IncomingState, *,
         # coherence cannot be verified) make the state incoherent instead of
         # authorizing a CREATE over it.  (P0C-SOL61-R2-F2)
         if not state.fts_matches:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "FTS index disagrees with persisted chunks")
+            return Decision(DecisionKind.DENY_INCOHERENT, "FTS index disagrees with persisted chunks")
         if not state.chroma_verifiable:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "SQL/Chroma consistency is not verifiable")
+            return Decision(DecisionKind.DENY_INCOHERENT, "SQL/Chroma consistency is not verifiable")
         if not state.chroma_matches:
-            return Decision(DecisionKind.DENY_INCOHERENT,
-                            "Chroma index disagrees with persisted chunks")
+            return Decision(DecisionKind.DENY_INCOHERENT, "Chroma index disagrees with persisted chunks")
         return Decision(DecisionKind.CREATE, "new document")
 
     if not state.owner_path:
-        return Decision(DecisionKind.DENY_INSUFFICIENT_EVIDENCE,
-                        "persisted data without a provable owner")
+        return Decision(DecisionKind.DENY_INSUFFICIENT_EVIDENCE, "persisted data without a provable owner")
     if len(set(state.committed_hashes)) > 1:
-        return Decision(DecisionKind.DENY_INCOHERENT,
-                        "contradictory COMMITTED hashes in the legacy owner run")
-    if state.documents_path and state.owner_path and \
-            normalize_path(state.documents_path) != normalize_path(state.owner_path):
-        return Decision(DecisionKind.DENY_INCOHERENT,
-                        "documents.path disagrees with the legacy owner run")
+        return Decision(DecisionKind.DENY_INCOHERENT, "contradictory COMMITTED hashes in the legacy owner run")
+    if (
+        state.documents_path
+        and state.owner_path
+        and normalize_path(state.documents_path) != normalize_path(state.owner_path)
+    ):
+        return Decision(DecisionKind.DENY_INCOHERENT, "documents.path disagrees with the legacy owner run")
     # CLOSURE-F1: the documentary hash must be corroborated by the confirmed
     # legacy owner run.  Uniform batch hashes alone are not enough: a documents
     # row that contradicts them means the persisted evidence disagrees with
     # itself, and publishing over it would hide the contradiction instead of
     # rejecting it (same class of defect as R2-F1, without a version row).
-    if state.documents_content_hash and state.committed_hashes and \
-            state.documents_content_hash not in state.committed_hashes:
-        return Decision(DecisionKind.DENY_INCOHERENT,
-                        "legacy documents hash is not corroborated by the "
-                        "COMMITTED owner run")
+    if (
+        state.documents_content_hash
+        and state.committed_hashes
+        and state.documents_content_hash not in state.committed_hashes
+    ):
+        return Decision(
+            DecisionKind.DENY_INCOHERENT, "legacy documents hash is not corroborated by the COMMITTED owner run"
+        )
     if state.embedding_incoherent:
-        return Decision(DecisionKind.DENY_INCOHERENT,
-                        "incoherent embedding metadata across chunks")
+        return Decision(DecisionKind.DENY_INCOHERENT, "incoherent embedding metadata across chunks")
     if not state.chroma_verifiable or not state.chroma_matches or not state.fts_matches:
-        return Decision(DecisionKind.DENY_INCOHERENT,
-                        "SQL/FTS/Chroma representations disagree")
+        return Decision(DecisionKind.DENY_INCOHERENT, "SQL/FTS/Chroma representations disagree")
 
     representation_equal = state.chunks == incoming.chunks
     embedding_equal = (state.embedding is None) or (state.embedding == incoming.embedding)
-    classification_equal = (not state.has_documents) or (
-        state.classification == incoming.classification)
+    classification_equal = (not state.has_documents) or (state.classification == incoming.classification)
     if same_path:
         # The owner is confirmed by the COMMITTED run path; the owner may
         # replace content even when the pre-image has no exact representation.
         if representation_equal and embedding_equal and classification_equal:
-            return Decision(DecisionKind.NOOP_OWNER,
-                            "legacy owner re-ingest with identical persisted result",
-                            state.owner_path, state.generation, state.active_run_id)
-        return Decision(DecisionKind.REPLACE,
-                        "legacy owner update (content/embedding/classification changed)",
-                        state.owner_path, state.generation, state.active_run_id)
+            return Decision(
+                DecisionKind.NOOP_OWNER,
+                "legacy owner re-ingest with identical persisted result",
+                state.owner_path,
+                state.generation,
+                state.active_run_id,
+            )
+        return Decision(
+            DecisionKind.REPLACE,
+            "legacy owner update (content/embedding/classification changed)",
+            state.owner_path,
+            state.generation,
+            state.active_run_id,
+        )
     if representation_equal and embedding_equal and classification_equal:
-        return Decision(DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE,
-                        "legacy exact persisted equivalence from another path; "
-                        "no ownership change",
-                        state.owner_path, state.generation, state.active_run_id)
-    return Decision(DecisionKind.DENY_INSUFFICIENT_EVIDENCE,
-                    "legacy representation differs and ownership cannot be proven",
-                    state.owner_path, state.generation, state.active_run_id)
+        return Decision(
+            DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE,
+            "legacy exact persisted equivalence from another path; no ownership change",
+            state.owner_path,
+            state.generation,
+            state.active_run_id,
+        )
+    return Decision(
+        DecisionKind.DENY_INSUFFICIENT_EVIDENCE,
+        "legacy representation differs and ownership cannot be proven",
+        state.owner_path,
+        state.generation,
+        state.active_run_id,
+    )
 
 
 # ---------------------------------------------------------------------------
 # Convenience façade for the ingest pipeline
 # ---------------------------------------------------------------------------
 
-def evaluate(conn, vector_store, *, doc_id: str, origin_path, content_hash: str,
-             chunk_dicts: Sequence[dict], classification: Classification,
-             force: bool = False) -> Decision:
+
+def evaluate(
+    conn,
+    vector_store,
+    *,
+    doc_id: str,
+    origin_path,
+    content_hash: str,
+    chunk_dicts: Sequence[dict],
+    classification: Classification,
+    force: bool = False,
+) -> Decision:
     incoming = IncomingState(
         doc_id=doc_id,
         origin_path=str(origin_path),

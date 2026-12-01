@@ -4,16 +4,21 @@ Provides methods to store and retrieve dense embeddings using ChromaDB
 with HNSW and cosine similarity.
 """
 
+from __future__ import annotations
+
 import logging
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Union, cast
 
 import numpy as np
 
+if TYPE_CHECKING:
+    from chromadb.api import ClientAPI
+    from chromadb.api.models.Collection import Collection
+    from chromadb.api.types import Metadata, Where
+
+from rag_lab import config
 from rag_lab.config import (
-    EMBEDDING_MODEL,
-    STORAGE_DIR,
-    VECTOR_STORE_PATH,
     VECTOR_HNSW_SPACE,
     VECTOR_HNSW_M,
     VECTOR_HNSW_CONSTRUCTION_EF,
@@ -49,8 +54,18 @@ class VectorStore:
             storage_path: Path to store ChromaDB data.
         """
         self.collection_name = collection_name
-        self.storage_path = storage_path or VECTOR_STORE_PATH
-        self._collection = None
+        self.storage_path = storage_path or config.get_vector_store_path()
+        self._client: Optional[ClientAPI] = None
+        self._collection: Optional[Collection] = None
+
+    def _ensure_collection(self) -> Collection:
+        collection = self._collection
+        if collection is None:
+            self.initialize()
+            collection = self._collection
+        if collection is None:
+            raise RuntimeError("VectorStore collection is unavailable")
+        return collection
 
     def _hnsw_creation_metadata(self) -> dict:
         """Return the HNSW metadata dict for collection creation."""
@@ -61,7 +76,7 @@ class VectorStore:
             _HNSW_META_SEARCH_EF: VECTOR_HNSW_SEARCH_EF,
         }
 
-    def _hnsw_effective_params(self, collection) -> dict:
+    def _hnsw_effective_params(self, collection: Collection) -> dict:
         """Return the actual build-time HNSW params for an existing collection.
 
         Reads from collection.configuration_json (the authoritative source written
@@ -152,28 +167,30 @@ class VectorStore:
         """
         try:
             import chromadb
-            self._client = chromadb.PersistentClient(
+            client = chromadb.PersistentClient(
                 path=str(self.storage_path)
             )
+            self._client = client
 
-            existing_names = [c.name for c in self._client.list_collections()]
+            existing_names = [c.name for c in client.list_collections()]
 
             if self.collection_name in existing_names:
-                self._collection = self._client.get_collection(
+                collection = client.get_collection(
                     name=self.collection_name
                 )
-                effective = self._hnsw_effective_params(self._collection)
+                effective = self._hnsw_effective_params(collection)
                 self._check_hnsw_mismatch(effective)
             else:
-                self._collection = self._client.create_collection(
+                collection = client.create_collection(
                     name=self.collection_name,
                     metadata=self._hnsw_creation_metadata(),
                 )
+            self._collection = collection
 
             logger.info(
                 "Initialized ChromaDB collection: %s (%d vectors, M=%d, ef_c=%d, ef_s=%d, space=%s)",
                 self.collection_name,
-                self._collection.count(),
+                collection.count(),
                 VECTOR_HNSW_M,
                 VECTOR_HNSW_CONSTRUCTION_EF,
                 VECTOR_HNSW_SEARCH_EF,
@@ -199,18 +216,20 @@ class VectorStore:
             documents: List of original text documents.
             metadatas: Optional list of metadata dicts.
         """
-        if self._collection is None:
-            self.initialize()
-
-        kwargs = {
-            "ids": ids,
-            "embeddings": embeddings.tolist(),
-            "documents": documents,
-        }
+        collection = self._ensure_collection()
         if metadatas:
-            kwargs["metadatas"] = metadatas
-            
-        self._collection.upsert(**kwargs)
+            collection.upsert(
+                ids=ids,
+                embeddings=embeddings.tolist(),
+                documents=documents,
+                metadatas=cast("List[Metadata]", metadatas),
+            )
+        else:
+            collection.upsert(
+                ids=ids,
+                embeddings=embeddings.tolist(),
+                documents=documents,
+            )
         logger.info(f"Added {len(ids)} vectors to {self.collection_name}")
 
     def get_by_doc_id(self, doc_id: str) -> dict:
@@ -219,10 +238,9 @@ class VectorStore:
         Used by document versioning to snapshot the previous version so it can
         be restored if a replacement fails (RAG-01).
         """
-        if self._collection is None:
-            self.initialize()
-        result = self._collection.get(
-            where={"doc_id": {"$eq": doc_id}},
+        collection = self._ensure_collection()
+        result = collection.get(
+            where=cast("Where", {"doc_id": {"$eq": doc_id}}),
             include=["embeddings", "documents", "metadatas"],
         )
         return {
@@ -236,28 +254,26 @@ class VectorStore:
         """Delete specific vector ids. Returns the number requested."""
         if not ids:
             return 0
-        if self._collection is None:
-            self.initialize()
-        self._collection.delete(ids=list(ids))
+        collection = self._ensure_collection()
+        collection.delete(ids=list(ids))
         return len(ids)
 
     def restore_vectors(
         self,
         ids: List[str],
-        embeddings,
+        embeddings: Any,
         documents: List[str],
         metadatas: List[dict],
     ) -> None:
         """Re-insert previously snapshotted vectors (upsert semantics)."""
         if not ids:
             return
-        if self._collection is None:
-            self.initialize()
-        self._collection.upsert(
+        collection = self._ensure_collection()
+        collection.upsert(
             ids=list(ids),
             embeddings=embeddings,
             documents=list(documents),
-            metadatas=list(metadatas),
+            metadatas=cast("List[Metadata]", list(metadatas)),
         )
 
     def query(
@@ -276,11 +292,10 @@ class VectorStore:
         Returns:
             Dict with 'ids', 'distances', 'documents', 'metadatas'.
         """
-        if self._collection is None:
-            self.initialize()
+        collection = self._ensure_collection()
 
         query_2d = query_embedding.reshape(1, -1)
-        count = self._collection.count()
+        count = collection.count()
         if count == 0:
             return {
                 "ids": [],
@@ -301,45 +316,52 @@ class VectorStore:
                 "metadatas": [],
             }
 
-        where_clause = None
+        where_clause: Optional[Where] = None
         if doc_ids:
-            where_clause = {"doc_id": {"$in": doc_ids}}
+            where_clause = cast("Where", {"doc_id": {"$in": doc_ids}})
 
-        results = self._collection.query(
-            query_embeddings=query_2d.tolist(),
+        results = collection.query(
+            query_embeddings=cast(
+                "List[Union[Sequence[float], Sequence[int]]]",
+                query_2d.tolist(),
+            ),
             n_results=min(top_k, count),
             where=where_clause,
         )
 
+        distances = results["distances"]
+        documents = results["documents"]
+        metadatas = results["metadatas"]
+
         return {
             "ids": results["ids"][0],
-            "distances": results["distances"][0],
-            "documents": results["documents"][0],
-            "metadatas": results["metadatas"][0],
+            "distances": distances[0] if distances is not None else [],
+            "documents": documents[0] if documents is not None else [],
+            "metadatas": metadatas[0] if metadatas is not None else [],
         }
 
     def count(self) -> int:
         """Return the number of vectors in the store."""
-        if self._collection is None:
-            self.initialize()
-        return self._collection.count()
+        collection = self._ensure_collection()
+        return collection.count()
 
     def delete_by_doc_id(self, doc_id: str) -> int:
         """Delete all vectors for a given doc_id. Returns count deleted."""
-        if self._collection is None:
-            self.initialize()
-        result = self._collection.get(where={"doc_id": {"$eq": doc_id}}, include=[])
+        collection = self._ensure_collection()
+        result = collection.get(
+            where=cast("Where", {"doc_id": {"$eq": doc_id}}),
+            include=[],
+        )
         ids = result.get("ids", [])
         if ids:
-            self._collection.delete(ids=ids)
+            collection.delete(ids=ids)
         logger.info(f"Deleted {len(ids)} vectors for doc_id={doc_id!r}")
         return len(ids)
 
     def delete_all(self) -> None:
         """Delete all vectors from the store."""
-        if self._collection is None:
-            self.initialize()
-        all_ids = self._collection.get(include=[])["ids"]
+        collection = self._ensure_collection()
+        all_ids = collection.get(include=[])["ids"]
         if all_ids:
-            self._collection.delete(ids=all_ids)
+            collection.delete(ids=all_ids)
         logger.info(f"Deleted all vectors from {self.collection_name}")

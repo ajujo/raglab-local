@@ -1,13 +1,12 @@
 """Tests for v1.8 benchmark query format: new fields, filter_queries, backward compat."""
 
-import pytest
-
 from rag_lab.benchmark.runner import BenchmarkRunner
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_query(
     id="q001",
@@ -46,6 +45,7 @@ def _v17_query():
 # ---------------------------------------------------------------------------
 # load_queries — backward compatibility
 # ---------------------------------------------------------------------------
+
 
 class TestLoadQueriesBackwardCompat:
     def test_loads_v17_yaml(self, tmp_path):
@@ -107,6 +107,7 @@ class TestLoadQueriesBackwardCompat:
 # filter_queries
 # ---------------------------------------------------------------------------
 
+
 class TestFilterQueries:
     def _make_dataset(self):
         return [
@@ -167,6 +168,7 @@ class TestFilterQueries:
 # New fields in query dict
 # ---------------------------------------------------------------------------
 
+
 class TestQueryNewFields:
     def test_category_field_present(self):
         q = _make_query(category="technical_standard")
@@ -201,8 +203,15 @@ class TestQueryNewFields:
 # Real benchmark_queries.yaml validation
 # ---------------------------------------------------------------------------
 
+
 class TestBenchmarkQueriesYaml:
-    YAML_PATH = "data/benchmark_queries.yaml"
+    @property
+    def YAML_PATH(self):
+        # Resolve through config so the session fixture's corpus copy is used
+        # instead of the production data/ directory.
+        from rag_lab.config import DATA_DIR
+
+        return str(DATA_DIR / "benchmark_queries.yaml")
 
     def test_file_loadable(self):
         queries = BenchmarkRunner.load_queries(self.YAML_PATH)
@@ -250,10 +259,16 @@ class TestBenchmarkQueriesYaml:
         queries = BenchmarkRunner.load_queries(self.YAML_PATH)
         cats = {q.get("category") for q in queries}
         required_cats = {
-            "glossary_definition", "technical_standard", "cross_lingual_es_en",
-            "multi_chunk_same_doc", "multi_doc_synthesis", "acronym_or_exact_term",
-            "table_or_structured_reference", "negative_no_answer",
-            "ambiguity_test", "regression_known_hard",
+            "glossary_definition",
+            "technical_standard",
+            "cross_lingual_es_en",
+            "multi_chunk_same_doc",
+            "multi_doc_synthesis",
+            "acronym_or_exact_term",
+            "table_or_structured_reference",
+            "negative_no_answer",
+            "ambiguity_test",
+            "regression_known_hard",
         }
         missing = required_cats - cats
         assert not missing, f"Missing categories: {missing}"

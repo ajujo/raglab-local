@@ -329,7 +329,7 @@ La clave incluye:
 - Texto de la consulta
 - FilterSpec activo
 - Hash de la configuración relevante
-- **Corpus fingerprint:** `n_chunks:max_ingest_run_id:revision`
+- **Corpus fingerprint:** `n_chunks:runs_digest:revision`
 
 ### Invalidación
 

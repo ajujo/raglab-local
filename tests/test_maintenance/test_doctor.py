@@ -22,6 +22,7 @@ from rag_lab.doctor import (
 # CheckResult dataclass
 # ---------------------------------------------------------------------------
 
+
 class TestCheckResult:
     def test_default_fields(self):
         r = CheckResult("config", "OK")
@@ -38,6 +39,7 @@ class TestCheckResult:
 # ---------------------------------------------------------------------------
 # check_config
 # ---------------------------------------------------------------------------
+
 
 class TestCheckConfig:
     def test_ok_with_valid_config(self):
@@ -56,6 +58,7 @@ class TestCheckConfig:
 # ---------------------------------------------------------------------------
 # check_docstore
 # ---------------------------------------------------------------------------
+
 
 class TestCheckDocstore:
     def test_ok_when_chunks_exist(self):
@@ -84,6 +87,7 @@ class TestCheckDocstore:
 # ---------------------------------------------------------------------------
 # check_chromadb
 # ---------------------------------------------------------------------------
+
 
 class TestCheckChromaDB:
     def test_ok_when_vectors_exist(self):
@@ -116,11 +120,12 @@ class TestCheckChromaDB:
 # check_fts5
 # ---------------------------------------------------------------------------
 
+
 class TestCheckFts5:
     def _make_conn(self, missing: int, orphans: int):
         """Return a mock connection where:
-          - first execute() → missing count
-          - second execute() → orphan count
+        - first execute() → missing count
+        - second execute() → orphan count
         """
         responses = iter([(missing,), (orphans,)])
 
@@ -188,6 +193,7 @@ class TestCheckFts5:
 # check_sparse_coverage
 # ---------------------------------------------------------------------------
 
+
 class TestCheckSparseCoverage:
     def test_ok_at_full_coverage(self):
         mock_conn = MagicMock()
@@ -221,32 +227,47 @@ class TestCheckSparseCoverage:
 # check_reconcile
 # ---------------------------------------------------------------------------
 
+
 class TestCheckReconcile:
     def test_ok_when_consistent(self):
         clean_result = {
-            "docstore_count": 10, "chroma_count": 10,
-            "fts_count": 10, "sparse_blob_count": 10,
-            "chroma_orphans": [], "missing_from_chroma": [],
-            "duplicate_chunk_ids": [], "model_version_mismatches": [],
-            "embedding_dim_mismatches": [], "sparse_format_version_mismatches": [],
+            "docstore_count": 10,
+            "chroma_count": 10,
+            "fts_count": 10,
+            "sparse_blob_count": 10,
+            "chroma_orphans": [],
+            "missing_from_chroma": [],
+            "duplicate_chunk_ids": [],
+            "model_version_mismatches": [],
+            "embedding_dim_mismatches": [],
+            "sparse_format_version_mismatches": [],
             "repaired": False,
         }
-        with patch("rag_lab.doctor.reconcile", return_value=clean_result), \
-             patch("rag_lab.doctor._has_issues", return_value=False):
+        with (
+            patch("rag_lab.doctor.reconcile", return_value=clean_result),
+            patch("rag_lab.doctor._has_issues", return_value=False),
+        ):
             result = check_reconcile()
         assert result.status == "OK"
 
     def test_fail_when_orphans(self):
         dirty_result = {
-            "docstore_count": 10, "chroma_count": 11,
-            "fts_count": 10, "sparse_blob_count": 10,
-            "chroma_orphans": ["orphan1"], "missing_from_chroma": [],
-            "duplicate_chunk_ids": [], "model_version_mismatches": [],
-            "embedding_dim_mismatches": [], "sparse_format_version_mismatches": [],
+            "docstore_count": 10,
+            "chroma_count": 11,
+            "fts_count": 10,
+            "sparse_blob_count": 10,
+            "chroma_orphans": ["orphan1"],
+            "missing_from_chroma": [],
+            "duplicate_chunk_ids": [],
+            "model_version_mismatches": [],
+            "embedding_dim_mismatches": [],
+            "sparse_format_version_mismatches": [],
             "repaired": False,
         }
-        with patch("rag_lab.doctor.reconcile", return_value=dirty_result), \
-             patch("rag_lab.doctor._has_issues", return_value=True):
+        with (
+            patch("rag_lab.doctor.reconcile", return_value=dirty_result),
+            patch("rag_lab.doctor._has_issues", return_value=True),
+        ):
             result = check_reconcile()
         assert result.status in ("WARN", "FAIL")
 
@@ -260,18 +281,19 @@ class TestCheckReconcile:
 # check_test_query
 # ---------------------------------------------------------------------------
 
+
 class TestCheckTestQuery:
     def test_ok_when_results_returned(self):
         mock_results = [
             {"doc_id": "SDMX_Glossary", "rrf_score": 0.05, "chunk_id": "abc"},
         ]
-        with patch("rag_lab.doctor.DocStore") as MockDS, \
-             patch("rag_lab.doctor.VectorStore") as MockVS, \
-             patch("rag_lab.doctor.FTSStore") as MockFTS, \
-             patch("rag_lab.embedding.encoder.encode_chunks",
-                   return_value=([MagicMock()], {"__doctor_query__": {}})), \
-             patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=mock_results):
-
+        with (
+            patch("rag_lab.doctor.DocStore") as MockDS,
+            patch("rag_lab.doctor.VectorStore") as MockVS,
+            patch("rag_lab.doctor.FTSStore") as MockFTS,
+            patch("rag_lab.embedding.encoder.encode_chunks", return_value=([MagicMock()], {"__doctor_query__": {}})),
+            patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=mock_results),
+        ):
             MockDS.return_value = MagicMock()
             MockVS.return_value = MagicMock()
             MockFTS.return_value = MagicMock()
@@ -281,13 +303,13 @@ class TestCheckTestQuery:
         assert result.status == "OK"
 
     def test_fail_when_no_results(self):
-        with patch("rag_lab.doctor.DocStore") as MockDS, \
-             patch("rag_lab.doctor.VectorStore") as MockVS, \
-             patch("rag_lab.doctor.FTSStore") as MockFTS, \
-             patch("rag_lab.embedding.encoder.encode_chunks",
-                   return_value=([MagicMock()], {"__doctor_query__": {}})), \
-             patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=[]):
-
+        with (
+            patch("rag_lab.doctor.DocStore") as MockDS,
+            patch("rag_lab.doctor.VectorStore") as MockVS,
+            patch("rag_lab.doctor.FTSStore") as MockFTS,
+            patch("rag_lab.embedding.encoder.encode_chunks", return_value=([MagicMock()], {"__doctor_query__": {}})),
+            patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=[]),
+        ):
             MockDS.return_value = MagicMock()
             MockVS.return_value = MagicMock()
             MockFTS.return_value = MagicMock()
@@ -312,14 +334,15 @@ class TestCheckTestQuery:
                 raise RuntimeError("CUDA out of memory. Tried to allocate 200 MiB")
             return ([MagicMock()], {"__doctor_query__": {}})
 
-        with patch("rag_lab.doctor.DocStore") as MockDS, \
-             patch("rag_lab.doctor.VectorStore") as MockVS, \
-             patch("rag_lab.doctor.FTSStore") as MockFTS, \
-             patch("rag_lab.embedding.encoder.encode_chunks", side_effect=_encode_side_effect), \
-             patch("rag_lab.embedding.encoder.reset_embedding_cache"), \
-             patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=mock_results), \
-             patch("rag_lab.doctor.EMBEDDING_DEVICE", "cuda", create=True):
-
+        with (
+            patch("rag_lab.doctor.DocStore") as MockDS,
+            patch("rag_lab.doctor.VectorStore") as MockVS,
+            patch("rag_lab.doctor.FTSStore") as MockFTS,
+            patch("rag_lab.embedding.encoder.encode_chunks", side_effect=_encode_side_effect),
+            patch("rag_lab.embedding.encoder.reset_embedding_cache"),
+            patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=mock_results),
+            patch("rag_lab.doctor.EMBEDDING_DEVICE", "cuda", create=True),
+        ):
             MockDS.return_value = MagicMock()
             MockVS.return_value = MagicMock()
             MockFTS.return_value = MagicMock()
@@ -342,14 +365,15 @@ class TestCheckTestQuery:
                 raise RuntimeError("CUDA out of memory.")
             return ([MagicMock()], {"__doctor_query__": {}})
 
-        with patch("rag_lab.doctor.DocStore") as MockDS, \
-             patch("rag_lab.doctor.VectorStore") as MockVS, \
-             patch("rag_lab.doctor.FTSStore") as MockFTS, \
-             patch("rag_lab.embedding.encoder.encode_chunks", side_effect=_encode_side_effect), \
-             patch("rag_lab.embedding.encoder.reset_embedding_cache"), \
-             patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=[]), \
-             patch("rag_lab.config.EMBEDDING_DEVICE", "cuda"):
-
+        with (
+            patch("rag_lab.doctor.DocStore") as MockDS,
+            patch("rag_lab.doctor.VectorStore") as MockVS,
+            patch("rag_lab.doctor.FTSStore") as MockFTS,
+            patch("rag_lab.embedding.encoder.encode_chunks", side_effect=_encode_side_effect),
+            patch("rag_lab.embedding.encoder.reset_embedding_cache"),
+            patch("rag_lab.retrieval.hybrid_search.hybrid_search", return_value=[]),
+            patch("rag_lab.config.EMBEDDING_DEVICE", "cuda"),
+        ):
             MockDS.return_value = MagicMock()
             MockVS.return_value = MagicMock()
             MockFTS.return_value = MagicMock()
@@ -363,46 +387,55 @@ class TestCheckTestQuery:
 # doctor() orchestration
 # ---------------------------------------------------------------------------
 
+
 class TestDoctor:
     def _ok_result(self, name):
         return CheckResult(name, "OK", "all good")
 
     def test_all_ok_returns_ok(self):
-        with patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")), \
-             patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")), \
-             patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "OK")), \
-             patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")), \
-             patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")), \
-             patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")), \
-             patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")):
+        with (
+            patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")),
+            patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")),
+            patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "OK")),
+            patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")),
+            patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")),
+            patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")),
+            patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")),
+        ):
             result = doctor(quiet=True)
         assert result["overall"] == "OK"
 
     def test_one_warn_returns_warn(self):
-        with patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")), \
-             patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "WARN", "low count")), \
-             patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "OK")), \
-             patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")), \
-             patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")), \
-             patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")), \
-             patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")):
+        with (
+            patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")),
+            patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "WARN", "low count")),
+            patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "OK")),
+            patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")),
+            patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")),
+            patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")),
+            patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")),
+        ):
             result = doctor(quiet=True)
         assert result["overall"] == "WARN"
 
     def test_one_fail_returns_fail(self):
-        with patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "FAIL", "bad dim")), \
-             patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")), \
-             patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "WARN")), \
-             patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")), \
-             patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")), \
-             patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")), \
-             patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")):
+        with (
+            patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "FAIL", "bad dim")),
+            patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")),
+            patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "WARN")),
+            patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")),
+            patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")),
+            patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")),
+            patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")),
+        ):
             result = doctor(quiet=True)
         assert result["overall"] == "FAIL"
 
     def test_subset_of_checks(self):
-        with patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")), \
-             patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")):
+        with (
+            patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")),
+            patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")),
+        ):
             result = doctor(checks=["config", "docstore"], quiet=True)
         assert len(result["results"]) == 2
         assert {r.name for r in result["results"]} == {"config", "docstore"}
@@ -413,19 +446,27 @@ class TestDoctor:
 
     def test_all_checks_list_complete(self):
         assert set(ALL_CHECKS) == {
-            "config", "docstore", "chromadb", "fts5",
-            "sparse_coverage", "reconcile", "ingest_health", "test_query",
+            "config",
+            "docstore",
+            "chromadb",
+            "fts5",
+            "sparse_coverage",
+            "reconcile",
+            "ingest_health",
+            "test_query",
         }
 
     def test_quiet_suppresses_output(self, capsys):
-        with patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")), \
-             patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")), \
-             patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "OK")), \
-             patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")), \
-             patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")), \
-             patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")), \
-             patch("rag_lab.doctor.check_ingest_health", return_value=CheckResult("ingest_health", "OK")), \
-             patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")):
+        with (
+            patch("rag_lab.doctor.check_config", return_value=CheckResult("config", "OK")),
+            patch("rag_lab.doctor.check_docstore", return_value=CheckResult("docstore", "OK")),
+            patch("rag_lab.doctor.check_chromadb", return_value=CheckResult("chromadb", "OK")),
+            patch("rag_lab.doctor.check_fts5", return_value=CheckResult("fts5", "OK")),
+            patch("rag_lab.doctor.check_sparse_coverage", return_value=CheckResult("sparse_coverage", "OK")),
+            patch("rag_lab.doctor.check_reconcile", return_value=CheckResult("reconcile", "OK")),
+            patch("rag_lab.doctor.check_ingest_health", return_value=CheckResult("ingest_health", "OK")),
+            patch("rag_lab.doctor.check_test_query", return_value=CheckResult("test_query", "OK")),
+        ):
             doctor(quiet=True)
         captured = capsys.readouterr()
         assert captured.out == ""
@@ -434,6 +475,7 @@ class TestDoctor:
 # ---------------------------------------------------------------------------
 # check_ingest_health
 # ---------------------------------------------------------------------------
+
 
 class TestCheckIngestHealth:
     def test_ok_when_no_runs(self, tmp_path):

@@ -17,6 +17,7 @@ logger = logging.getLogger("rag_lab")
 
 class ConfidenceLevel(str, Enum):
     """Nivel de confianza basado en el score final."""
+
     HIGH = "HIGH"
     MEDIUM = "MEDIUM"
     LOW = "LOW"
@@ -25,6 +26,7 @@ class ConfidenceLevel(str, Enum):
 @dataclass
 class ScoreResult:
     """Resultado del scoring."""
+
     citation_score: float
     retrieval_score: float
     consistency_score: float
@@ -97,12 +99,7 @@ def calculate_score(
         coverage_score = 0.0
 
     # Score final ponderado (clipped a [0, 1])
-    raw_final = (
-        citation_score * 0.35 +
-        retrieval_score * 0.30 +
-        consistency_score * 0.25 +
-        coverage_score * 0.10
-    )
+    raw_final = citation_score * 0.35 + retrieval_score * 0.30 + consistency_score * 0.25 + coverage_score * 0.10
     final_score = min(max(raw_final, 0.0), 1.0)
 
     # Nivel de confianza

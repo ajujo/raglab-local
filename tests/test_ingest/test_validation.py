@@ -1,7 +1,8 @@
 """Tests for Markdown validation (validation.py and markdown_contract.py)."""
 
+import importlib.util
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
@@ -23,6 +24,7 @@ from rag_lab.ingest.markdown_contract import (
 # ValidationReport data structures
 # ---------------------------------------------------------------------------
 
+
 class TestValidationReport:
     def test_empty_report_is_valid(self, tmp_path):
         report = ValidationReport(path=tmp_path / "f.md")
@@ -33,10 +35,13 @@ class TestValidationReport:
 
     def test_errors_property(self, tmp_path):
         p = tmp_path / "f.md"
-        report = ValidationReport(path=p, issues=[
-            ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
-            ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
-        ])
+        report = ValidationReport(
+            path=p,
+            issues=[
+                ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
+                ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
+            ],
+        )
         assert len(report.errors) == 1
         assert len(report.warnings) == 1
         assert not report.is_valid
@@ -45,12 +50,15 @@ class TestValidationReport:
 
     def test_summary_counts(self, tmp_path):
         p = tmp_path / "f.md"
-        report = ValidationReport(path=p, issues=[
-            ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
-            ValidationIssue(ValidationSeverity.ERROR, "e2", "msg"),
-            ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
-            ValidationIssue(ValidationSeverity.INFO, "i1", "msg"),
-        ])
+        report = ValidationReport(
+            path=p,
+            issues=[
+                ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
+                ValidationIssue(ValidationSeverity.ERROR, "e2", "msg"),
+                ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
+                ValidationIssue(ValidationSeverity.INFO, "i1", "msg"),
+            ],
+        )
         summary = report.summary()
         assert "2 errors" in summary
         assert "1 warning" in summary
@@ -60,7 +68,7 @@ class TestValidationReport:
         # Real tokenizer or ~4 chars/token fallback: result must be positive
         # and proportional to length (longer text → more tokens).
         short = count_tokens_approx("hello world")
-        long  = count_tokens_approx("hello world " * 50)
+        long = count_tokens_approx("hello world " * 50)
         assert short >= 1
         assert long > short
         assert count_tokens_approx("") == 1  # min 1
@@ -69,6 +77,7 @@ class TestValidationReport:
 # ---------------------------------------------------------------------------
 # validate_markdown checks
 # ---------------------------------------------------------------------------
+
 
 class TestMarkdownValidation:
     def _write(self, tmp_path: Path, name: str, content: str) -> Path:
@@ -179,12 +188,9 @@ class TestMarkdownValidation:
         doc = self._write(tmp_path, "badfm.md", "---\ninvalid: [unclosed\n---\n# Title\n\nContent.\n")
         report = validate_markdown(doc)
         # Only fails if yaml is available
-        try:
-            import yaml
+        if importlib.util.find_spec("yaml") is not None:
             assert report.has_errors
             assert any(i.code == "frontmatter_invalid_yaml" for i in report.errors)
-        except ImportError:
-            pass  # yaml not installed; skip the check
 
     def test_valid_frontmatter_ok(self, tmp_path):
         doc = self._write(tmp_path, "fm.md", "---\ntitle: My Doc\nauthor: Test\n---\n# Title\n\nContent.\n")
@@ -206,13 +212,15 @@ class TestMarkdownValidation:
         assert "estimated_chunks_high" in warn_codes
 
     def test_no_issues_for_normal_doc(self, tmp_path):
-        content = "\n\n".join([
-            "# SDMX Reference",
-            "## Introduction",
-            "SDMX is a standard for the exchange of statistical data.",
-            "## Methods",
-            "Various methods are used in this context.",
-        ])
+        content = "\n\n".join(
+            [
+                "# SDMX Reference",
+                "## Introduction",
+                "SDMX is a standard for the exchange of statistical data.",
+                "## Methods",
+                "Various methods are used in this context.",
+            ]
+        )
         doc = self._write(tmp_path, "normal.md", content + "\n")
         report = validate_markdown(doc)
         assert not report.has_errors
@@ -221,6 +229,7 @@ class TestMarkdownValidation:
 # ---------------------------------------------------------------------------
 # CLI: docs validate
 # ---------------------------------------------------------------------------
+
 
 class TestCLIDocsValidate:
     runner = CliRunner()
@@ -261,6 +270,7 @@ class TestCLIDocsValidate:
 # Ingest validation gate
 # ---------------------------------------------------------------------------
 
+
 class TestIngestValidationGate:
     """Tests that _ingest_one blocks or passes based on validation results."""
 
@@ -270,32 +280,24 @@ class TestIngestValidationGate:
     def _isolate_stores(self, tmp_path):
         """Redirect all store paths to tmp_path."""
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
 
         storage_dir = tmp_path / "storage"
         storage_dir.mkdir()
         orig = {
             "c.DATA_DIR": config.DATA_DIR,
             "c.STORAGE_DIR": config.STORAGE_DIR,
-            "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+            "c.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
             "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
-            "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-            "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = tmp_path / "data"
         config.STORAGE_DIR = storage_dir
-        config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
+        config.DOCSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
-        _ds_mod.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
-        _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
         yield
         config.DATA_DIR = orig["c.DATA_DIR"]
         config.STORAGE_DIR = orig["c.STORAGE_DIR"]
-        config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
+        config.DOCSTORE_SQLITE_PATH = orig["c.DOCSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
-        _ds_mod.DOCDSTORE_SQLITE_PATH = orig["ds.DOCDSTORE_SQLITE_PATH"]
-        _vs_mod.VECTOR_STORE_PATH = orig["vs.VECTOR_STORE_PATH"]
 
     def test_ingest_blocks_on_error_and_writes_nothing(self, tmp_path):
         """Empty file → ERROR → no store writes, returns 0."""
@@ -327,7 +329,7 @@ class TestIngestValidationGate:
     def test_ingest_continues_on_warn_normal_mode(self, tmp_path, monkeypatch):
         """Missing H1 → WARN → ingest proceeds past the validation gate."""
         # Redirect the manifest away from production `data/` (test hygiene).
-        monkeypatch.setattr("rag_lab.ingest.manifest.DATA_DIR", tmp_path)
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
         from rag_lab.cli_ingest import _ingest_one
         from rag_lab.storage.docstore import DocStore
         from rag_lab.storage.vector_store import VectorStore
@@ -342,9 +344,9 @@ class TestIngestValidationGate:
         vs = VectorStore()
         vs.initialize()
 
-        warn_report = ValidationReport(path=doc, issues=[
-            ValidationIssue(ValidationSeverity.WARN, "missing_title", "No H1 heading found.")
-        ])
+        warn_report = ValidationReport(
+            path=doc, issues=[ValidationIssue(ValidationSeverity.WARN, "missing_title", "No H1 heading found.")]
+        )
         fake_dense = np.zeros((1, 1024), dtype=np.float32)
 
         # encode_chunks is imported locally inside _ingest_one via

@@ -1,8 +1,9 @@
 """Tests de regresión (benchmarks) para el sistema RAG.
 
-Estos tests son READ-ONLY: acceden a los stores de producción para verificar
-la calidad del retrieval contra el corpus real, pero no escriben en ellos.
-La escritura accidental queda bloqueada por el fixture guard_read_only_integration.
+Estos tests son READ-ONLY: acceden a la copia de sesión del corpus real (hecha
+por tests/conftest.py) para verificar la calidad del retrieval, pero no escriben
+en producción. La escritura accidental queda bloqueada por el fixture
+guard_read_only_integration y, sobre todo, por la guarda de hashes de sesión.
 
 Benchmarks:
 - Q1: Formatos de intercambio (SDMX-ML, SDMX-EDI, etc.)
@@ -11,7 +12,6 @@ Benchmarks:
 """
 
 import pytest
-from unittest.mock import patch, MagicMock
 from rag_lab.retrieval.hybrid_search import hybrid_search
 from rag_lab.retrieval.reranker import rerank
 from rag_lab.retrieval.query_processor import process_query
@@ -31,7 +31,7 @@ class TestBenchmarks:
 
     @pytest.fixture
     def stores(self):
-        """Abrir stores de producción en modo lectura para los tests."""
+        """Abrir los stores de la copia de sesión del corpus real (solo lectura)."""
         vector_store = VectorStore()
         doc_store = DocStore()
         fts_store = FTSStore()
@@ -91,7 +91,9 @@ class TestBenchmarks:
             system_prompt, user_prompt = build_prompt(question, unique_results[:8])
 
             # Mock de generate_response para tests
-            mock_response = f"Respuesta generada por el LLM basada en {len(unique_results)} chunks recuperados sobre: {question}"
+            mock_response = (
+                f"Respuesta generada por el LLM basada en {len(unique_results)} chunks recuperados sobre: {question}"
+            )
             return mock_response
 
         return ""

@@ -5,7 +5,6 @@ Sparse vectors now live exclusively as BLOB columns in docstore.sqlite.
 """
 
 import sqlite3
-import struct
 
 import numpy as np
 import pytest
@@ -46,10 +45,12 @@ def _conn_with_chunks(chunks: list[dict]) -> sqlite3.Connection:
 class TestLoadSparseForChunks:
     def test_loads_blobs_for_requested_ids(self):
         tokens_b, weights_b = _make_blobs({1: 0.9, 2: 0.5})
-        conn = _conn_with_chunks([
-            {"chunk_id": "c1", "tokens": tokens_b, "weights": weights_b},
-            {"chunk_id": "c2", "tokens": None, "weights": None},
-        ])
+        conn = _conn_with_chunks(
+            [
+                {"chunk_id": "c1", "tokens": tokens_b, "weights": weights_b},
+                {"chunk_id": "c2", "tokens": None, "weights": None},
+            ]
+        )
 
         result = load_sparse_for_chunks(conn, ["c1"])
         assert "c1" in result
@@ -133,23 +134,27 @@ class TestScopeGuard:
     def test_sparse_store_module_deleted(self):
         """rag_lab.storage.sparse_store must not exist."""
         import importlib
+
         with pytest.raises(ModuleNotFoundError):
             importlib.import_module("rag_lab.storage.sparse_store")
 
     def test_sparse_store_not_in_storage_init(self):
         """SparseStore must not be exported from rag_lab.storage."""
         import rag_lab.storage as storage_pkg
+
         assert not hasattr(storage_pkg, "SparseStore")
 
     def test_sparse_index_path_removed_from_config(self):
         """SPARSE_INDEX_PATH must not exist in rag_lab.config."""
         import rag_lab.config as config
+
         assert not hasattr(config, "SPARSE_INDEX_PATH")
 
     def test_hybrid_search_uses_sqlite_not_json(self):
         """hybrid_search must call load_sparse_for_chunks, not SparseStore."""
         import inspect
         import rag_lab.retrieval.hybrid_search as hs
+
         src = inspect.getsource(hs)
         assert "load_sparse_for_chunks" in src
         assert "SparseStore" not in src
@@ -158,4 +163,5 @@ class TestScopeGuard:
     def test_save_sparse_index_removed_from_encoder(self):
         """save_sparse_index() must not exist in rag_lab.embedding.encoder."""
         import rag_lab.embedding.encoder as enc
+
         assert not hasattr(enc, "save_sparse_index")

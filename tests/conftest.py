@@ -10,7 +10,13 @@ Usage:
     pytest tests/ -v
 """
 
+import hashlib
 import os
+import shutil
+import sqlite3
+import tempfile
+from pathlib import Path
+
 import pytest
 
 # Hide GPU entirely during tests to prevent any GPU memory allocation
@@ -24,13 +30,14 @@ def pytest_configure(config):
     )
     config.addinivalue_line(
         "markers",
-        "integration: mark test as an integration test that may access production stores (read-only)",
+        "integration: mark test as using the session copy of the real corpus (never production)",
     )
 
 
 def pytest_collection_modifyitems(config, items):
     """Skip llm_required tests when the LLM server is not reachable."""
     import urllib.request
+
     llm_url = os.getenv("LLM_BASE_URL", "http://localhost:8000/v1")
     try:
         urllib.request.urlopen(f"{llm_url}/models", timeout=2)
@@ -44,6 +51,7 @@ def pytest_collection_modifyitems(config, items):
             if item.get_closest_marker("llm_required"):
                 item.add_marker(skip_marker)
 
+
 # Force CPU for all ML models in tests to avoid OOM on GPU
 os.environ["EMBEDDING_DEVICE"] = "cpu"
 os.environ["RERANKER_DEVICE"] = "cpu"
@@ -51,99 +59,211 @@ os.environ["RERANKER_DEVICE"] = "cpu"
 # Explicitly patch config just in case it was already imported
 try:
     import rag_lab.config as config
+
     config.EMBEDDING_DEVICE = "cpu"
 except ImportError:
     pass
 
 
 # ---------------------------------------------------------------------------
-# Production-store isolation (session-wide)
+# Session-wide corpus isolation + production write guard
 # ---------------------------------------------------------------------------
-# Los tests crean DocStore()/VectorStore() sin argumentos en bastantes sitios.
-# Esos constructores resuelven la ruta desde un binding de módulo capturado en
-# el import, así que apuntaban al almacén REAL de producción: la suite escribía
-# filas de ingest_runs y llegó a aplicar la migración de esquema sobre
-# storage/docstore.sqlite. Este fixture redirige esos bindings a un directorio
-# temporal de sesión antes de que ningún test construya un store.
+# Ningún test —integration incluido— trabaja sobre los stores de producción.
+# Una sola vez por sesión se hace una copia consistente del corpus real en un
+# directorio temporal y se redirigen TODOS los bindings de ruta a esa copia.
+# El marcador `integration` significa ahora "usa la copia del corpus real", no
+# "toca producción".
 #
-# Se mantiene `rag_lab.config.DATA_DIR` intacto a propósito: los tests de
-# benchmark y evaluación leen `data/benchmark_queries.yaml` y ficheros de
-# referencia. Lo que sí se redirige es la ESCRITURA del manifiesto y del
-# directorio `cleaned`, que no se leen desde producción.
+# Al final de la sesión se recalculan los sha256 de los ficheros de producción:
+# si alguno cambió, la sesión falla. Es la guarda que detecta una fuga futura
+# sin depender de que nadie compare hashes a mano.
 
-_STORE_ATTRS = (
-    ("config", "STORAGE_DIR"),
-    ("config", "DOCDSTORE_SQLITE_PATH"),
-    ("config", "VECTOR_STORE_PATH"),
-    ("config", "FEEDBACK_DB_PATH"),
-    ("docstore", "DOCDSTORE_SQLITE_PATH"),
-    ("vector_store", "VECTOR_STORE_PATH"),
-    ("manifest", "DATA_DIR"),
-    ("cleaner", "DATA_DIR"),
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+_PROD_STORAGE = _PROJECT_ROOT / "storage"
+_PROD_DATA = _PROJECT_ROOT / "data"
+
+# Ficheros de producción que la suite NUNCA debe modificar. Los cuatro primeros
+# son los exigidos por el contrato; los dos últimos son también bases/índices
+# de producción y se vigilan por el mismo motivo.
+_GUARDED_PRODUCTION_FILES = (
+    _PROD_STORAGE / "docstore.sqlite",
+    _PROD_STORAGE / "chroma_db" / "chroma.sqlite3",
+    _PROD_DATA / "query_cache.sqlite",
+    _PROD_DATA / "ingested.jsonl",
+    _PROD_STORAGE / "doc_manager.db",
+    _PROD_STORAGE / "sparse_index.json",
+)
+
+# SQLite escribe los sidecars WAL/SHM aunque la conexión principal se abra con
+# ``mode=ro``; también son estado de producción y la guarda los vigila.
+_GUARDED_SIDECAR_SUFFIXES = ("-wal", "-shm")
+
+
+def _guarded_production_paths():
+    """Ficheros principales vigilados más sus sidecars WAL/SHM."""
+    paths = []
+    for path in _GUARDED_PRODUCTION_FILES:
+        paths.append(path)
+        for suffix in _GUARDED_SIDECAR_SUFFIXES:
+            paths.append(path.with_name(path.name + suffix))
+    return tuple(paths)
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        for block in iter(lambda: fh.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _snapshot_production_hashes(paths) -> dict:
+    return {str(path): (_sha256_file(path) if path.exists() else "<missing>") for path in paths}
+
+
+def _sqlite_backup(src: Path, dst: Path) -> None:
+    """Copy a SQLite database using the backup API (never a plain file copy).
+
+    The source is **never opened** by SQLite: production is only read with
+    ``shutil.copy2`` into a throwaway staging directory, together with its
+    ``-wal``/``-shm`` sidecars when they exist, and the backup is produced from
+    those copies. Opening the original with ``mode=ro`` is not enough: SQLite
+    still opens the WAL/SHM siblings with ``O_RDWR|O_CREAT``.
+    """
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.unlink(missing_ok=True)
+
+    staging = Path(tempfile.mkdtemp(prefix="rag-lab-sqlite-snapshot-"))
+    try:
+        staged = staging / src.name
+        shutil.copy2(src, staged)
+        for suffix in _GUARDED_SIDECAR_SUFFIXES:
+            sibling = src.with_name(src.name + suffix)
+            if sibling.exists():
+                shutil.copy2(sibling, staging / sibling.name)
+
+        # Only the staged copies are opened for SQLite; they are disposable and
+        # never production.
+        src_conn = sqlite3.connect(f"file:{staged.as_posix()}?mode=ro", uri=True)
+        try:
+            dst_conn = sqlite3.connect(str(dst))
+            try:
+                src_conn.backup(dst_conn)
+            finally:
+                dst_conn.close()
+        finally:
+            src_conn.close()
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+
+
+def _copy_data_tree(src: Path, dst: Path) -> None:
+    """Copy every read fixture under data/ (cache DB handled by backup API)."""
+    ignore = shutil.ignore_patterns(
+        "query_cache.sqlite",
+        "query_cache.sqlite-wal",
+        "query_cache.sqlite-shm",
+        "*-wal",
+        "*-shm",
+    )
+    shutil.copytree(src, dst, ignore=ignore)
+    cache = src / "query_cache.sqlite"
+    if cache.exists():
+        _sqlite_backup(cache, dst / "query_cache.sqlite")
+
+
+def _copy_storage_tree(src: Path, dst: Path) -> None:
+    """Copy storage/: docstore via backup API, ChromaDB as a whole directory."""
+    dst.mkdir(parents=True, exist_ok=True)
+    for entry in src.iterdir():
+        if entry.name == "docstore.sqlite":
+            _sqlite_backup(entry, dst / entry.name)
+        elif entry.name == "chroma_db":
+            shutil.copytree(entry, dst / entry.name)
+        elif entry.name.endswith(("-wal", "-shm")):
+            continue
+        else:
+            shutil.copy2(entry, dst / entry.name)
+
+
+# (module, attribute, resolver) — resolver maps the session tmpdir to the copy.
+# Todos los módulos resuelven rutas dinámicamente vía `rag_lab.config`, por lo
+# que basta con redirigir los atributos raíz de `rag_lab.config`.
+_PATH_BINDINGS = (
+    ("rag_lab.config", "STORAGE_DIR", lambda t: t / "storage"),
+    ("rag_lab.config", "DOCSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
+    ("rag_lab.config", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
+    ("rag_lab.config", "VECTOR_STORE_PATH", lambda t: t / "storage" / "chroma_db"),
+    ("rag_lab.config", "FEEDBACK_DB_PATH", lambda t: t / "storage" / "docstore.sqlite"),
+    ("rag_lab.config", "QUERY_CACHE_PATH", lambda t: t / "data" / "query_cache.sqlite"),
+    ("rag_lab.config", "DATA_DIR", lambda t: t / "data"),
 )
 
 
-@pytest.fixture(scope="session")
-def _store_tmpdir():
-    """Directorio temporal de sesión para los stores aislados."""
-    import shutil
-    import tempfile
-    from pathlib import Path
+@pytest.fixture(scope="session", autouse=True)
+def isolate_production_stores():
+    """Run the whole session against a consistent copy of the real corpus.
 
+    Copies ``storage/docstore.sqlite`` (SQLite backup API), ``storage/chroma_db``
+    (whole directory), ``data/query_cache.sqlite`` (backup API), the rest of
+    ``data/`` (manifest, benchmark/eval read fixtures) and the remaining
+    production stores. Redirects every path binding to the copy, then verifies
+    at teardown that no production file changed.
+    """
+    import importlib
+
+    before = _snapshot_production_hashes(_guarded_production_paths())
     tmp = Path(tempfile.mkdtemp(prefix="rag-lab-tests-"))
-    (tmp / "data").mkdir()
-    (tmp / "storage").mkdir()
+    restored = []
     try:
+        _copy_data_tree(_PROD_DATA, tmp / "data")
+        _copy_storage_tree(_PROD_STORAGE, tmp / "storage")
+
+        for module_name, attr, resolve in _PATH_BINDINGS:
+            try:
+                module = importlib.import_module(module_name)
+            except (ImportError, SyntaxError):
+                # Optional/legacy modules that this interpreter cannot import
+                # are not exercised by the suite; nothing to redirect.
+                continue
+            if not hasattr(module, attr):
+                continue
+            restored.append((module, attr, getattr(module, attr)))
+            setattr(module, attr, resolve(tmp))
+
         yield tmp
     finally:
+        # Close singletons that may still hold a handle into the copy.
+        try:
+            from rag_lab.cache.query_cache import reset_cache_instance
+
+            reset_cache_instance()
+        except Exception:
+            pass
+        try:
+            from rag_lab.feedback.store import reset_feedback_store_instance
+
+            reset_feedback_store_instance()
+        except Exception:
+            pass
+
+        for module, attr, value in reversed(restored):
+            setattr(module, attr, value)
+
+        after = _snapshot_production_hashes(_guarded_production_paths())
         shutil.rmtree(tmp, ignore_errors=True)
 
-
-@pytest.fixture(autouse=True)
-def isolate_production_stores(request, _store_tmpdir):
-    """Redirige los stores por defecto y las escrituras de data/ a un tmp de sesión.
-
-    Los tests marcados ``integration`` quedan exentos: están declarados como
-    lectores deliberados del corpus real (benchmarks sobre los 610 chunks), y
-    aislarlos los dejaría sin datos. Esos tests son de solo lectura.
-    """
-    import rag_lab.config as _config
-    import rag_lab.storage.docstore as _docstore
-    import rag_lab.storage.vector_store as _vector_store
-    import rag_lab.ingest.manifest as _manifest
-    import rag_lab.ingest.cleaner as _cleaner
-
-    if request.node.get_closest_marker("integration"):
-        yield
-        return
-
-    modules = {
-        "config": _config,
-        "docstore": _docstore,
-        "vector_store": _vector_store,
-        "manifest": _manifest,
-        "cleaner": _cleaner,
-    }
-
-    tmp = _store_tmpdir
-    data_dir = tmp / "data"
-    storage_dir = tmp / "storage"
-
-    saved = {key: getattr(modules[m], key) for m, key in _STORE_ATTRS}
-
-    _config.STORAGE_DIR = storage_dir
-    _config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
-    _config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
-    _config.FEEDBACK_DB_PATH = storage_dir / "docstore.sqlite"
-    _docstore.DOCDSTORE_SQLITE_PATH = _config.DOCDSTORE_SQLITE_PATH
-    _vector_store.VECTOR_STORE_PATH = _config.VECTOR_STORE_PATH
-    _manifest.DATA_DIR = data_dir
-    _cleaner.DATA_DIR = data_dir
-    try:
-        yield tmp
-    finally:
-        for m, key in _STORE_ATTRS:
-            setattr(modules[m], key, saved[key])
+        changed = {path: (before[path], after[path]) for path in before if before[path] != after[path]}
+        if changed:
+            details = "\n".join(
+                f"  {path}\n    before: {old}\n    after:  {new}" for path, (old, new) in sorted(changed.items())
+            )
+            pytest.fail(
+                "PRODUCTION STORE MODIFIED BY TEST SUITE — isolation leak.\n"
+                "No test may write to production databases, caches or indexes:\n"
+                f"{details}",
+                pytrace=False,
+            )
 
 
 @pytest.fixture(autouse=True)
@@ -155,10 +275,12 @@ def reset_ml_caches():
     """
     # Reset embedding model cache
     from rag_lab.embedding.encoder import reset_embedding_cache
+
     reset_embedding_cache()
 
     # Reset reranker cache
     from rag_lab.retrieval.reranker import reset_reranker_cache
+
     reset_reranker_cache()
 
     yield
@@ -267,4 +389,5 @@ def test_assets_dir():
         pathlib.Path: Path to the test assets directory.
     """
     from pathlib import Path
+
     return Path(__file__).parent / "assets"

@@ -16,11 +16,11 @@ import argparse
 import logging
 import sys
 import time
+from typing import cast
 
 import numpy as np
 
 from rag_lab.config import (
-    DOCDSTORE_SQLITE_PATH,
     EMBEDDING_BATCH_SIZE,
     EMBEDDING_DEVICE,
     EMBEDDING_MODEL,
@@ -35,8 +35,8 @@ logger = logging.getLogger("rag_lab")
 
 
 def backfill_sparse(
-    device: str = None,
-    batch_size: int = None,
+    device: str | None = None,
+    batch_size: int | None = None,
     dry_run: bool = False,
 ) -> dict:
     """Backfill sparse BLOBs in-place for all chunks that lack them.
@@ -53,8 +53,7 @@ def backfill_sparse(
     batch_size = batch_size or EMBEDDING_BATCH_SIZE
 
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
+    conn = ds._ensure_open()
 
     # Find chunks without sparse BLOBs
     rows = conn.execute(
@@ -62,22 +61,22 @@ def backfill_sparse(
     ).fetchall()
 
     total_missing = len(rows)
-    print(f"\n{'─'*55}")
+    print(f"\n{'─' * 55}")
     print("Backfill sparse BLOBs")
-    print(f"{'─'*55}")
+    print(f"{'─' * 55}")
     print(f"  Device:          {device}")
     print(f"  Batch size:      {batch_size}")
     print(f"  Chunks to fill:  {total_missing}")
 
     if total_missing == 0:
         print("  ✓ All chunks already have sparse BLOBs.")
-        print(f"{'─'*55}\n")
+        print(f"{'─' * 55}\n")
         ds.close()
         return {"total_missing": 0, "processed": 0, "errors": 0}
 
     if dry_run:
         print("  (DRY RUN — no changes will be made)")
-        print(f"{'─'*55}\n")
+        print(f"{'─' * 55}\n")
         ds.close()
         return {"total_missing": total_missing, "processed": 0, "errors": 0, "dry_run": True}
 
@@ -88,10 +87,7 @@ def backfill_sparse(
 
     for batch_start in range(0, total_missing, batch_size):
         batch = rows[batch_start : batch_start + batch_size]
-        chunk_dicts = [
-            {"chunk_id": r[0], "doc_id": r[1], "text": r[2]}
-            for r in batch
-        ]
+        chunk_dicts = [{"chunk_id": r[0], "doc_id": r[1], "text": r[2]} for r in batch]
 
         try:
             _, sparse_embeddings = encode_chunks(
@@ -100,7 +96,7 @@ def backfill_sparse(
                 device=device,
             )
         except Exception as e:
-            logger.error(f"Embedding batch {batch_start}–{batch_start+len(batch)} failed: {e}")
+            logger.error(f"Embedding batch {batch_start}–{batch_start + len(batch)} failed: {e}")
             errors += len(batch)
             continue
 
@@ -109,8 +105,10 @@ def backfill_sparse(
             cid = chunk_d["chunk_id"]
             sparse = sparse_embeddings.get(cid, {})
             if sparse:
-                tokens_arr = np.array(list(sparse.keys()), dtype=np.int32)
-                weights_arr = np.array(list(sparse.values()), dtype=np.float32)
+                # The BLOB writer expects the encoder's token-to-weight mapping.
+                token_weights = cast(dict[int, float], sparse)
+                tokens_arr = np.array(list(token_weights.keys()), dtype=np.int32)
+                weights_arr = np.array(list(token_weights.values()), dtype=np.float32)
                 conn.execute(
                     "UPDATE chunks SET sparse_tokens=?, sparse_weights=?, "
                     "embedding_model_name=?, embedding_model_version=?, "
@@ -137,8 +135,7 @@ def backfill_sparse(
         rate = processed / elapsed if elapsed > 0 else 0
         pct = 100 * (batch_start + len(batch)) / total_missing
         print(
-            f"  [{pct:5.1f}%] {batch_start + len(batch)}/{total_missing}  "
-            f"{rate:.1f} chunks/s",
+            f"  [{pct:5.1f}%] {batch_start + len(batch)}/{total_missing}  {rate:.1f} chunks/s",
             end="\r",
         )
 
@@ -152,7 +149,7 @@ def backfill_sparse(
     ).fetchone()
     coverage = (with_sparse or 0) / total if total else 0.0
     print(f"  Sparse coverage after backfill: {with_sparse}/{total}  ({coverage:.1%})")
-    print(f"{'─'*55}\n")
+    print(f"{'─' * 55}\n")
 
     ds.close()
     return {

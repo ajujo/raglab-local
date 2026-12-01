@@ -7,7 +7,6 @@ by expanding acronyms, adding domain terminology, and clarifying intent.
 import logging
 from typing import Callable
 
-from rag_lab.generation.llm_client import generate_response, LLMConnectionError
 
 logger = logging.getLogger("rag_lab")
 
@@ -51,7 +50,7 @@ def rewrite_query(question: str, llm_call: Callable[[str], str]) -> str:
         rewritten = llm_call(user_prompt)
 
         if rewritten:
-            logger.info(f"QueryRewriter: \"{question}\" → \"{rewritten}\"")
+            logger.info(f'QueryRewriter: "{question}" → "{rewritten}"')
             return rewritten
         else:
             logger.warning("QueryRewriter: LLM devolvió texto vacío, usando pregunta original")

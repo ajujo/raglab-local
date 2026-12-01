@@ -61,11 +61,13 @@ def save_report_json(durations: Dict[str, float], path: str = "performance/metri
             data = json.load(f)
 
     # Append new entry
-    data.append({
-        "timestamp": datetime.now().isoformat(),
-        "phases": durations,
-        "total": sum(durations.values()),
-    })
+    data.append(
+        {
+            "timestamp": datetime.now().isoformat(),
+            "phases": durations,
+            "total": sum(durations.values()),
+        }
+    )
 
     with open(path, "w") as f:
         json.dump(data, f, indent=2)
@@ -89,11 +91,11 @@ def analyze_percentiles(path: str = "performance/metrics.json") -> Dict[str, flo
     if not data:
         return {}
 
-    totals = [entry["total"] for entry in data]
+    totals: list[float] = [entry["total"] for entry in data]
     totals.sort()
     n = len(totals)
 
-    def percentile(pct):
+    def percentile(pct: float) -> float:
         idx = int(pct / 100 * (n - 1))
         return totals[idx]
 

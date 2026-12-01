@@ -14,13 +14,15 @@ CLI
 """
 
 import json
+import logging
 import sys
 from pathlib import Path
-from typing import Optional
 
 
-_METRIC_KEYS = ["recall@5", "recall@10", "recall@30", "mrr", "ndcg@10",
-                "p50", "p95", "p99", "latency_ms"]
+logger = logging.getLogger(__name__)
+
+
+_METRIC_KEYS = ["recall@5", "recall@10", "recall@30", "mrr", "ndcg@10", "p50", "p95", "p99", "latency_ms"]
 
 
 def generate_report(result: dict, variant: str = "full") -> dict:
@@ -100,15 +102,14 @@ def format_markdown(report: dict) -> str:
     overall = report.get("overall", {})
     per_category = report.get("per_category", {})
     weak = report.get("weak_queries", [])
-    strong = report.get("strong_queries", [])
 
     lines = [
         "# Benchmark Report",
         "",
         "## Configuration",
         "",
-        f"| Field | Value |",
-        f"|-------|-------|",
+        "| Field | Value |",
+        "|-------|-------|",
         f"| Variant | `{meta.get('variant', '?')}` |",
         f"| Queries | {meta.get('n_queries', '?')} |",
         f"| top_k | {meta.get('top_k', '?')} |",
@@ -124,15 +125,20 @@ def format_markdown(report: dict) -> str:
     ]
 
     metric_labels = {
-        "recall@5": "Recall@5", "recall@10": "Recall@10", "recall@30": "Recall@30",
-        "mrr": "MRR", "ndcg@10": "nDCG@10",
-        "p50": "P50 (ms)", "p95": "P95 (ms)", "p99": "P99 (ms)",
+        "recall@5": "Recall@5",
+        "recall@10": "Recall@10",
+        "recall@30": "Recall@30",
+        "mrr": "MRR",
+        "ndcg@10": "nDCG@10",
+        "p50": "P50 (ms)",
+        "p95": "P95 (ms)",
+        "p99": "P99 (ms)",
         "latency_ms": "Mean latency (ms)",
     }
     for key, label in metric_labels.items():
         val = overall.get(key)
         if val is not None:
-            fmt = f"{val:.4f}" if key in ("recall@5","recall@10","recall@30","mrr","ndcg@10") else f"{val:.1f}"
+            fmt = f"{val:.4f}" if key in ("recall@5", "recall@10", "recall@30", "mrr", "ndcg@10") else f"{val:.1f}"
             lines.append(f"| {label} | {fmt} |")
 
     if per_category:
@@ -150,9 +156,7 @@ def format_markdown(report: dict) -> str:
             mrr_val = row.get("mrr") or 0
             ndcg = row.get("ndcg@10") or 0
             p95 = row.get("p95") or 0
-            lines.append(
-                f"| `{cat}` | {n} | {r5:.3f} | {r10:.3f} | {mrr_val:.3f} | {ndcg:.3f} | {p95:.0f} |"
-            )
+            lines.append(f"| `{cat}` | {n} | {r5:.3f} | {r10:.3f} | {mrr_val:.3f} | {ndcg:.3f} | {p95:.0f} |")
 
     if weak:
         lines += [
@@ -181,21 +185,26 @@ def format_json(report: dict) -> str:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(
-        description="Generate a structured benchmark report from a result JSON file."
-    )
+    # Keep stdout suitable for piping Markdown or JSON to another command.
+    stdout_handler = logging.StreamHandler(sys.stdout)
+    stdout_handler.addFilter(lambda record: record.levelno < logging.ERROR)
+    stderr_handler = logging.StreamHandler(sys.stderr)
+    stderr_handler.setLevel(logging.ERROR)
+    logger.setLevel(logging.INFO)
+    logger.addHandler(stdout_handler)
+    logger.addHandler(stderr_handler)
+    logger.propagate = False
+
+    parser = argparse.ArgumentParser(description="Generate a structured benchmark report from a result JSON file.")
     parser.add_argument("result_file", help="Benchmark result JSON (from BenchmarkRunner)")
-    parser.add_argument("--variant", default="full",
-                        help="Variant to report on (default: full)")
-    parser.add_argument("--output", default=None,
-                        help="Save Markdown report to this path")
-    parser.add_argument("--json", action="store_true",
-                        help="Output JSON instead of Markdown")
+    parser.add_argument("--variant", default="full", help="Variant to report on (default: full)")
+    parser.add_argument("--output", default=None, help="Save Markdown report to this path")
+    parser.add_argument("--json", action="store_true", help="Output JSON instead of Markdown")
     args = parser.parse_args()
 
     path = Path(args.result_file)
     if not path.exists():
-        print(f"Error: file not found: {path}", file=sys.stderr)
+        logger.error("Error: file not found: %s", path)
         sys.exit(1)
 
     with open(path, encoding="utf-8") as f:
@@ -204,7 +213,7 @@ if __name__ == "__main__":
     try:
         report = generate_report(result, variant=args.variant)
     except KeyError as e:
-        print(f"Error: {e}", file=sys.stderr)
+        logger.error("Error: %s", e)
         sys.exit(1)
 
     if args.json:
@@ -214,6 +223,6 @@ if __name__ == "__main__":
 
     if args.output:
         Path(args.output).write_text(output, encoding="utf-8")
-        print(f"Report written to {args.output}")
+        logger.info("Report written to %s", args.output)
     else:
-        print(output)
+        logger.info("%s", output)

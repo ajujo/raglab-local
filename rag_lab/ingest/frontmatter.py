@@ -76,6 +76,7 @@ def parse_frontmatter(text: str) -> FrontmatterData:
     frontmatter_text = "\n".join(lines[1:end_idx])
     try:
         import yaml
+
         raw = yaml.safe_load(frontmatter_text) or {}
     except Exception:
         return FrontmatterData()
@@ -106,7 +107,7 @@ def parse_frontmatter(text: str) -> FrontmatterData:
 def extract_h1_title(text: str) -> Optional[str]:
     """Return the first H1 heading from a Markdown document, or None."""
     for line in text.splitlines():
-        m = re.match(r'^#\s+(.*)', line)
+        m = re.match(r"^#\s+(.*)", line)
         if m:
             return m.group(1).strip() or None
     return None
@@ -115,6 +116,7 @@ def extract_h1_title(text: str) -> Optional[str]:
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
 
 def _str_or_none(value: Any) -> Optional[str]:
     if value is None:

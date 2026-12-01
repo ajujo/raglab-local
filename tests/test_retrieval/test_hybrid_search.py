@@ -5,7 +5,7 @@ The old two-way RRF tests (_reciprocal_rank_fusion) have moved to test_fusion.py
 
 import numpy as np
 import pytest
-from unittest.mock import Mock, MagicMock
+from unittest.mock import Mock
 
 from rag_lab.retrieval.hybrid_search import hybrid_search
 
@@ -83,7 +83,7 @@ class TestHybridSearch:
         assert len(result) > 0
 
     def test_empty_doc_ids_returns_all(self, mock_vector_store, mock_fts_store, mock_doc_store):
-        result = hybrid_search(
+        hybrid_search(
             "test",
             mock_vector_store,
             mock_doc_store,

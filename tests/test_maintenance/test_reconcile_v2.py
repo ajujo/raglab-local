@@ -2,7 +2,6 @@
 
 import json
 import pytest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from rag_lab.maintenance.reconcile import (
@@ -15,6 +14,7 @@ from rag_lab.maintenance.reconcile import (
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _make_clean_result():
     return {
@@ -35,6 +35,7 @@ def _make_clean_result():
 # ---------------------------------------------------------------------------
 # Unit tests for _has_issues
 # ---------------------------------------------------------------------------
+
 
 class TestHasIssues:
     def test_clean_returns_false(self):
@@ -75,6 +76,7 @@ class TestHasIssues:
 # Unit tests for save_report
 # ---------------------------------------------------------------------------
 
+
 class TestSaveReport:
     def test_saves_json(self, tmp_path):
         r = _make_clean_result()
@@ -106,6 +108,7 @@ class TestSaveReport:
 # Integration tests for reconcile() with a real SQLite DocStore
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def ds_with_chroma(tmp_path):
     """Creates a minimal DocStore with 2 chunks and returns (DocStore, mock_chroma_ids)."""
@@ -123,20 +126,44 @@ def ds_with_chroma(tmp_path):
         )
 
     t, w = _blob([1, 2], [0.8, 0.5])
-    ds.add([
-        {"chunk_id": "c1", "doc_id": "doc1", "text": "hello",
-         "heading_path": "", "tipo": "texto", "posicion_relativa": 0.1,
-         "n_tokens": 2, "line_start": 1, "line_end": 2,
-         "sparse_tokens": t, "sparse_weights": w,
-         "embedding_model_name": "bge", "embedding_model_version": "2024-09",
-         "embedding_dim": 1024, "sparse_format_version": 1},
-        {"chunk_id": "c2", "doc_id": "doc1", "text": "world",
-         "heading_path": "", "tipo": "texto", "posicion_relativa": 0.5,
-         "n_tokens": 2, "line_start": 3, "line_end": 4,
-         "sparse_tokens": t, "sparse_weights": w,
-         "embedding_model_name": "bge", "embedding_model_version": "2024-09",
-         "embedding_dim": 1024, "sparse_format_version": 1},
-    ])
+    ds.add(
+        [
+            {
+                "chunk_id": "c1",
+                "doc_id": "doc1",
+                "text": "hello",
+                "heading_path": "",
+                "tipo": "texto",
+                "posicion_relativa": 0.1,
+                "n_tokens": 2,
+                "line_start": 1,
+                "line_end": 2,
+                "sparse_tokens": t,
+                "sparse_weights": w,
+                "embedding_model_name": "bge",
+                "embedding_model_version": "2024-09",
+                "embedding_dim": 1024,
+                "sparse_format_version": 1,
+            },
+            {
+                "chunk_id": "c2",
+                "doc_id": "doc1",
+                "text": "world",
+                "heading_path": "",
+                "tipo": "texto",
+                "posicion_relativa": 0.5,
+                "n_tokens": 2,
+                "line_start": 3,
+                "line_end": 4,
+                "sparse_tokens": t,
+                "sparse_weights": w,
+                "embedding_model_name": "bge",
+                "embedding_model_version": "2024-09",
+                "embedding_dim": 1024,
+                "sparse_format_version": 1,
+            },
+        ]
+    )
 
     yield ds, db_path
 
@@ -147,9 +174,10 @@ class TestReconcileQuietMode:
     def test_quiet_suppresses_output(self, ds_with_chroma, capsys):
         ds, db_path = ds_with_chroma
 
-        with patch("rag_lab.maintenance.reconcile.DocStore") as MockDS, \
-             patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS:
-
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore") as MockDS,
+            patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS,
+        ):
             mock_ds_inst = MagicMock()
             mock_ds_inst._conn = ds._conn
             MockDS.return_value = mock_ds_inst
@@ -160,7 +188,7 @@ class TestReconcileQuietMode:
             mock_vs_inst._collection = mock_collection
             MockVS.return_value = mock_vs_inst
 
-            result = reconcile(quiet=True)
+            reconcile(quiet=True)
 
         captured = capsys.readouterr()
         assert captured.out == ""
@@ -168,9 +196,10 @@ class TestReconcileQuietMode:
     def test_quiet_false_prints_report(self, ds_with_chroma, capsys):
         ds, db_path = ds_with_chroma
 
-        with patch("rag_lab.maintenance.reconcile.DocStore") as MockDS, \
-             patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS:
-
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore") as MockDS,
+            patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS,
+        ):
             mock_ds_inst = MagicMock()
             mock_ds_inst._conn = ds._conn
             MockDS.return_value = mock_ds_inst
@@ -191,9 +220,10 @@ class TestReconcileOrphans:
     def test_detects_chroma_orphan(self, ds_with_chroma):
         ds, _ = ds_with_chroma
 
-        with patch("rag_lab.maintenance.reconcile.DocStore") as MockDS, \
-             patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS:
-
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore") as MockDS,
+            patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS,
+        ):
             mock_ds_inst = MagicMock()
             mock_ds_inst._conn = ds._conn
             MockDS.return_value = mock_ds_inst
@@ -213,9 +243,10 @@ class TestReconcileOrphans:
     def test_detects_missing_from_chroma(self, ds_with_chroma):
         ds, _ = ds_with_chroma
 
-        with patch("rag_lab.maintenance.reconcile.DocStore") as MockDS, \
-             patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS:
-
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore") as MockDS,
+            patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS,
+        ):
             mock_ds_inst = MagicMock()
             mock_ds_inst._conn = ds._conn
             MockDS.return_value = mock_ds_inst
@@ -235,9 +266,10 @@ class TestReconcileOrphans:
     def test_clean_state_no_issues(self, ds_with_chroma):
         ds, _ = ds_with_chroma
 
-        with patch("rag_lab.maintenance.reconcile.DocStore") as MockDS, \
-             patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS:
-
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore") as MockDS,
+            patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS,
+        ):
             mock_ds_inst = MagicMock()
             mock_ds_inst._conn = ds._conn
             MockDS.return_value = mock_ds_inst
@@ -260,9 +292,10 @@ class TestReconcileReportJson:
         ds, _ = ds_with_chroma
         out = tmp_path / "report.json"
 
-        with patch("rag_lab.maintenance.reconcile.DocStore") as MockDS, \
-             patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS:
-
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore") as MockDS,
+            patch("rag_lab.maintenance.reconcile.VectorStore") as MockVS,
+        ):
             mock_ds_inst = MagicMock()
             mock_ds_inst._conn = ds._conn
             MockDS.return_value = mock_ds_inst

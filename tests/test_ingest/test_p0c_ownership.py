@@ -6,9 +6,6 @@ the *approved* policy: an exact equivalence from another path is a NO-OP with
 no documental writes and no ownership/generation change.
 """
 
-import hashlib
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -23,13 +20,18 @@ from rag_lab.storage.vector_store import VectorStore
 
 def body(label="ORIGINAL", identity="audit-three", tags="review"):
     intro = f"---\ndoc_id: {identity}\ntitle: Independent audit\ntags: [{tags}]\n---\n\n"
-    return intro + "\n\n".join(
-        f"# Chapter {s}\n\n" + "\n".join(
-            f"Paragraph {s}-{i}: {label} " + "alpha beta gamma delta lambda epsilon theta " * 16 + "."
-            for i in range(15)
+    return (
+        intro
+        + "\n\n".join(
+            f"# Chapter {s}\n\n"
+            + "\n".join(
+                f"Paragraph {s}-{i}: {label} " + "alpha beta gamma delta lambda epsilon theta " * 16 + "."
+                for i in range(15)
+            )
+            for s in range(3)
         )
-        for s in range(3)
-    ) + "\n"
+        + "\n"
+    )
 
 
 def small_body(label="ORIGINAL", identity="audit-small", tags="review"):
@@ -45,12 +47,10 @@ def env(tmp_path, monkeypatch):
     vs.initialize()
     data = tmp_path / "data"
     data.mkdir()
-    for module in ["rag_lab.config", "rag_lab.ingest.cleaner", "rag_lab.ingest.manifest"]:
-        monkeypatch.setattr(module + ".DATA_DIR", data)
+    monkeypatch.setattr("rag_lab.config.DATA_DIR", data)
     monkeypatch.setattr(
         "rag_lab.embedding.encoder.encode_chunks",
-        lambda rows, **kw: (np.ones((len(rows), 1024), dtype=np.float32),
-                            {c["chunk_id"]: {} for c in rows}),
+        lambda rows, **kw: (np.ones((len(rows), 1024), dtype=np.float32), {c["chunk_id"]: {} for c in rows}),
     )
     a = tmp_path / "a" / "audit-three.md"
     a.parent.mkdir()
@@ -76,22 +76,26 @@ def doc_state(e, doc_id="audit-three"):
     """Hashable snapshot of DOCUMENTAL state (control tables excluded)."""
     c = e.d._conn
     vec = e.vs.get_by_doc_id(doc_id)
-    manifest = (e.data / "ingested.jsonl")
+    manifest = e.data / "ingested.jsonl"
     return {
         "chunks": rows(c, "SELECT chunk_id,text FROM chunks WHERE doc_id=?", (doc_id,)),
         "fts": rows(c, "SELECT chunk_id,text FROM chunks_fts WHERE doc_id=?", (doc_id,)),
-        "versions": rows(c, "SELECT active_run_id,generation,chunk_ids,content_hash "
-                            "FROM document_versions WHERE doc_id=?", (doc_id,)),
-        "documents": rows(c, "SELECT doc_id,path,content_hash,title,domain,source_type,"
-                             "language,version FROM documents WHERE doc_id=?", (doc_id,)),
-        "tags": rows(c, "SELECT t.name FROM document_tags dt JOIN tags t "
-                        "ON dt.tag_id=t.tag_id WHERE dt.doc_id=?", (doc_id,)),
-        "snap_chunks": rows(c, "SELECT chunk_id,text FROM version_snapshot_chunks "
-                               "WHERE doc_id=?", (doc_id,)),
-        "snap_docs": rows(c, "SELECT run_id,doc_json,tags_json,content_hash "
-                             "FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)),
-        "ops": rows(c, "SELECT id,op,run_id,state,payload_json FROM version_ops "
-                       "WHERE doc_id=?", (doc_id,)),
+        "versions": rows(
+            c, "SELECT active_run_id,generation,chunk_ids,content_hash FROM document_versions WHERE doc_id=?", (doc_id,)
+        ),
+        "documents": rows(
+            c,
+            "SELECT doc_id,path,content_hash,title,domain,source_type,language,version FROM documents WHERE doc_id=?",
+            (doc_id,),
+        ),
+        "tags": rows(
+            c, "SELECT t.name FROM document_tags dt JOIN tags t ON dt.tag_id=t.tag_id WHERE dt.doc_id=?", (doc_id,)
+        ),
+        "snap_chunks": rows(c, "SELECT chunk_id,text FROM version_snapshot_chunks WHERE doc_id=?", (doc_id,)),
+        "snap_docs": rows(
+            c, "SELECT run_id,doc_json,tags_json,content_hash FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)
+        ),
+        "ops": rows(c, "SELECT id,op,run_id,state,payload_json FROM version_ops WHERE doc_id=?", (doc_id,)),
         "vec_ids": tuple(sorted(str(i) for i in vec["ids"])),
         "vec_docs": tuple(sorted((str(i), t) for i, t in zip(vec["ids"], vec["documents"]))),
         "manifest": manifest.read_text() if manifest.exists() else None,
@@ -99,9 +103,7 @@ def doc_state(e, doc_id="audit-three"):
 
 
 def generation(e, doc_id="audit-three"):
-    row = e.d._conn.execute(
-        "SELECT generation FROM document_versions WHERE doc_id=?", (doc_id,)
-    ).fetchone()
+    row = e.d._conn.execute("SELECT generation FROM document_versions WHERE doc_id=?", (doc_id,)).fetchone()
     return row[0] if row else None
 
 
@@ -114,6 +116,7 @@ def seed(e, p=None):
 # ---------------------------------------------------------------------------
 # Core contract
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("route", ["batch", "retry"])
 def test_create_new_document(env, route):
@@ -212,15 +215,16 @@ def test_force_other_source_still_noop(env, route):
 # R3-F1..F4 / adversarial states
 # ---------------------------------------------------------------------------
 
+
 def test_contradictory_committed_hashes_denied(env):
     e = env
     seed(e)
     before = doc_state(e)
     c = e.d._conn
     run = c.execute("SELECT active_run_id FROM document_versions").fetchone()[0]
-    c.execute("UPDATE ingest_documents SET content_hash=? WHERE run_id=?",
-              (compute_md5(e.b), run))
+    c.execute("UPDATE ingest_documents SET content_hash=? WHERE run_id=?", (compute_md5(e.b), run))
     from rag_lab.ingest.transaction import IngestBatchStore, IngestDocumentStore
+
     batch = IngestBatchStore(c).create()
     row = IngestDocumentStore(c).create(batch, "audit-three", str(e.a), compute_md5(e.a))
     IngestDocumentStore(c).update(row, status="COMMITTED", run_id=run)
@@ -233,9 +237,7 @@ def test_contradictory_committed_hashes_denied(env):
 def test_mutated_active_hash_denied(env):
     e = env
     seed(e)
-    before = doc_state(e)
-    e.d._conn.execute("UPDATE document_versions SET content_hash=?",
-                      (compute_md5(e.b),))
+    e.d._conn.execute("UPDATE document_versions SET content_hash=?", (compute_md5(e.b),))
     e.d._conn.commit()
     res = ingest(e, e.b)
     assert res["committed"] == 0 and res["failed"] == 1, res
@@ -247,8 +249,7 @@ def test_concat_is_not_identity(env):
     e = env
     seed(e)
     before = doc_state(e)
-    texts = [r[0] for r in e.d._conn.execute(
-        "SELECT text FROM chunks WHERE doc_id='audit-three' ORDER BY rowid")]
+    texts = [r[0] for r in e.d._conn.execute("SELECT text FROM chunks WHERE doc_id='audit-three' ORDER BY rowid")]
     e.b.write_text("".join(texts))
     res = ingest(e, e.b)
     assert res["committed"] == 0 and res["failed"] == 1, res
@@ -291,8 +292,7 @@ def test_sql_chroma_disagreement_denied(env):
     e = env
     seed(e)
     before = doc_state(e)
-    ids = e.d._conn.execute(
-        "SELECT chunk_id FROM chunks WHERE doc_id='audit-three'").fetchall()
+    ids = e.d._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id='audit-three'").fetchall()
     e.vs.delete_ids([ids[0][0]])
     e.b.write_bytes(e.a.read_bytes())
     res = ingest(e, e.b)
@@ -307,16 +307,21 @@ def test_pending_operation_denied_by_core(env):
     seed(e)
     e.d._conn.execute(
         "INSERT INTO version_ops (doc_id, op, run_id, state, created_at, payload_json) "
-        "VALUES ('audit-three','REPLACE',NULL,'WRITING',datetime('now'),'{}')")
+        "VALUES ('audit-three','REPLACE',NULL,'WRITING',datetime('now'),'{}')"
+    )
     e.d._conn.commit()
     e.b.write_bytes(e.a.read_bytes())
     decision = ownership.evaluate(
-        e.d._conn, e.vs,
-        doc_id="audit-three", origin_path=e.b, content_hash=compute_md5(e.b),
-        chunk_dicts=[dict(chunk_id=r[0], text=r[1]) for r in e.d._conn.execute(
-            "SELECT chunk_id,text FROM chunks WHERE doc_id='audit-three'")],
-        classification=ownership.classification_from_fields(
-            "t", "d", "s", "l", "v", []),
+        e.d._conn,
+        e.vs,
+        doc_id="audit-three",
+        origin_path=e.b,
+        content_hash=compute_md5(e.b),
+        chunk_dicts=[
+            dict(chunk_id=r[0], text=r[1])
+            for r in e.d._conn.execute("SELECT chunk_id,text FROM chunks WHERE doc_id='audit-three'")
+        ],
+        classification=ownership.classification_from_fields("t", "d", "s", "l", "v", []),
         force=False,
     )
     assert decision.kind is ownership.DecisionKind.DENY_INCOHERENT
@@ -327,8 +332,11 @@ def test_failed_foreign_run_never_grants_ownership(env):
     seed(e)
     before = doc_state(e)
     c = e.d._conn
-    c.execute("INSERT INTO ingest_runs (run_id,doc_id,source_path,started_at,status) "
-              "VALUES ('failed-run','audit-three',?,datetime('now'),'FAILED')", (str(e.b),))
+    c.execute(
+        "INSERT INTO ingest_runs (run_id,doc_id,source_path,started_at,status) "
+        "VALUES ('failed-run','audit-three',?,datetime('now'),'FAILED')",
+        (str(e.b),),
+    )
     c.commit()
     res = ingest(e, e.b)
     assert res["committed"] == 0 and res["failed"] == 1, res
@@ -337,9 +345,21 @@ def test_failed_foreign_run_never_grants_ownership(env):
 
 def test_new_id_with_stale_chunks_without_evidence_denied(env):
     e = env
-    e.d.add([dict(chunk_id="orphan-1", doc_id="orphan", text="stale",
-                  heading_path="H", tipo="texto", posicion_relativa=0.0,
-                  n_tokens=1, line_start=1, line_end=2)])
+    e.d.add(
+        [
+            dict(
+                chunk_id="orphan-1",
+                doc_id="orphan",
+                text="stale",
+                heading_path="H",
+                tipo="texto",
+                posicion_relativa=0.0,
+                n_tokens=1,
+                line_start=1,
+                line_end=2,
+            )
+        ]
+    )
     e.d._conn.commit()
     orphan = e.t / "orphan" / "orphan.md"
     orphan.parent.mkdir()
@@ -352,6 +372,7 @@ def test_new_id_with_stale_chunks_without_evidence_denied(env):
 # Pipeline dimensions
 # ---------------------------------------------------------------------------
 
+
 def test_classification_change_same_chunks_is_replace(env):
     e = env
     seed(e)
@@ -360,9 +381,12 @@ def test_classification_change_same_chunks_is_replace(env):
     res = ingest(e, e.a)
     assert res["committed"] == 1 and res["skipped"] == 0, res
     assert generation(e) == gen + 1
-    tags = [r[0] for r in e.d._conn.execute(
-        "SELECT t.name FROM document_tags dt JOIN tags t ON dt.tag_id=t.tag_id "
-        "WHERE dt.doc_id='audit-three'")]
+    tags = [
+        r[0]
+        for r in e.d._conn.execute(
+            "SELECT t.name FROM document_tags dt JOIN tags t ON dt.tag_id=t.tag_id WHERE dt.doc_id='audit-three'"
+        )
+    ]
     assert "updated" in tags
 
 
@@ -396,20 +420,34 @@ def test_params_change_without_effect_is_noop(env, monkeypatch):
 # Pure core
 # ---------------------------------------------------------------------------
 
+
 def _chunk(cid, text):
     return ownership.ChunkRef(cid, ownership.text_sha256(text))
 
 
 def _state(**kw):
     base = dict(
-        doc_id="d", has_version=True, active_run_id="r", generation=2,
-        active_content_hash="h", owner_path="/a.md", owner_run_status="COMMITTED",
-        documents_path="/a.md", documents_content_hash="h", committed_hashes=("h",),
+        doc_id="d",
+        has_version=True,
+        active_run_id="r",
+        generation=2,
+        active_content_hash="h",
+        owner_path="/a.md",
+        owner_run_status="COMMITTED",
+        documents_path="/a.md",
+        documents_content_hash="h",
+        committed_hashes=("h",),
         chunks=(_chunk("c1", "one"), _chunk("c2", "two")),
-        chunk_ids_version=("c1", "c2"), chroma_verifiable=True, chroma_matches=True,
-        fts_matches=True, embedding=("m", "v", 3, 1), embedding_incoherent=False,
-        classification=("t", "d", "s", "l", "v", ("tag",)), has_documents=True,
-        pending_ops=False, hash_column_available=True,
+        chunk_ids_version=("c1", "c2"),
+        chroma_verifiable=True,
+        chroma_matches=True,
+        fts_matches=True,
+        embedding=("m", "v", 3, 1),
+        embedding_incoherent=False,
+        classification=("t", "d", "s", "l", "v", ("tag",)),
+        has_documents=True,
+        pending_ops=False,
+        hash_column_available=True,
     )
     base.update(kw)
     return ownership.PersistedState(**base)
@@ -417,7 +455,9 @@ def _state(**kw):
 
 def _incoming(**kw):
     base = dict(
-        doc_id="d", origin_path="/a.md", content_hash="h",
+        doc_id="d",
+        origin_path="/a.md",
+        content_hash="h",
         chunks=(_chunk("c1", "one"), _chunk("c2", "two")),
         embedding=("m", "v", 3, 1),
         classification=("t", "d", "s", "l", "v", ("tag",)),
@@ -429,31 +469,38 @@ def _incoming(**kw):
 def test_pure_decision_matrix():
     s = _state()
     assert ownership.decide(s, _incoming()).kind is ownership.DecisionKind.NOOP_OWNER
-    assert ownership.decide(s, _incoming(origin_path="/b.md")).kind is \
-        ownership.DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE
-    assert ownership.decide(s, _incoming(origin_path="/b.md", content_hash="x",
-                                         chunks=(_chunk("c1", "one"),))).kind is \
-        ownership.DecisionKind.DENY_NOT_OWNER
-    assert ownership.decide(s, _incoming(classification=("t2", "d", "s", "l", "v", ("tag",)))).kind \
+    assert (
+        ownership.decide(s, _incoming(origin_path="/b.md")).kind is ownership.DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE
+    )
+    assert (
+        ownership.decide(s, _incoming(origin_path="/b.md", content_hash="x", chunks=(_chunk("c1", "one"),))).kind
+        is ownership.DecisionKind.DENY_NOT_OWNER
+    )
+    assert (
+        ownership.decide(s, _incoming(classification=("t2", "d", "s", "l", "v", ("tag",)))).kind
         is ownership.DecisionKind.REPLACE
-    assert ownership.decide(_state(pending_ops=True), _incoming()).kind is \
-        ownership.DecisionKind.DENY_INCOHERENT
-    assert ownership.decide(_state(committed_hashes=("h", "other")), _incoming()).kind is \
-        ownership.DecisionKind.DENY_INCOHERENT
-    assert ownership.decide(_state(chroma_matches=False), _incoming()).kind is \
-        ownership.DecisionKind.DENY_INCOHERENT
+    )
+    assert ownership.decide(_state(pending_ops=True), _incoming()).kind is ownership.DecisionKind.DENY_INCOHERENT
+    assert (
+        ownership.decide(_state(committed_hashes=("h", "other")), _incoming()).kind
+        is ownership.DecisionKind.DENY_INCOHERENT
+    )
+    assert ownership.decide(_state(chroma_matches=False), _incoming()).kind is ownership.DecisionKind.DENY_INCOHERENT
 
 
 def test_pure_force_owner_but_not_other_source():
     s = _state()
     assert ownership.decide(s, _incoming(), force=True).kind is ownership.DecisionKind.REPLACE
-    assert ownership.decide(s, _incoming(origin_path="/b.md"), force=True).kind is \
-        ownership.DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE
+    assert (
+        ownership.decide(s, _incoming(origin_path="/b.md"), force=True).kind
+        is ownership.DecisionKind.NOOP_EQUIVALENT_OTHER_SOURCE
+    )
 
 
 # ---------------------------------------------------------------------------
 # Additional P0-C contract regressions
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.parametrize("route", ["batch", "retry"])
 def test_other_source_classification_change_denied(env, route):
@@ -511,6 +558,7 @@ def test_revalidation_blocks_changed_state(env, monkeypatch):
     before = doc_state(e)
 
     from rag_lab.ingest import ownership as real_ownership
+
     real_evaluate = real_ownership.evaluate
     calls = {"n": 0}
 
@@ -536,10 +584,9 @@ def test_rollback_after_authorized_replace_restores_noop_state(env):
     original = e.a.read_bytes()
     e.a.write_text(body("UPDATED"))
     assert ingest(e, e.a)["committed"] == 1
-    active = e.d._conn.execute(
-        "SELECT active_run_id FROM document_versions WHERE doc_id='audit-three'"
-    ).fetchone()[0]
+    active = e.d._conn.execute("SELECT active_run_id FROM document_versions WHERE doc_id='audit-three'").fetchone()[0]
     from rag_lab.ingest import versioning
+
     result = versioning.admin_rollback(active, e.d._conn, e.vs)
     assert result["status"] == "rolled_back"
     # Restore the source bytes to the rolled-back version, then the restored
@@ -557,6 +604,7 @@ def test_legacy_contradictory_committed_hashes_denied(env):
     c = e.d._conn
     run = c.execute("SELECT active_run_id FROM document_versions").fetchone()[0]
     from rag_lab.ingest.transaction import IngestBatchStore, IngestDocumentStore
+
     batch = IngestBatchStore(c).create()
     row = IngestDocumentStore(c).create(batch, "audit-three", str(e.b), compute_md5(e.b))
     IngestDocumentStore(c).update(row, status="COMMITTED", run_id=run)
@@ -578,12 +626,16 @@ def test_legacy_failed_foreign_attempt_never_owner(env):
     assert ingest(e, e.a)["committed"] == 1
     active = c.execute("SELECT active_run_id FROM document_versions").fetchone()[0]
     from rag_lab.ingest import versioning
+
     assert versioning.admin_rollback(active, c, e.vs)["status"] == "rolled_back"
     e.a.write_bytes(original)  # A matches the restored version again
     before = doc_state(e)
     # A foreign FAILED run must not grant ownership of B.
-    c.execute("INSERT INTO ingest_runs (run_id,doc_id,source_path,started_at,status) "
-              "VALUES ('foreign-failed','audit-three',?,datetime('now'),'FAILED')", (str(e.b),))
+    c.execute(
+        "INSERT INTO ingest_runs (run_id,doc_id,source_path,started_at,status) "
+        "VALUES ('foreign-failed','audit-three',?,datetime('now'),'FAILED')",
+        (str(e.b),),
+    )
     c.commit()
     res = ingest(e, e.b)
     assert res["committed"] == 0 and res["failed"] == 1, res
@@ -613,24 +665,18 @@ def test_incoherent_fts_text_denied(env):
 # R2-F1 — persisted-hash contradiction with no batch rows
 # ---------------------------------------------------------------------------
 
+
 def _seed_retry_contradiction(e):
     """Seed through ``retry`` (no ``ingest_documents`` rows) and corrupt
     only ``documents.content_hash`` so the two persisted hashes disagree.
     """
     assert ingest(e, e.a, "retry") > 0
     c = e.d._conn
-    assert c.execute(
-        "SELECT COUNT(*) FROM ingest_documents WHERE doc_id='audit-three'"
-    ).fetchone()[0] == 0
-    c.execute("UPDATE documents SET content_hash=? WHERE doc_id='audit-three'",
-              (compute_md5(e.b),))
+    assert c.execute("SELECT COUNT(*) FROM ingest_documents WHERE doc_id='audit-three'").fetchone()[0] == 0
+    c.execute("UPDATE documents SET content_hash=? WHERE doc_id='audit-three'", (compute_md5(e.b),))
     c.commit()
-    active = c.execute(
-        "SELECT content_hash FROM document_versions WHERE doc_id='audit-three'"
-    ).fetchone()[0]
-    docs = c.execute(
-        "SELECT content_hash FROM documents WHERE doc_id='audit-three'"
-    ).fetchone()[0]
+    active = c.execute("SELECT content_hash FROM document_versions WHERE doc_id='audit-three'").fetchone()[0]
+    docs = c.execute("SELECT content_hash FROM documents WHERE doc_id='audit-three'").fetchone()[0]
     assert active and docs and active != docs
     assert generation(e) == 1
 
@@ -659,17 +705,18 @@ def test_contradictory_persisted_hashes_denied_without_batch_rows(env, route, fo
 # R2-F2 — CREATE must not run over orphan index entries
 # ---------------------------------------------------------------------------
 
+
 def _add_index_ghost(e, variant):
     if variant == "fts":
-        e.d._conn.execute(
-            "INSERT INTO chunks_fts(chunk_id, doc_id, text) "
-            "VALUES ('ghost','audit-three','ghost')")
+        e.d._conn.execute("INSERT INTO chunks_fts(chunk_id, doc_id, text) VALUES ('ghost','audit-three','ghost')")
         e.d._conn.commit()
     else:
-        e.vs.add(ids=["ghost"],
-                 embeddings=np.ones((1, 1024), dtype=np.float32),
-                 documents=["ghost"],
-                 metadatas=[{"doc_id": "audit-three"}])
+        e.vs.add(
+            ids=["ghost"],
+            embeddings=np.ones((1, 1024), dtype=np.float32),
+            documents=["ghost"],
+            metadatas=[{"doc_id": "audit-three"}],
+        )
     state = ownership.OwnershipStore(e.d._conn, e.vs).load("audit-three")
     assert not state.has_any_chunks and not state.has_documents
     assert not state.fts_matches or not state.chroma_matches
@@ -700,10 +747,13 @@ def test_new_document_in_empty_stores_still_creates(env, route):
     """Positive control: fail-closed CREATE must not break the legitimate case."""
     e = env
     decision = ownership.evaluate(
-        e.d._conn, e.vs, doc_id="audit-three", origin_path=e.a,
-        content_hash=compute_md5(e.a), chunk_dicts=[],
-        classification=ownership.classification_from_fields(
-            None, None, None, None, None, []),
+        e.d._conn,
+        e.vs,
+        doc_id="audit-three",
+        origin_path=e.a,
+        content_hash=compute_md5(e.a),
+        chunk_dicts=[],
+        classification=ownership.classification_from_fields(None, None, None, None, None, []),
         force=False,
     )
     assert decision.kind is ownership.DecisionKind.CREATE, decision
@@ -715,23 +765,27 @@ def test_new_document_in_empty_stores_still_creates(env, route):
 
 def test_pure_core_r2_guards():
     # R2-F1: contradiction is rejected without batch corroboration.
-    assert ownership.decide(
-        _state(committed_hashes=(), documents_content_hash="other"),
-        _incoming()).kind is ownership.DecisionKind.DENY_INCOHERENT
+    assert (
+        ownership.decide(_state(committed_hashes=(), documents_content_hash="other"), _incoming()).kind
+        is ownership.DecisionKind.DENY_INCOHERENT
+    )
     # R2-F2: CREATE only when every store is empty/coherent.
-    fresh = dict(has_version=False, has_documents=False, chunks=(),
-                 chunk_ids_version=(), classification=(None, None, None, None, None, ()))
-    assert ownership.decide(_state(**fresh), _incoming()).kind is \
-        ownership.DecisionKind.CREATE
-    for kw in (dict(fts_matches=False), dict(chroma_matches=False),
-               dict(chroma_verifiable=False)):
-        assert ownership.decide(_state(**fresh, **kw), _incoming()).kind is \
-            ownership.DecisionKind.DENY_INCOHERENT
+    fresh = dict(
+        has_version=False,
+        has_documents=False,
+        chunks=(),
+        chunk_ids_version=(),
+        classification=(None, None, None, None, None, ()),
+    )
+    assert ownership.decide(_state(**fresh), _incoming()).kind is ownership.DecisionKind.CREATE
+    for kw in (dict(fts_matches=False), dict(chroma_matches=False), dict(chroma_verifiable=False)):
+        assert ownership.decide(_state(**fresh, **kw), _incoming()).kind is ownership.DecisionKind.DENY_INCOHERENT
 
 
 # ---------------------------------------------------------------------------
 # CLOSURE-F1 — legacy branch must corroborate the documentary hash
 # ---------------------------------------------------------------------------
+
 
 def _demote_to_legacy(e):
     """Turn a versioned document into a supported legacy state.
@@ -744,9 +798,12 @@ def _demote_to_legacy(e):
     c.execute("DELETE FROM document_versions WHERE doc_id='audit-three'")
     c.commit()
     assert generation(e) is None
-    assert c.execute(
-        "SELECT COUNT(*) FROM ingest_documents WHERE doc_id='audit-three' "
-        "AND status='COMMITTED'").fetchone()[0] >= 1
+    assert (
+        c.execute("SELECT COUNT(*) FROM ingest_documents WHERE doc_id='audit-three' AND status='COMMITTED'").fetchone()[
+            0
+        ]
+        >= 1
+    )
 
 
 @pytest.mark.parametrize("route", ["batch", "retry"])
@@ -756,11 +813,10 @@ def test_legacy_contradictory_documents_hash_denied(env, route, force):
     the COMMITTED owner run must DENY, not publish over the contradiction.
     """
     e = env
-    seed(e)                       # versioned commit through batch
+    seed(e)  # versioned commit through batch
     _demote_to_legacy(e)
     c = e.d._conn
-    c.execute("UPDATE documents SET content_hash=? WHERE doc_id='audit-three'",
-              (compute_md5(e.b),))
+    c.execute("UPDATE documents SET content_hash=? WHERE doc_id='audit-three'", (compute_md5(e.b),))
     c.commit()
 
     st = ownership.OwnershipStore(c, e.vs).load("audit-three")
@@ -787,10 +843,9 @@ def test_legacy_coherent_still_replaces(env):
     c = e.d._conn
     # Keep documents.content_hash consistent with the COMMITTED run.
     run_hash = c.execute(
-        "SELECT content_hash FROM ingest_documents WHERE doc_id='audit-three' "
-        "AND status='COMMITTED' LIMIT 1").fetchone()[0]
-    c.execute("UPDATE documents SET content_hash=? WHERE doc_id='audit-three'",
-              (run_hash,))
+        "SELECT content_hash FROM ingest_documents WHERE doc_id='audit-three' AND status='COMMITTED' LIMIT 1"
+    ).fetchone()[0]
+    c.execute("UPDATE documents SET content_hash=? WHERE doc_id='audit-three'", (run_hash,))
     c.commit()
 
     e.a.write_text(body("UPDATED"))
@@ -800,15 +855,20 @@ def test_legacy_coherent_still_replaces(env):
 
 
 def test_pure_core_legacy_hash_guard():
-    legacy = dict(has_version=False, owner_path="/ruta/a.md",
-                  documents_path="/ruta/a.md", committed_hashes=("h1",),
-                  documents_content_hash="h2", fts_matches=True,
-                  chroma_matches=True, chroma_verifiable=True,
-                  embedding_incoherent=False, pending_ops=False)
+    legacy = dict(
+        has_version=False,
+        owner_path="/ruta/a.md",
+        documents_path="/ruta/a.md",
+        committed_hashes=("h1",),
+        documents_content_hash="h2",
+        fts_matches=True,
+        chroma_matches=True,
+        chroma_verifiable=True,
+        embedding_incoherent=False,
+        pending_ops=False,
+    )
     incoming = _incoming(origin_path="/ruta/a.md")
-    assert ownership.decide(_state(**legacy), incoming).kind is \
-        ownership.DecisionKind.DENY_INCOHERENT
+    assert ownership.decide(_state(**legacy), incoming).kind is ownership.DecisionKind.DENY_INCOHERENT
     # Corroborated documentary hash keeps the legitimate path open.
     ok = dict(legacy, documents_content_hash="h1")
-    assert ownership.decide(_state(**ok), incoming).kind is \
-        ownership.DecisionKind.NOOP_OWNER
+    assert ownership.decide(_state(**ok), incoming).kind is ownership.DecisionKind.NOOP_OWNER

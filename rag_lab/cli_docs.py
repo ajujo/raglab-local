@@ -1,12 +1,15 @@
 """Typer sub-apps for docs and tags management commands."""
 
-from typing import Optional
+from typing import TYPE_CHECKING, Optional, cast
 
 import typer
 from rich.console import Console
 from rich.table import Table
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH
+from rag_lab import config
+
+if TYPE_CHECKING:
+    from chromadb.api.types import Where
 
 __all__ = ["docs_app", "tags_app"]
 
@@ -30,7 +33,7 @@ def docs_list(
     """List documents with optional filters."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         docs = store.list_documents(
@@ -72,7 +75,8 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
     from rag_lab.storage.metadata_store import MetadataStore
     from rag_lab.storage.docstore import DocStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    db_path = config.get_docstore_path()
+    store = MetadataStore(db_path=db_path)
     store.initialize()
     try:
         doc = store.get_document(doc_id)
@@ -83,7 +87,7 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
         console.print(f"[red]Document not found: {doc_id}[/red]")
         raise typer.Exit(1)
 
-    ds = DocStore(db_path=DOCDSTORE_SQLITE_PATH)
+    ds = DocStore(db_path=db_path)
     ds.initialize()
     try:
         chunk_count = ds.count_chunks(doc_id)
@@ -93,26 +97,33 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
     console.print(f"\n[bold cyan]Document:[/bold cyan] {doc_id}\n")
 
     # Document classification metadata
-    console.print(f"  [bold]Classification[/bold]")
+    console.print("  [bold]Classification[/bold]")
     for key in ("title", "domain", "source_type", "language", "version"):
         val = doc.get(key) or "[dim](not set)[/dim]"
         console.print(f"  {key:<28} {val}")
-    explicit_tags = [t for t in doc["tags"] if not any(
-        t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:")
-    )]
-    derived_tags = [t for t in doc["tags"] if any(
-        t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:")
-    )]
+    explicit_tags = [
+        t for t in doc["tags"] if not any(t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:"))
+    ]
+    derived_tags = [
+        t for t in doc["tags"] if any(t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:"))
+    ]
     console.print(f"  {'tags (explicit)':<28} {', '.join(explicit_tags) or '(none)'}")
     console.print(f"  {'tags (derived)':<28} {', '.join(derived_tags) or '(none)'}")
 
     # Technical metadata
     console.print()
-    console.print(f"  [bold]Technical[/bold]")
+    console.print("  [bold]Technical[/bold]")
     for key in (
-        "path", "content_hash", "source_id",
-        "status", "created_at", "updated_at", "ingested_at",
-        "embedding_model_version", "embedding_dim", "sparse_format_version",
+        "path",
+        "content_hash",
+        "source_id",
+        "status",
+        "created_at",
+        "updated_at",
+        "ingested_at",
+        "embedding_model_version",
+        "embedding_dim",
+        "sparse_format_version",
     ):
         console.print(f"  {key:<28} {doc.get(key)}")
     console.print(f"  {'chunks':<28} {chunk_count}")
@@ -127,7 +138,7 @@ def docs_tag(
     """Add a tag to a document."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         if store.get_document(doc_id) is None:
@@ -148,7 +159,7 @@ def docs_untag(
     """Remove a tag from a document."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         store.unassign_tag(doc_id, tag_name)
@@ -167,7 +178,8 @@ def docs_delete(
     from rag_lab.storage.docstore import DocStore
     from rag_lab.storage.vector_store import VectorStore
 
-    ds = DocStore(db_path=DOCDSTORE_SQLITE_PATH)
+    db_path = config.get_docstore_path()
+    ds = DocStore(db_path=db_path)
     ds.initialize()
     try:
         chunk_count = ds.count_chunks(doc_id)
@@ -177,7 +189,8 @@ def docs_delete(
     if chunk_count == 0:
         # Still check whether the document row itself exists before aborting.
         from rag_lab.storage.metadata_store import MetadataStore
-        ms = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+
+        ms = MetadataStore(db_path=db_path)
         ms.initialize()
         try:
             exists = ms.get_document(doc_id) is not None
@@ -189,28 +202,28 @@ def docs_delete(
 
     if not force:
         console.print(
-            f"Will delete doc_id=[bold]{doc_id}[/bold]: "
-            f"{chunk_count} chunks from SQLite, vectors from ChromaDB."
+            f"Will delete doc_id=[bold]{doc_id}[/bold]: {chunk_count} chunks from SQLite, vectors from ChromaDB."
         )
         confirmed = typer.confirm("Proceed?")
         if not confirmed:
             console.print("Aborted.")
             raise typer.Exit(0)
 
-    ds2 = DocStore(db_path=DOCDSTORE_SQLITE_PATH)
+    ds2 = DocStore(db_path=db_path)
     ds2.initialize()
     try:
         deleted_chunks = ds2.delete_by_doc_id(doc_id)
     finally:
         ds2.close()
 
-    vs = VectorStore()
+    vs = VectorStore(storage_path=config.get_vector_store_path())
     vs.initialize()
-    vs._collection.delete(where={"doc_id": {"$eq": doc_id}})
+    collection = vs._collection
+    if collection is None:
+        raise RuntimeError("VectorStore collection is not initialized")
+    collection.delete(where=cast("Where", {"doc_id": {"$eq": doc_id}}))
 
-    console.print(
-        f"Deleted {doc_id}: {deleted_chunks} chunks from SQLite, vectors removed from ChromaDB."
-    )
+    console.print(f"Deleted {doc_id}: {deleted_chunks} chunks from SQLite, vectors removed from ChromaDB.")
 
 
 @docs_app.command("set-source")
@@ -220,19 +233,21 @@ def docs_set_source(
 ):
     """Set the source_id for a document."""
     from rag_lab.storage.metadata_store import MetadataStore
-    import sqlite3
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         if store.get_document(doc_id) is None:
             console.print(f"[red]Document not found: {doc_id}[/red]")
             raise typer.Exit(1)
-        store._conn.execute(
+        conn = store._conn
+        if conn is None:
+            raise RuntimeError("MetadataStore connection is not initialized")
+        conn.execute(
             "UPDATE documents SET source_id = ?, updated_at = datetime('now') WHERE doc_id = ?",
             (source_id, doc_id),
         )
-        store._conn.commit()
+        conn.commit()
     finally:
         store.close()
 
@@ -247,9 +262,7 @@ def docs_set_source(
 @docs_app.command("validate")
 def docs_validate(
     path: str = typer.Argument(..., help="Path to the Markdown file to validate."),
-    strict: bool = typer.Option(
-        False, "--strict", help="Treat warnings as errors (exit 1 on any warning)."
-    ),
+    strict: bool = typer.Option(False, "--strict", help="Treat warnings as errors (exit 1 on any warning)."),
 ) -> None:
     """Validate a Markdown document against the canonical contract."""
     from pathlib import Path as P
@@ -275,10 +288,7 @@ def docs_validate(
     for issue in report.issues:
         color = _SEVERITY_COLOR[issue.severity]
         loc = f" (line {issue.line_number})" if issue.line_number else ""
-        console.print(
-            f"[{color}]{issue.severity.value:<5}[/{color}]  "
-            f"[{issue.code}]{loc}: {issue.message}"
-        )
+        console.print(f"[{color}]{issue.severity.value:<5}[/{color}]  [{issue.code}]{loc}: {issue.message}")
 
     if report.has_errors:
         console.print(f"\n[red]INVALID[/red] — {report.summary()}")
@@ -313,7 +323,7 @@ def docs_inspect(
     try:
         text = doc_path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        console.print(f"[red]File is not valid UTF-8[/red]")
+        console.print("[red]File is not valid UTF-8[/red]")
         raise typer.Exit(1)
 
     lines = text.splitlines()
@@ -322,7 +332,7 @@ def docs_inspect(
 
     heading_counts: dict = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
     for line in lines:
-        m = re.match(r'^(#{1,6})\s+(.*)', line)
+        m = re.match(r"^(#{1,6})\s+(.*)", line)
         if m:
             level = len(m.group(1))
             heading_counts[level] += 1
@@ -349,7 +359,7 @@ def docs_inspect(
     console.print(f"\n[bold cyan]Inspect:[/bold cyan] {doc_path.name}\n")
 
     # Frontmatter fields
-    console.print(f"  [bold]Frontmatter[/bold]")
+    console.print("  [bold]Frontmatter[/bold]")
     console.print(f"  {'doc_id':<24} {fm.doc_id or '[dim](derived from filename: ' + doc_path.stem + ')[/dim]'}")
     console.print(f"  {'title':<24} {title or '(none)'}")
     console.print(f"  {'domain':<24} {fm.domain or '[dim](not set)[/dim]'}")
@@ -363,7 +373,7 @@ def docs_inspect(
 
     # Structural stats
     console.print()
-    console.print(f"  [bold]Structure[/bold]")
+    console.print("  [bold]Structure[/bold]")
     console.print(f"  {'file_size':<24} {file_size_kb:.1f} KB")
     console.print(f"  {'total_lines':<24} {len(lines):,}")
     console.print(f"  {'total_tokens (~)':<24} {total_tokens:,}")
@@ -396,10 +406,7 @@ def docs_inspect(
         for issue in report.issues:
             color = _COLOR[issue.severity]
             loc = f"  line {issue.line_number}" if issue.line_number else ""
-            console.print(
-                f"    [{color}]{issue.severity.value:<5}[/{color}] "
-                f"[{issue.code}]{loc}: {issue.message}"
-            )
+            console.print(f"    [{color}]{issue.severity.value:<5}[/{color}] [{issue.code}]{loc}: {issue.message}")
     console.print()
 
 
@@ -436,16 +443,11 @@ def docs_preview_chunks(
     total = len(chunks)
     shown = chunks[:limit] if limit > 0 else chunks
 
-    console.print(
-        f"\n[bold cyan]Chunk preview:[/bold cyan] {doc_path.name}  "
-        f"[dim]({total} chunks total)[/dim]\n"
-    )
+    console.print(f"\n[bold cyan]Chunk preview:[/bold cyan] {doc_path.name}  [dim]({total} chunks total)[/dim]\n")
     console.rule()
 
     for i, chunk in enumerate(shown, start=1):
-        console.print(
-            f"[bold]\\[{i}/{total}][/bold]  [cyan]{chunk.heading_path}[/cyan]"
-        )
+        console.print(f"[bold]\\[{i}/{total}][/bold]  [cyan]{chunk.heading_path}[/cyan]")
         console.print(
             f"        tipo=[yellow]{chunk.tipo}[/yellow]  "
             f"tokens=[green]{chunk.n_tokens}[/green]  "
@@ -458,9 +460,7 @@ def docs_preview_chunks(
         console.print()
 
     if limit > 0 and total > limit:
-        console.print(
-            f"[dim]… {total - limit} more chunks. Use --limit 0 to see all.[/dim]"
-        )
+        console.print(f"[dim]… {total - limit} more chunks. Use --limit 0 to see all.[/dim]")
 
 
 # ---------------------------------------------------------------------------
@@ -473,7 +473,7 @@ def tags_list():
     """List all tags with document counts."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         tags = store.list_tags()
@@ -503,7 +503,7 @@ def tags_rename(
     """Rename a tag."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         renamed = store.rename_tag(old_name, new_name)
@@ -525,10 +525,13 @@ def tags_delete(
     """Remove a tag and all its document associations."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
-        row = store._conn.execute(
+        conn = store._conn
+        if conn is None:
+            raise RuntimeError("MetadataStore connection is not initialized")
+        row = conn.execute(
             """
             SELECT t.tag_id, COUNT(dt.doc_id) AS doc_count
             FROM tags t
@@ -546,10 +549,7 @@ def tags_delete(
         doc_count = row[1]
 
         if not force:
-            console.print(
-                f"Will delete tag '[bold]{tag_name}[/bold]' "
-                f"and remove it from {doc_count} document(s)."
-            )
+            console.print(f"Will delete tag '[bold]{tag_name}[/bold]' and remove it from {doc_count} document(s).")
             confirmed = typer.confirm("Proceed?")
             if not confirmed:
                 console.print("Aborted.")

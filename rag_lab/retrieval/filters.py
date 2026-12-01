@@ -2,8 +2,8 @@
 
 import logging
 import sqlite3
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from dataclasses import dataclass
+from typing import List, Optional
 
 logger = logging.getLogger("rag_lab")
 
@@ -58,15 +58,11 @@ class FilterSpec:
 
 
 def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
-    row = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
-    ).fetchone()
+    row = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone()
     return row is not None
 
 
-def resolve_filter(
-    conn: sqlite3.Connection, spec: FilterSpec
-) -> Optional[List[str]]:
+def resolve_filter(conn: sqlite3.Connection, spec: FilterSpec) -> Optional[List[str]]:
     if spec.is_empty():
         return None
 
@@ -90,9 +86,7 @@ def resolve_filter(
 
     effective_tags_include = spec._effective_tags_include()
     if effective_tags_include:
-        joins.append(
-            "JOIN document_tags dt_inc ON d.doc_id = dt_inc.doc_id"
-        )
+        joins.append("JOIN document_tags dt_inc ON d.doc_id = dt_inc.doc_id")
         joins.append("JOIN tags t_inc ON dt_inc.tag_id = t_inc.tag_id")
         placeholders = ", ".join("?" * len(effective_tags_include))
         where_clauses.append(f"t_inc.name IN ({placeholders})")

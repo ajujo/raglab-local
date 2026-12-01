@@ -5,8 +5,6 @@ Tests:
 """
 
 import pytest
-from pathlib import Path
-import tempfile
 import sqlite3
 
 from rag_lab.storage.docstore import DocStore
@@ -77,12 +75,36 @@ class TestDocStore:
     def test_count(self, store, tmp_path):
         store.initialize()
         assert store.count() == 0
-        store.add([{"chunk_id": "1", "doc_id": "doc1", "text": "Text", "heading_path": "H1", "tipo": "texto", "posicion_relativa": 0.1, "n_tokens": 10}])
+        store.add(
+            [
+                {
+                    "chunk_id": "1",
+                    "doc_id": "doc1",
+                    "text": "Text",
+                    "heading_path": "H1",
+                    "tipo": "texto",
+                    "posicion_relativa": 0.1,
+                    "n_tokens": 10,
+                }
+            ]
+        )
         assert store.count() == 1
 
     def test_delete_all(self, store, tmp_path):
         store.initialize()
-        store.add([{"chunk_id": "1", "doc_id": "doc1", "text": "Text", "heading_path": "H1", "tipo": "texto", "posicion_relativa": 0.1, "n_tokens": 10}])
+        store.add(
+            [
+                {
+                    "chunk_id": "1",
+                    "doc_id": "doc1",
+                    "text": "Text",
+                    "heading_path": "H1",
+                    "tipo": "texto",
+                    "posicion_relativa": 0.1,
+                    "n_tokens": 10,
+                }
+            ]
+        )
         store.delete_all()
         assert store.count() == 0
 
@@ -102,6 +124,46 @@ class TestDocStore:
         ]
         store.add(chunks)
         assert store.count() == 5
+
+    def test_lazy_open_and_reopen_after_close(self, tmp_path):
+        store = DocStore(db_path=tmp_path / "lazy_docstore.sqlite")
+        try:
+            store.add(
+                [
+                    {
+                        "chunk_id": "lazy-1",
+                        "doc_id": "doc_lazy",
+                        "text": "Lazy open text",
+                        "heading_path": "H1",
+                        "tipo": "texto",
+                        "posicion_relativa": 0.1,
+                        "n_tokens": 3,
+                    }
+                ]
+            )
+            assert store.count() == 1
+            assert store.count_chunks("doc_lazy") == 1
+            assert store.get_by_id("lazy-1") is not None
+            assert len(store.get_by_ids(["lazy-1"])) == 1
+
+            store.close()
+            assert store._conn is None
+
+            assert store.count() == 1
+            store.delete_all()
+            assert store.count() == 0
+        finally:
+            store.close()
+
+    def test_unavailable_connection_raises_programming_error(self, tmp_path, monkeypatch):
+        store = DocStore(db_path=tmp_path / "broken_docstore.sqlite")
+        monkeypatch.setattr(store, "initialize", lambda: None)
+
+        with pytest.raises(sqlite3.ProgrammingError, match="unavailable"):
+            store.count()
+
+        with pytest.raises(sqlite3.ProgrammingError, match="unavailable"):
+            store.add([{"chunk_id": "1", "doc_id": "doc1", "text": "Text"}])
 
 
 if __name__ == "__main__":

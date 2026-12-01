@@ -55,8 +55,8 @@ cd raglab-local
 ### Create and activate the conda environment
 
 ```bash
-conda create -n rag-lab python=3.11
-conda activate rag-lab
+conda create -n rag python=3.11
+conda activate rag
 ```
 
 ### Install RAG-Lab in editable mode
@@ -146,7 +146,7 @@ Once `.env` is configured and the LLM server is running:
 rag-lab doctor
 ```
 
-The `doctor` command checks all subsystems: configuration, stores (ChromaDB, SQLite, sparse index), LLM connectivity, FTS5 health, and more. The output clearly shows what passes and what fails.
+The `doctor` command checks configuration, ChromaDB, DocStore (SQLite), FTS5 health, sparse vector coverage, and LLM connectivity. The output shows which checks pass and which fail.
 
 ```bash
 # List all available commands
@@ -233,7 +233,7 @@ ModuleNotFoundError: No module named 'rag_lab'
 
 ```bash
 # Make sure you are in the correct environment
-conda activate rag-lab
+conda activate rag
 
 # Reinstall from the repository root
 cd /path/to/raglab-local
@@ -273,8 +273,7 @@ raglab-local/
 │   └── ingested.jsonl      # Manifest of ingested documents
 ├── storage/
 │   ├── chroma_db/          # Vector store (ChromaDB)
-│   ├── sparse_index.json   # Sparse index (BM25-like)
-│   └── docstore.sqlite     # SQLite: chunk text and metadata
+│   └── docstore.sqlite     # SQLite: chunk text, metadata, FTS5 and sparse vectors (BLOBs)
 └── tests/                  # Test suite
 ```
 

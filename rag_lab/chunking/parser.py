@@ -6,7 +6,7 @@ in the document.
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import List, Optional
 
 logger = logging.getLogger("rag_lab")
@@ -15,13 +15,15 @@ logger = logging.getLogger("rag_lab")
 @dataclass
 class Heading:
     """Represents a Markdown heading in the document."""
-    level: int          # Heading level (1-6)
-    title: str          # Heading text
-    position: int       # Line number (1-based)
-    children: List['Heading'] = None
-    parent: Optional['Heading'] = None
 
-    def __post_init__(self):
+    level: int  # Heading level (1-6)
+    title: str  # Heading text
+    position: int  # Line number (1-based)
+    children: List["Heading"] = field(default_factory=list)
+    parent: Optional["Heading"] = None
+
+    def __post_init__(self) -> None:
+        # Normalize explicit None from callers using the previous default.
         if self.children is None:
             self.children = []
 
@@ -32,14 +34,14 @@ class Heading:
 
     def _get_path_parts(self) -> List[str]:
         """Get all ancestor titles including self."""
-        parts = []
-        current = self
+        parts: list[str] = []
+        current: Optional[Heading] = self
         while current:
             parts.insert(0, current.title)
             current = current.parent
         return parts
 
-    def add_child(self, heading: 'Heading') -> None:
+    def add_child(self, heading: "Heading") -> None:
         """Add a heading as a child of this heading."""
         self.children.append(heading)
         heading.parent = self
@@ -55,21 +57,23 @@ def parse_headings(text: str) -> List[Heading]:
         List of Heading objects in order of appearance.
     """
     headings = []
-    lines = text.split('\n')
+    lines = text.split("\n")
 
     # Match lines that start with # (Markdown heading)
-    heading_pattern = re.compile(r'^(#{1,6})\s+(.+)$')
+    heading_pattern = re.compile(r"^(#{1,6})\s+(.+)$")
 
     for line_num, line in enumerate(lines, start=1):
         match = heading_pattern.match(line.strip())
         if match:
             level = len(match.group(1))
             title = match.group(2).strip()
-            headings.append(Heading(
-                level=level,
-                title=title,
-                position=line_num,
-            ))
+            headings.append(
+                Heading(
+                    level=level,
+                    title=title,
+                    position=line_num,
+                )
+            )
 
     logger.info(f"Parsed {len(headings)} headings")
     return headings
@@ -92,7 +96,7 @@ def build_heading_tree(headings: List[Heading]) -> List[Heading]:
 
     # Group headings by their parent
     roots = []
-    stack = []  # Stack of (level, heading) for tracking hierarchy
+    stack: list[tuple[int, Heading]] = []
 
     for heading in headings:
         # Pop from stack until we find a parent with lower level

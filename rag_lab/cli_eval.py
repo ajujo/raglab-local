@@ -8,7 +8,6 @@ rag-lab eval show  — print a summary of a specific run
 from __future__ import annotations
 
 import json
-import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -16,7 +15,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from rag_lab.evaluation.config import EVAL_DEFAULT_SUITE, EVAL_OUTPUT_DIR
+from rag_lab.evaluation.config import EVAL_DEFAULT_SUITE, get_eval_output_dir
 from rag_lab.logging_config import setup_logging
 
 eval_app = typer.Typer(name="eval", help="E2E evaluation commands.")
@@ -27,12 +26,15 @@ console = Console()
 def eval_run(
     suite: str = typer.Option(EVAL_DEFAULT_SUITE, "--suite", help="Query suite to evaluate."),
     output: str = typer.Option(
-        None, "--output", "-o",
+        None,
+        "--output",
+        "-o",
         help="Output JSONL path. Defaults to data/eval_runs/<suite>_<timestamp>.jsonl",
     ),
     limit: int = typer.Option(None, "--limit", "-n", help="Evaluate only the first N queries."),
     queries: str = typer.Option(
-        None, "--queries",
+        None,
+        "--queries",
         help="Comma-separated query IDs to evaluate (e.g. q001,q002).",
     ),
     no_cache: bool = typer.Option(True, "--no-cache/--cache", help="Bypass query cache (default: on)."),
@@ -74,8 +76,8 @@ def eval_run(
         out_path = Path(output)
     else:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        EVAL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        out_path = EVAL_OUTPUT_DIR / f"{suite}_{ts}.jsonl"
+        out_path = get_eval_output_dir() / f"{suite}_{ts}.jsonl"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
 
     console.print(
         f"[bold cyan]Evaluating[/bold cyan] {len(samples)} queries "
@@ -95,11 +97,9 @@ def eval_run(
     n_errors = 0
     with open(out_path, encoding="utf-8") as fh:
         lines = [json.loads(line) for line in fh if line.strip()]
-    n_errors = sum(1 for l in lines if l.get("error"))
-    avg_score = (
-        sum(l["trust_score"] for l in lines if not l.get("error")) / max(1, len(lines) - n_errors)
-    )
-    avg_latency = sum(l["latency_ms"] for l in lines) // max(1, len(lines))
+    n_errors = sum(1 for item in lines if item.get("error"))
+    avg_score = sum(item["trust_score"] for item in lines if not item.get("error")) / max(1, len(lines) - n_errors)
+    avg_latency = sum(item["latency_ms"] for item in lines) // max(1, len(lines))
 
     console.print(f"\n[bold green]Done.[/bold green] {len(lines)} results written.")
     console.print(f"  Errors         : {n_errors}")
@@ -114,7 +114,7 @@ def eval_list(
 ) -> None:
     """List previous eval runs in data/eval_runs/."""
     setup_logging("WARNING")
-    run_dir = EVAL_OUTPUT_DIR
+    run_dir = get_eval_output_dir()
     if not run_dir.exists():
         console.print("[dim]No eval runs yet.[/dim]")
         return
@@ -132,12 +132,13 @@ def eval_list(
     table.add_column("Modified")
 
     for f in files[:n]:
+        n_errs: int | str
         try:
             with open(f, encoding="utf-8") as fh:
-                lines = [json.loads(l) for l in fh if l.strip()]
-            n_errs = sum(1 for l in lines if l.get("error"))
-            scores = [l["trust_score"] for l in lines if not l.get("error")]
-            avg_s = f"{sum(scores)/len(scores):.3f}" if scores else "—"
+                lines = [json.loads(line) for line in fh if line.strip()]
+            n_errs = sum(1 for item in lines if item.get("error"))
+            scores = [item["trust_score"] for item in lines if not item.get("error")]
+            avg_s = f"{sum(scores) / len(scores):.3f}" if scores else "—"
         except Exception:
             lines, n_errs, avg_s = [], "?", "?"
 
@@ -153,7 +154,7 @@ def eval_show(
 ) -> None:
     """Print a detailed summary of an eval run."""
     setup_logging("WARNING")
-    run_dir = EVAL_OUTPUT_DIR
+    run_dir = get_eval_output_dir()
 
     # Accept full name or prefix
     candidates = list(run_dir.glob(f"{run_id}*")) if run_dir.exists() else []
@@ -163,17 +164,17 @@ def eval_show(
     f = sorted(candidates)[-1]
 
     with open(f, encoding="utf-8") as fh:
-        lines = [json.loads(l) for l in fh if l.strip()]
+        lines = [json.loads(line) for line in fh if line.strip()]
 
     if not lines:
         console.print("[bold yellow]File is empty.[/bold yellow]")
         return
 
-    errors = [l for l in lines if l.get("error")]
-    ok = [l for l in lines if not l.get("error")]
-    scores = [l["trust_score"] for l in ok]
+    errors = [item for item in lines if item.get("error")]
+    ok = [item for item in lines if not item.get("error")]
+    scores = [item["trust_score"] for item in ok]
     avg_score = sum(scores) / len(scores) if scores else 0.0
-    avg_latency = sum(l["latency_ms"] for l in lines) // len(lines)
+    avg_latency = sum(item["latency_ms"] for item in lines) // len(lines)
 
     console.print(f"[bold]Run:[/bold] {f.name}")
     console.print(f"  Queries    : {len(lines)}")
@@ -182,8 +183,8 @@ def eval_show(
     console.print(f"  Avg latency: {avg_latency} ms")
 
     by_level: dict[str, int] = {}
-    for l in ok:
-        by_level[l["trust_level"]] = by_level.get(l["trust_level"], 0) + 1
+    for item in ok:
+        by_level[item["trust_level"]] = by_level.get(item["trust_level"], 0) + 1
     if by_level:
         console.print("  Trust levels:")
         for lvl in ("HIGH", "MEDIUM", "LOW"):

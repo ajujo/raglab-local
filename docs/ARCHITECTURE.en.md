@@ -334,7 +334,7 @@ The key includes:
 - Query text
 - Active FilterSpec
 - Hash of relevant configuration
-- **Corpus fingerprint:** `n_chunks:max_ingest_run_id:revision`
+- **Corpus fingerprint:** `n_chunks:runs_digest:revision`
 
 ### Invalidation
 

@@ -22,15 +22,17 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH, STORAGE_DIR
+from rag_lab import config
 from rag_lab.logging_config import setup_logging
 from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.metadata_store import MetadataStore
 
 logger = logging.getLogger("rag_lab")
 
-# Legacy doc_manager database path (may not exist on every installation)
-DOC_MANAGER_DB_PATH = STORAGE_DIR / "doc_manager.db"
+
+def get_doc_manager_db_path() -> Path:
+    """Resolve the legacy doc_manager.db path dynamically from ``rag_lab.config``."""
+    return config.get_storage_dir() / "doc_manager.db"
 
 
 def migrate() -> dict:
@@ -48,8 +50,7 @@ def migrate() -> dict:
     # including _migrate_v3() which creates the metadata tables.
     # ------------------------------------------------------------------
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
+    conn = ds._ensure_open()
 
     # MetadataStore shares the same connection so every write lands in the
     # same SQLite transaction without a separate commit cycle.
@@ -119,17 +120,16 @@ def migrate() -> dict:
     # ------------------------------------------------------------------
     tags_migrated = 0
     docs_from_manager = 0
+    doc_manager_db_path = get_doc_manager_db_path()
 
-    if DOC_MANAGER_DB_PATH.exists():
-        print(f"\n  Reading legacy doc_manager.db at {DOC_MANAGER_DB_PATH} ...")
-        old_conn = sqlite3.connect(str(DOC_MANAGER_DB_PATH))
+    if doc_manager_db_path.exists():
+        print(f"\n  Reading legacy doc_manager.db at {doc_manager_db_path} ...")
+        old_conn = sqlite3.connect(str(doc_manager_db_path))
         old_conn.row_factory = sqlite3.Row
 
         # Migrate document metadata (path + content_hash)
         try:
-            doc_rows = old_conn.execute(
-                "SELECT doc_id, path, hash FROM documents"
-            ).fetchall()
+            doc_rows = old_conn.execute("SELECT doc_id, path, hash FROM documents").fetchall()
         except sqlite3.OperationalError as exc:
             logger.warning(f"Could not read documents from doc_manager.db: {exc}")
             doc_rows = []
@@ -146,9 +146,7 @@ def migrate() -> dict:
 
         # Migrate tags
         try:
-            tag_rows = old_conn.execute(
-                "SELECT doc_id, tag_name FROM tags"
-            ).fetchall()
+            tag_rows = old_conn.execute("SELECT doc_id, tag_name FROM tags").fetchall()
         except sqlite3.OperationalError as exc:
             logger.warning(f"Could not read tags from doc_manager.db: {exc}")
             tag_rows = []
@@ -168,9 +166,7 @@ def migrate() -> dict:
         print(f"  Documents migrated from doc_manager.db : {docs_from_manager}")
         print(f"  Tags migrated from doc_manager.db      : {tags_migrated}")
     else:
-        print(
-            f"\n  (doc_manager.db not found at {DOC_MANAGER_DB_PATH} — skipping legacy migration)"
-        )
+        print(f"\n  (doc_manager.db not found at {doc_manager_db_path} — skipping legacy migration)")
 
     # ------------------------------------------------------------------
     # Step 4: Final state report

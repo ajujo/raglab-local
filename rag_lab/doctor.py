@@ -16,7 +16,7 @@ Exit codes:
 import argparse
 import logging
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Optional
 
 from rag_lab.logging_config import setup_logging
@@ -42,7 +42,7 @@ ALL_CHECKS = [
 @dataclass
 class CheckResult:
     name: str
-    status: str                     # "OK" | "WARN" | "FAIL"
+    status: str  # "OK" | "WARN" | "FAIL"
     reason: Optional[str] = None
     detail: Optional[str] = None
 
@@ -50,6 +50,7 @@ class CheckResult:
 # ---------------------------------------------------------------------------
 # Individual check functions
 # ---------------------------------------------------------------------------
+
 
 def check_config() -> CheckResult:
     """Validate that all required config keys exist and have sane values."""
@@ -60,8 +61,8 @@ def check_config() -> CheckResult:
             RETRIEVAL_TOP_K,
             RRF_K,
             SPARSE_COVERAGE_THRESHOLD,
-            SPARSE_FORMAT_VERSION,
         )
+
         issues = []
         if EMBEDDING_DIM <= 0:
             issues.append(f"EMBEDDING_DIM={EMBEDDING_DIM} must be > 0")
@@ -77,7 +78,8 @@ def check_config() -> CheckResult:
         if issues:
             return CheckResult("config", "FAIL", "; ".join(issues))
         return CheckResult(
-            "config", "OK",
+            "config",
+            "OK",
             f"dim={EMBEDDING_DIM}, model_ver={EMBEDDING_MODEL_VERSION}, top_k={RETRIEVAL_TOP_K}",
         )
     except Exception as e:
@@ -103,7 +105,10 @@ def check_chromadb() -> CheckResult:
     try:
         vs = VectorStore()
         vs.initialize()
-        count = vs._collection.count()
+        collection = vs._collection
+        if collection is None:
+            raise RuntimeError("VectorStore collection is not initialized")
+        count = collection.count()
         if count == 0:
             return CheckResult("chromadb", "WARN", "ChromaDB collection is empty")
         return CheckResult("chromadb", "OK", f"{count} vectors")
@@ -122,17 +127,17 @@ def check_fts5() -> CheckResult:
         ds = DocStore()
         ds.initialize()
         conn = ds._conn
+        if conn is None:
+            raise RuntimeError("DocStore connection is not initialized")
 
         # Real missing: chunks in docstore not indexed in FTS5
         missing = conn.execute(
-            "SELECT COUNT(*) FROM chunks "
-            "WHERE chunk_id NOT IN (SELECT chunk_id FROM chunks_fts)"
+            "SELECT COUNT(*) FROM chunks WHERE chunk_id NOT IN (SELECT chunk_id FROM chunks_fts)"
         ).fetchone()[0]
 
         # Real orphans: indexed in FTS5 but no longer in docstore
         orphans = conn.execute(
-            "SELECT COUNT(*) FROM chunks_fts "
-            "WHERE chunk_id NOT IN (SELECT chunk_id FROM chunks)"
+            "SELECT COUNT(*) FROM chunks_fts WHERE chunk_id NOT IN (SELECT chunk_id FROM chunks)"
         ).fetchone()[0]
 
         total = ds.count()
@@ -144,12 +149,14 @@ def check_fts5() -> CheckResult:
             return CheckResult("fts5", "FAIL", "FTS5 table is empty — run migrate_to_v2")
         if missing > 0:
             return CheckResult(
-                "fts5", "WARN",
+                "fts5",
+                "WARN",
                 f"{missing} chunks missing from FTS5 index — run migrate_to_v2",
             )
         if orphans > 0:
             return CheckResult(
-                "fts5", "WARN",
+                "fts5",
+                "WARN",
                 f"{orphans} orphan entries in FTS5 (not in DocStore) — run reconcile",
             )
         return CheckResult("fts5", "OK", f"{total}/{total} chunks indexed")
@@ -161,9 +168,12 @@ def check_sparse_coverage() -> CheckResult:
     """Check that sparse BLOBs meet the configured coverage threshold."""
     try:
         from rag_lab.config import SPARSE_COVERAGE_THRESHOLD
+
         ds = DocStore()
         ds.initialize()
         conn = ds._conn
+        if conn is None:
+            raise RuntimeError("DocStore connection is not initialized")
         row = conn.execute(
             "SELECT COUNT(*), SUM(CASE WHEN sparse_tokens IS NOT NULL THEN 1 ELSE 0 END) FROM chunks"
         ).fetchone()
@@ -175,8 +185,9 @@ def check_sparse_coverage() -> CheckResult:
         pct = int(100 * coverage)
         if coverage < SPARSE_COVERAGE_THRESHOLD:
             return CheckResult(
-                "sparse_coverage", "WARN",
-                f"{sparse}/{total} ({pct}%) — below threshold {int(100*SPARSE_COVERAGE_THRESHOLD)}%"
+                "sparse_coverage",
+                "WARN",
+                f"{sparse}/{total} ({pct}%) — below threshold {int(100 * SPARSE_COVERAGE_THRESHOLD)}%"
                 " — run: python -m rag_lab.maintenance.backfill_sparse",
             )
         return CheckResult("sparse_coverage", "OK", f"{sparse}/{total} ({pct}%)")
@@ -190,7 +201,8 @@ def check_reconcile() -> CheckResult:
         result = reconcile(quiet=True)
         if not _has_issues(result):
             return CheckResult(
-                "reconcile", "OK",
+                "reconcile",
+                "OK",
                 f"DocStore={result['docstore_count']}, ChromaDB={result['chroma_count']}",
             )
         issues = []
@@ -206,10 +218,11 @@ def check_reconcile() -> CheckResult:
             issues.append(f"{len(result['embedding_dim_mismatches'])} embedding_dim mismatches")
         if result.get("sparse_format_version_mismatches"):
             issues.append(f"{len(result['sparse_format_version_mismatches'])} sparse_format_version mismatches")
-        severity = "FAIL" if (
-            result.get("chroma_orphans") or result.get("missing_from_chroma") or
-            result.get("duplicate_chunk_ids")
-        ) else "WARN"
+        severity = (
+            "FAIL"
+            if (result.get("chroma_orphans") or result.get("missing_from_chroma") or result.get("duplicate_chunk_ids"))
+            else "WARN"
+        )
         return CheckResult("reconcile", severity, "; ".join(issues))
     except Exception as e:
         return CheckResult("reconcile", "FAIL", str(e))
@@ -221,10 +234,10 @@ def check_ingest_health() -> CheckResult:
         ds = DocStore()
         ds.initialize()
         conn = ds._conn
+        if conn is None:
+            raise RuntimeError("DocStore connection is not initialized")
 
-        failed = conn.execute(
-            "SELECT COUNT(*) FROM ingest_runs WHERE status = 'FAILED'"
-        ).fetchone()[0]
+        failed = conn.execute("SELECT COUNT(*) FROM ingest_runs WHERE status = 'FAILED'").fetchone()[0]
 
         stale = conn.execute(
             "SELECT COUNT(*) FROM ingest_runs "
@@ -233,26 +246,25 @@ def check_ingest_health() -> CheckResult:
         ).fetchone()[0]
 
         last_row = conn.execute(
-            "SELECT doc_id, finished_at FROM ingest_runs "
-            "WHERE status = 'COMMITTED' ORDER BY finished_at DESC LIMIT 1"
+            "SELECT doc_id, finished_at FROM ingest_runs WHERE status = 'COMMITTED' ORDER BY finished_at DESC LIMIT 1"
         ).fetchone()
 
         ds.close()
 
         if stale > 0:
             return CheckResult(
-                "ingest_health", "FAIL",
+                "ingest_health",
+                "FAIL",
                 f"{stale} stale IN_PROGRESS run(s) — run: rag-lab ingest --resume",
             )
         if failed > 0:
             return CheckResult(
-                "ingest_health", "WARN",
+                "ingest_health",
+                "WARN",
                 f"{failed} FAILED run(s) — run: rag-lab ingest --retry-failed",
             )
 
-        last_info = (
-            f"last: {last_row[0]} at {last_row[1]}" if last_row else "no runs yet"
-        )
+        last_info = f"last: {last_row[0]} at {last_row[1]}" if last_row else "no runs yet"
         return CheckResult("ingest_health", "OK", last_info)
     except Exception as e:
         return CheckResult("ingest_health", "FAIL", str(e))
@@ -282,9 +294,13 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
                 device=device,
             )
             query_dense = dense_emb[0]
-            query_sparse = next(iter(sparse_dict.values()), {})
+            raw_sparse = next(iter(sparse_dict.values()), None)
+            query_sparse: dict[int, float] = raw_sparse if isinstance(raw_sparse, dict) else {}
             return hybrid_search(
-                query, vs, ds, fts,
+                query,
+                vs,
+                ds,
+                fts,
                 query_dense=query_dense,
                 query_sparse=query_sparse,
                 top_k=3,
@@ -295,6 +311,7 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
 
     try:
         from rag_lab.config import EMBEDDING_DEVICE
+
         device = EMBEDDING_DEVICE
         try:
             results = _run(device)
@@ -306,14 +323,16 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
             results = _run("cpu")
             if not results:
                 return CheckResult(
-                    "test_query", "FAIL",
+                    "test_query",
+                    "FAIL",
                     f"No results for query: {query!r} (ran on CPU after GPU OOM)",
                 )
             top = results[0]
             return CheckResult(
-                "test_query", "WARN",
+                "test_query",
+                "WARN",
                 f"{len(results)} results on CPU fallback (GPU OOM) — "
-                f"top: {top.get('doc_id','?')} rrf={top.get('rrf_score', 0):.4f}",
+                f"top: {top.get('doc_id', '?')} rrf={top.get('rrf_score', 0):.4f}",
             )
 
         if not results:
@@ -321,9 +340,9 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
 
         top = results[0]
         return CheckResult(
-            "test_query", "OK",
-            f"{len(results)} results — top: {top.get('doc_id','?')} "
-            f"rrf={top.get('rrf_score', 0):.4f}",
+            "test_query",
+            "OK",
+            f"{len(results)} results — top: {top.get('doc_id', '?')} rrf={top.get('rrf_score', 0):.4f}",
         )
     except Exception as e:
         return CheckResult("test_query", "FAIL", str(e))
@@ -332,6 +351,7 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
 # ---------------------------------------------------------------------------
 # Main doctor() function
 # ---------------------------------------------------------------------------
+
 
 def doctor(
     checks: Optional[List[str]] = None,
@@ -349,6 +369,7 @@ def doctor(
         dict with keys "results" (list of CheckResult), "overall" ("OK"|"WARN"|"FAIL").
     """
     import sys as _sys
+
     _module = _sys.modules[__name__]
 
     names = checks if checks else ALL_CHECKS
@@ -400,12 +421,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="RAG-Lab system health check",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Exit codes:\n"
-            "  0 = all OK\n"
-            "  1 = at least one WARN, no FAIL\n"
-            "  2 = at least one FAIL\n"
-        ),
+        epilog=("Exit codes:\n  0 = all OK\n  1 = at least one WARN, no FAIL\n  2 = at least one FAIL\n"),
     )
     parser.add_argument(
         "--checks",

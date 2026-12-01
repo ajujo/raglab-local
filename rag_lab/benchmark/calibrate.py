@@ -24,79 +24,98 @@ from pathlib import Path
 
 from rag_lab.benchmark.calibration import DEFAULT_GRID, CalibrationRunner
 from rag_lab.benchmark.runner import BenchmarkRunner
+from rag_lab.evaluation.config import get_benchmark_queries_path
 from rag_lab.logging_config import setup_logging
-
-_DEFAULT_QUERIES = (
-    Path(__file__).parent.parent.parent / "data" / "benchmark_queries.yaml"
-)
 
 
 def main(argv=None) -> int:
+    default_queries = get_benchmark_queries_path()
     parser = argparse.ArgumentParser(
         description="RAG-Lab retrieval calibration — grid-search over hyperparameters",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--queries",
-        default=str(_DEFAULT_QUERIES),
-        help=f"Path to queries YAML/JSON (default: {_DEFAULT_QUERIES})",
+        default=str(default_queries),
+        help=f"Path to queries YAML/JSON (default: {default_queries})",
     )
     parser.add_argument(
-        "--dense-k", nargs="+", type=int,
+        "--dense-k",
+        nargs="+",
+        type=int,
         default=DEFAULT_GRID["dense_k"],
         metavar="K",
         help="Dense candidate counts to test (default: 30 50 100)",
     )
     parser.add_argument(
-        "--bm25-k", nargs="+", type=int,
+        "--bm25-k",
+        nargs="+",
+        type=int,
         default=DEFAULT_GRID["bm25_k"],
         metavar="K",
         help="BM25 candidate counts to test (default: 30 50 100)",
     )
     parser.add_argument(
-        "--sparse-weight", nargs="+", type=float,
+        "--sparse-weight",
+        nargs="+",
+        type=float,
         default=DEFAULT_GRID["sparse_weight"],
         metavar="W",
         help="Sparse RRF weights to test (default: 0.25 0.5 0.75 1.0)",
     )
     parser.add_argument(
-        "--bm25-weight", nargs="+", type=float,
+        "--bm25-weight",
+        nargs="+",
+        type=float,
         default=DEFAULT_GRID["bm25_weight"],
         metavar="W",
         help="BM25 RRF weights to test (default: 0.5 0.75 1.0)",
     )
     parser.add_argument(
-        "--rrf-k", nargs="+", type=int,
+        "--rrf-k",
+        nargs="+",
+        type=int,
         default=DEFAULT_GRID["rrf_k"],
         metavar="K",
         help="RRF smoothing constants to test (default: 20 60 100)",
     )
     parser.add_argument(
-        "--reranker-top", type=int, default=0, metavar="N",
+        "--reranker-top",
+        type=int,
+        default=0,
+        metavar="N",
         help="Run reranker on top-N configs (0 = skip, default: 0)",
     )
     parser.add_argument(
-        "--top-n", type=int, default=20,
+        "--top-n",
+        type=int,
+        default=20,
         help="Number of top configs to show in table (default: 20)",
     )
     parser.add_argument(
-        "--top-k", type=int, default=30,
+        "--top-k",
+        type=int,
+        default=30,
         help="Retrieval top-k for all configs (default: 30)",
     )
     parser.add_argument(
-        "--output", default=None,
+        "--output",
+        default=None,
         help="Save results as JSON to this path",
     )
     parser.add_argument(
-        "--device", default=None,
+        "--device",
+        default=None,
         help="Embedding device (cuda/cpu)",
     )
     parser.add_argument(
-        "--no-markdown", action="store_true",
+        "--no-markdown",
+        action="store_true",
         help="Suppress markdown output",
     )
     parser.add_argument(
-        "--log-level", default="WARNING",
+        "--log-level",
+        default="WARNING",
         help="Logging level (default: WARNING)",
     )
     args = parser.parse_args(argv)
@@ -110,14 +129,15 @@ def main(argv=None) -> int:
 
     queries = BenchmarkRunner.load_queries(queries_path)
     grid = {
-        "dense_k":       args.dense_k,
-        "bm25_k":        args.bm25_k,
+        "dense_k": args.dense_k,
+        "bm25_k": args.bm25_k,
         "sparse_weight": args.sparse_weight,
-        "bm25_weight":   args.bm25_weight,
-        "rrf_k":         args.rrf_k,
+        "bm25_weight": args.bm25_weight,
+        "rrf_k": args.rrf_k,
     }
 
     from rag_lab.benchmark.calibration import _grid_size
+
     n_configs = _grid_size(grid)
     print(f"Calibration: {len(queries)} queries × {n_configs} configs")
 

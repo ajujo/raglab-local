@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rag-lab"
-version = "1.5.1"
+version = "1.22.0"
 description = "RAG documental puro para documentos técnicos SDMX"
 requires-python = ">=3.11"
 dynamic = ["dependencies"]
@@ -18,3 +18,21 @@ include = ["rag_lab*"]
 
 [project.scripts]
 rag-lab = "rag_lab.cli:app"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [".hermes", ".claude", "corpus_referencia", "data", "storage"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+implicit_optional = true
+check_untyped_defs = false
+warn_unused_ignores = true

@@ -17,7 +17,6 @@ from pathlib import Path
 import pytest
 
 from rag_lab.ingest.frontmatter import (
-    FrontmatterData,
     extract_h1_title,
     parse_frontmatter,
 )
@@ -29,6 +28,7 @@ from rag_lab.ingest.validation import ValidationSeverity
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_md(path: Path, content: str) -> Path:
     path.write_text(content, encoding="utf-8")
     return path
@@ -36,6 +36,7 @@ def _make_md(path: Path, content: str) -> Path:
 
 def _ms_in_memory():
     from rag_lab.storage.metadata_store import MetadataStore
+
     conn = sqlite3.connect(":memory:")
     ms = MetadataStore(conn=conn)
     ms.initialize()
@@ -45,6 +46,7 @@ def _ms_in_memory():
 # ---------------------------------------------------------------------------
 # 1. Frontmatter parser
 # ---------------------------------------------------------------------------
+
 
 class TestParseFrontmatter:
     def test_full_frontmatter(self):
@@ -166,9 +168,12 @@ class TestExtractH1Title:
 # 2. Frontmatter validation contract
 # ---------------------------------------------------------------------------
 
+
 class TestFrontmatterValidation:
     def test_full_valid_frontmatter(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: test_doc
 title: Test Document
@@ -182,26 +187,31 @@ tags:
 ---
 # Test Document
 Content here.
-""")
+""",
+        )
         report = validate_markdown(doc)
         assert not report.has_errors
         # domain/source_type/language are set, so no missing field warnings for them
         field_warn_codes = {
-            i.code for i in report.warnings
-            if i.code in ("frontmatter_missing_domain", "frontmatter_missing_source_type",
-                          "frontmatter_missing_language")
+            i.code
+            for i in report.warnings
+            if i.code
+            in ("frontmatter_missing_domain", "frontmatter_missing_source_type", "frontmatter_missing_language")
         }
         assert not field_warn_codes
 
     def test_minimal_valid_frontmatter(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: minimal_doc
 title: Minimal
 ---
 # Minimal
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         assert not report.has_errors
         # Missing domain/source_type/language generate WARNs — but no ERRORs
@@ -209,14 +219,17 @@ Content.
         assert "frontmatter_missing_doc_id" not in warn_codes
 
     def test_missing_doc_id_is_error(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 title: No doc_id here
 domain: sdmx
 ---
 # Title
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         error_codes = {i.code for i in report.errors}
         assert "frontmatter_missing_doc_id" in error_codes
@@ -228,20 +241,25 @@ Content.
         assert "frontmatter_missing" in warn_codes
 
     def test_tags_not_list_is_error(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: d
 tags: "not a list"
 ---
 # D
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         error_codes = {i.code for i in report.errors}
         assert "frontmatter_tags_not_list" in error_codes
 
     def test_non_string_tag_is_error(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: d
 tags:
@@ -250,13 +268,16 @@ tags:
 ---
 # D
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         error_codes = {i.code for i in report.errors}
         assert "frontmatter_tag_not_string" in error_codes
 
     def test_duplicate_tags_warn(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: d
 tags:
@@ -265,46 +286,56 @@ tags:
 ---
 # D
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         warn_codes = {i.code for i in report.warnings}
         assert "frontmatter_tag_duplicate" in warn_codes
 
     def test_dataset_field_is_scope_error(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: d
 dataset: my_dataset
 ---
 # D
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         error_codes = {i.code for i in report.errors}
         assert "frontmatter_scope_violation" in error_codes
 
     def test_dataset_id_field_is_scope_error(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: d
 dataset_id: my_id
 ---
 # D
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         error_codes = {i.code for i in report.errors}
         assert "frontmatter_scope_violation" in error_codes
 
     def test_missing_domain_source_type_language_warn(self, tmp_path):
-        doc = _make_md(tmp_path / "doc.md", """\
+        doc = _make_md(
+            tmp_path / "doc.md",
+            """\
 ---
 doc_id: minimal
 title: Minimal
 ---
 # Minimal
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         warn_codes = {i.code for i in report.warnings}
         assert "frontmatter_missing_domain" in warn_codes
@@ -321,6 +352,7 @@ Content.
 # ---------------------------------------------------------------------------
 # 3. MetadataStore — new columns persisted
 # ---------------------------------------------------------------------------
+
 
 class TestMetadataStoreNewColumns:
     def test_upsert_and_get_all_fields(self):
@@ -380,6 +412,7 @@ class TestMetadataStoreNewColumns:
 
     def test_migration_idempotent_on_existing_db(self, tmp_path):
         from rag_lab.storage.metadata_store import MetadataStore
+
         db = tmp_path / "test.db"
         ms1 = MetadataStore(db_path=db)
         ms1.initialize()
@@ -397,6 +430,7 @@ class TestMetadataStoreNewColumns:
 # 4. Tags: explicit + derived auto-import
 # ---------------------------------------------------------------------------
 
+
 class TestTagAutoImport:
     def test_explicit_tags_imported(self):
         ms, _ = _ms_in_memory()
@@ -408,6 +442,7 @@ class TestTagAutoImport:
 
     def test_derived_tags_created(self):
         from rag_lab.ingest.frontmatter import parse_frontmatter
+
         text = """\
 ---
 doc_id: d
@@ -428,29 +463,35 @@ version: "2.1"
 # 5. FilterSpec classification filters
 # ---------------------------------------------------------------------------
 
+
 class TestFilterSpecClassification:
     def test_domain_resolves_to_tag(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec(domain="sdmx")
         assert "domain:sdmx" in spec._effective_tags_include()
 
     def test_source_type_resolves_to_tag(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec(source_type="manual")
         assert "source_type:manual" in spec._effective_tags_include()
 
     def test_language_resolves_to_tag(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec(language="en")
         assert "lang:en" in spec._effective_tags_include()
 
     def test_version_resolves_to_tag(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec(version="2.1")
         assert "version:2.1" in spec._effective_tags_include()
 
     def test_combined_with_explicit_tags_include(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec(tags_include=["explicit"], domain="sdmx")
         effective = spec._effective_tags_include()
         assert "explicit" in effective
@@ -458,21 +499,25 @@ class TestFilterSpecClassification:
 
     def test_no_classification_filters_returns_none(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec()
         assert spec._effective_tags_include() is None
 
     def test_is_empty_false_when_domain_set(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec(domain="sdmx", status=None)
         assert not spec.is_empty()
 
     def test_is_empty_true_when_all_none(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         spec = FilterSpec(status=None)
         assert spec.is_empty()
 
     def test_domain_filter_resolves_docs(self):
         from rag_lab.retrieval.filters import FilterSpec, resolve_filter
+
         ms, conn = _ms_in_memory()
         ms.upsert_document("d_sdmx", domain="sdmx")
         ms.assign_tag("d_sdmx", "domain:sdmx")
@@ -485,6 +530,7 @@ class TestFilterSpecClassification:
 
     def test_dataset_id_not_in_filter_spec(self):
         from rag_lab.retrieval.filters import FilterSpec
+
         assert not hasattr(FilterSpec(), "dataset_id")
 
 
@@ -492,14 +538,17 @@ class TestFilterSpecClassification:
 # 6. Scope guards
 # ---------------------------------------------------------------------------
 
+
 class TestScopeGuards:
     def test_dataset_not_in_metadata_store(self):
         from rag_lab.storage.metadata_store import MetadataStore
+
         assert not hasattr(MetadataStore, "upsert_dataset")
         assert not hasattr(MetadataStore, "list_datasets")
 
     def test_no_csv_parquet_duckdb_loader(self):
         import importlib
+
         for mod_name in (
             "rag_lab.loaders.csv_loader",
             "rag_lab.loaders.parquet_loader",
@@ -511,6 +560,7 @@ class TestScopeGuards:
 
     def test_no_pdf_docx_html_loader(self):
         import importlib
+
         for mod_name in (
             "rag_lab.loaders.pdf_loader",
             "rag_lab.loaders.docx_loader",
@@ -522,23 +572,26 @@ class TestScopeGuards:
     def test_no_tabular_references_in_ingest(self):
         import inspect
         import rag_lab.cli_ingest as _ingest
+
         src = inspect.getsource(_ingest)
         for banned in ("csv", "parquet", "duckdb", "automl", "dataset_id"):
             assert banned.lower() not in src.lower(), f"Found '{banned}' in cli_ingest.py"
 
     def test_dataset_validation_error_in_frontmatter(self, tmp_path):
-        doc = _make_md(tmp_path / "bad.md", """\
+        doc = _make_md(
+            tmp_path / "bad.md",
+            """\
 ---
 doc_id: d
 dataset: my_data
 ---
 # D
 Content.
-""")
+""",
+        )
         report = validate_markdown(doc)
         assert any(
-            i.code == "frontmatter_scope_violation" and i.severity == ValidationSeverity.ERROR
-            for i in report.issues
+            i.code == "frontmatter_scope_violation" and i.severity == ValidationSeverity.ERROR for i in report.issues
         )
 
 
@@ -546,12 +599,15 @@ Content.
 # 7. docs inspect shows frontmatter fields (CLI output check)
 # ---------------------------------------------------------------------------
 
+
 class TestDocsInspectFrontmatter:
     def test_inspect_shows_domain(self, tmp_path):
         from typer.testing import CliRunner
         from rag_lab.cli_docs import docs_app
 
-        doc = _make_md(tmp_path / "guide.md", """\
+        doc = _make_md(
+            tmp_path / "guide.md",
+            """\
 ---
 doc_id: guide
 title: Guide
@@ -561,7 +617,8 @@ language: en
 ---
 # Guide
 Content.
-""")
+""",
+        )
         runner = CliRunner()
         result = runner.invoke(docs_app, ["inspect", str(doc)])
         assert result.exit_code == 0
@@ -585,13 +642,12 @@ Content.
 # 8. Reconcile tag consistency check
 # ---------------------------------------------------------------------------
 
+
 class TestReconcileTagConsistency:
     @staticmethod
     def _patch_db_path(tmp_path):
         """Context manager that redirects all store paths to tmp_path."""
         import rag_lab.config as config
-        import rag_lab.storage.docstore as _ds_mod
-        import rag_lab.storage.vector_store as _vs_mod
         from contextlib import contextmanager
 
         @contextmanager
@@ -600,25 +656,19 @@ class TestReconcileTagConsistency:
             storage_dir.mkdir(exist_ok=True)
             db = storage_dir / "docstore.sqlite"
             orig = {
-                "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+                "c.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
                 "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
                 "c.STORAGE_DIR": config.STORAGE_DIR,
-                "ds.DOCDSTORE_SQLITE_PATH": _ds_mod.DOCDSTORE_SQLITE_PATH,
-                "vs.VECTOR_STORE_PATH": _vs_mod.VECTOR_STORE_PATH,
             }
-            config.DOCDSTORE_SQLITE_PATH = db
+            config.DOCSTORE_SQLITE_PATH = db
             config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
             config.STORAGE_DIR = storage_dir
-            _ds_mod.DOCDSTORE_SQLITE_PATH = db
-            _vs_mod.VECTOR_STORE_PATH = storage_dir / "chroma_db"
             try:
                 yield db
             finally:
-                config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
+                config.DOCSTORE_SQLITE_PATH = orig["c.DOCSTORE_SQLITE_PATH"]
                 config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
                 config.STORAGE_DIR = orig["c.STORAGE_DIR"]
-                _ds_mod.DOCDSTORE_SQLITE_PATH = orig["ds.DOCDSTORE_SQLITE_PATH"]
-                _vs_mod.VECTOR_STORE_PATH = orig["vs.VECTOR_STORE_PATH"]
 
         return _ctx()
 

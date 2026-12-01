@@ -41,18 +41,32 @@ class TestLoadSparseForChunks:
     def test_loads_blobs_from_sqlite(self, tmp_path):
         db_path = tmp_path / "test.sqlite"
         from rag_lab.storage.docstore import DocStore
+
         ds = DocStore(db_path=db_path)
         ds.initialize()
 
         t_blob, w_blob = _make_blob([10, 20], [0.5, 0.8])
-        ds.add([{
-            "chunk_id": "x1", "doc_id": "d1", "text": "hello",
-            "heading_path": "", "tipo": "texto", "posicion_relativa": 0.0,
-            "n_tokens": 1, "line_start": 0, "line_end": 1,
-            "sparse_tokens": t_blob, "sparse_weights": w_blob,
-            "embedding_model_name": "bge", "embedding_model_version": "1",
-            "embedding_dim": 1024, "sparse_format_version": 1,
-        }])
+        ds.add(
+            [
+                {
+                    "chunk_id": "x1",
+                    "doc_id": "d1",
+                    "text": "hello",
+                    "heading_path": "",
+                    "tipo": "texto",
+                    "posicion_relativa": 0.0,
+                    "n_tokens": 1,
+                    "line_start": 0,
+                    "line_end": 1,
+                    "sparse_tokens": t_blob,
+                    "sparse_weights": w_blob,
+                    "embedding_model_name": "bge",
+                    "embedding_model_version": "1",
+                    "embedding_dim": 1024,
+                    "sparse_format_version": 1,
+                }
+            ]
+        )
 
         result = load_sparse_for_chunks(ds._conn, ["x1", "nonexistent"])
         assert "x1" in result

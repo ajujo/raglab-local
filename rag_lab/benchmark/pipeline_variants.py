@@ -36,6 +36,7 @@ ALL_VARIANT_NAMES = VARIANT_NAMES + DIVERSITY_VARIANT_NAMES + HYDE_VARIANT_NAMES
 # Dense only
 # ---------------------------------------------------------------------------
 
+
 def run_dense(
     query: str,
     query_dense: np.ndarray,
@@ -54,7 +55,7 @@ def run_dense(
     dist_map = {cid: d for cid, d in zip(ids, distances)}
     for c in chunks:
         d = dist_map.get(c["chunk_id"], 1.0)
-        c["dense_score"] = max(0.0, round(1.0 - d, 6))   # cosine sim = 1 - dist
+        c["dense_score"] = max(0.0, round(1.0 - d, 6))  # cosine sim = 1 - dist
         c["bm25_score"] = 0.0
         c["sparse_score"] = 0.0
         c["rrf_score"] = 0.0
@@ -78,6 +79,7 @@ def run_dense(
 # ---------------------------------------------------------------------------
 # BM25 only
 # ---------------------------------------------------------------------------
+
 
 def run_bm25(
     query: str,
@@ -119,6 +121,7 @@ def run_bm25(
 # Dense + BM25 (RRF2, sparse disabled)
 # ---------------------------------------------------------------------------
 
+
 def run_dense_bm25(
     query: str,
     query_dense: np.ndarray,
@@ -154,6 +157,7 @@ def run_dense_bm25(
 # ---------------------------------------------------------------------------
 # Dense + BM25 + Sparse rescore (RRF3)
 # ---------------------------------------------------------------------------
+
 
 def run_hybrid(
     query: str,
@@ -191,6 +195,7 @@ def run_hybrid(
 # ---------------------------------------------------------------------------
 # Full pipeline: hybrid + cross-encoder reranker
 # ---------------------------------------------------------------------------
+
 
 def run_full(
     query: str,
@@ -235,6 +240,7 @@ def run_full(
 # ---------------------------------------------------------------------------
 # Full pipeline with HyDE dense augmentation
 # ---------------------------------------------------------------------------
+
 
 def run_full_hyde(
     query: str,
@@ -281,12 +287,12 @@ def run_full_hyde(
 
     # Step 3: Hybrid search — original text for BM25, hyde dense for vector
     chunks, hs_stats = hybrid_search(
-        query,           # original text → BM25 search (never contaminated by LLM)
+        query,  # original text → BM25 search (never contaminated by LLM)
         vector_store,
         doc_store,
         fts_store,
-        query_dense=effective_dense,   # hypothetical (or original fallback)
-        query_sparse=query_sparse,     # original sparse weights
+        query_dense=effective_dense,  # hypothetical (or original fallback)
+        query_sparse=query_sparse,  # original sparse weights
         top_k=top_k,
         rrf_k=rrf_k,
         doc_ids=doc_ids,
@@ -306,6 +312,7 @@ def run_full_hyde(
 # ---------------------------------------------------------------------------
 # Diversity variants
 # ---------------------------------------------------------------------------
+
 
 def run_hybrid_cap(
     query: str,
@@ -381,6 +388,7 @@ def run_hybrid_mmr(
 # Dispatcher
 # ---------------------------------------------------------------------------
 
+
 def run_variant(
     name: str,
     query: str,
@@ -403,22 +411,51 @@ def run_variant(
     if name == "bm25":
         return run_bm25(query, fts_store, doc_store, top_k, doc_ids)
     if name == "dense_bm25":
-        return run_dense_bm25(query, query_dense, vector_store, doc_store, fts_store,
-                              top_k, rrf_k, doc_ids)
+        return run_dense_bm25(query, query_dense, vector_store, doc_store, fts_store, top_k, rrf_k, doc_ids)
     if name == "hybrid":
-        return run_hybrid(query, query_dense, query_sparse, vector_store, doc_store,
-                          fts_store, top_k, rrf_k, doc_ids)
+        return run_hybrid(query, query_dense, query_sparse, vector_store, doc_store, fts_store, top_k, rrf_k, doc_ids)
     if name == "full":
-        return run_full(query, query_dense, query_sparse, vector_store, doc_store,
-                        fts_store, top_k, rrf_k, rerank_device, doc_ids)
+        return run_full(
+            query, query_dense, query_sparse, vector_store, doc_store, fts_store, top_k, rrf_k, rerank_device, doc_ids
+        )
     if name == "full_hyde":
-        return run_full_hyde(query, query_dense, query_sparse, vector_store, doc_store,
-                             fts_store, top_k, rrf_k, rerank_device,
-                             embedding_device=embedding_device, doc_ids=doc_ids)
+        return run_full_hyde(
+            query,
+            query_dense,
+            query_sparse,
+            vector_store,
+            doc_store,
+            fts_store,
+            top_k,
+            rrf_k,
+            rerank_device,
+            embedding_device=embedding_device,
+            doc_ids=doc_ids,
+        )
     if name == "hybrid_cap":
-        return run_hybrid_cap(query, query_dense, query_sparse, vector_store, doc_store,
-                              fts_store, top_k, rrf_k, doc_cap=doc_cap, doc_ids=doc_ids)
+        return run_hybrid_cap(
+            query,
+            query_dense,
+            query_sparse,
+            vector_store,
+            doc_store,
+            fts_store,
+            top_k,
+            rrf_k,
+            doc_cap=doc_cap,
+            doc_ids=doc_ids,
+        )
     if name == "hybrid_mmr":
-        return run_hybrid_mmr(query, query_dense, query_sparse, vector_store, doc_store,
-                              fts_store, top_k, rrf_k, mmr_lambda=mmr_lambda, doc_ids=doc_ids)
+        return run_hybrid_mmr(
+            query,
+            query_dense,
+            query_sparse,
+            vector_store,
+            doc_store,
+            fts_store,
+            top_k,
+            rrf_k,
+            mmr_lambda=mmr_lambda,
+            doc_ids=doc_ids,
+        )
     raise ValueError(f"Unknown variant: {name!r}. Choose from: {ALL_VARIANT_NAMES}")

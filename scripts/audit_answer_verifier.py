@@ -21,7 +21,7 @@ import logging
 import os
 import sys
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -130,6 +130,7 @@ _DRY_RUN_RESPONSE = (
 # Result dataclass
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class AuditEntry:
     id: str
@@ -146,7 +147,7 @@ class AuditEntry:
     confidence_level: str
     consistency_parse_success: bool
     elapsed_s: float
-    verdict: str           # PASS | WARN | FAIL
+    verdict: str  # PASS | WARN | FAIL
     verdict_reason: str
     error: Optional[str] = None
 
@@ -154,6 +155,7 @@ class AuditEntry:
 # ---------------------------------------------------------------------------
 # Assessment logic
 # ---------------------------------------------------------------------------
+
 
 def assess(entry_def: dict, response: str, vr: Any) -> tuple[str, str]:
     """Return (verdict, reason) given query definition and VerificationResult."""
@@ -184,8 +186,7 @@ def assess(entry_def: dict, response: str, vr: Any) -> tuple[str, str]:
         return "WARN", f"Out-of-corpus query but system produced {n_total} citations."
 
     # Hallucination detected by consistency check
-    if (vr.consistency_result.parse_success
-            and vr.consistency_result.has_hallucinations):
+    if vr.consistency_result.parse_success and vr.consistency_result.has_hallucinations:
         return "FAIL", "Consistency check detected hallucinations."
 
     # Zero citations when citations are expected
@@ -222,6 +223,7 @@ def assess(entry_def: dict, response: str, vr: Any) -> tuple[str, str]:
 # Pipeline runner
 # ---------------------------------------------------------------------------
 
+
 def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
     """Run the full retrieval→generation→verification pipeline for one query."""
     from rag_lab.config import (
@@ -238,10 +240,8 @@ def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
     from rag_lab.generation.prompt_builder import build_prompt
     from rag_lab.generation.llm_client import generate_response
     from rag_lab.verification.pipeline import verify_and_score
-    from rag_lab.exceptions import LLMConnectionError
 
     query_text = query_def["text"]
-    error: Optional[str] = None
     t0 = time.monotonic()
 
     try:
@@ -255,15 +255,16 @@ def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
 
         # Embed query
         device = os.getenv("EMBEDDING_DEVICE", EMBEDDING_DEVICE)
-        dense_emb, sparse_dict = encode_chunks(
-            [{"text": query_text}], batch_size=1, device=device
-        )
+        dense_emb, sparse_dict = encode_chunks([{"text": query_text}], batch_size=1, device=device)
         query_dense = dense_emb[0]
         query_sparse = next(iter(sparse_dict.values()), {}) if sparse_dict else {}
 
         # Retrieve
         results = hybrid_search(
-            query_text, vs, ds, fts,
+            query_text,
+            vs,
+            ds,
+            fts,
             query_dense=query_dense,
             query_sparse=query_sparse,
             top_k=top_k * 2,
@@ -275,9 +276,7 @@ def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
         results = rerank(query_text, results[:20], top_k=top_k * 2, device=device)
 
         top_chunks = results[:RERANK_TOP_K]
-        retrieval_scores = [
-            r.get("rerank_score", r.get("score", 0.5)) for r in top_chunks
-        ]
+        retrieval_scores = [r.get("rerank_score", r.get("score", 0.5)) for r in top_chunks]
 
         # Generate (or use dry-run stub)
         if dry_run:
@@ -354,10 +353,9 @@ def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
 # Main
 # ---------------------------------------------------------------------------
 
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="End-to-end audit of the answer/citation/verifier layer."
-    )
+    parser = argparse.ArgumentParser(description="End-to-end audit of the answer/citation/verifier layer.")
     parser.add_argument(
         "--suite",
         default="answer_e2e",
@@ -383,17 +381,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     suite = QUERY_SUITES[args.suite]
-    output_path = Path(args.output) if args.output else (
-        _ROOT / "data" / "audits" / "v1.18.1_answer_verifier_e2e.json"
-    )
+    output_path = Path(args.output) if args.output else (_ROOT / "data" / "audits" / "v1.18.1_answer_verifier_e2e.json")
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    print(f"\n{'='*60}")
-    print(f"  RAG-Lab Answer Verifier E2E Audit")
+    print(f"\n{'=' * 60}")
+    print("  RAG-Lab Answer Verifier E2E Audit")
     print(f"  Suite : {args.suite}  ({len(suite)} queries)")
     print(f"  Mode  : {'DRY-RUN (no LLM)' if args.dry_run else 'LIVE (LLM required)'}")
     print(f"  Output: {output_path}")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
     entries: list[AuditEntry] = []
     for q in suite:
@@ -411,9 +407,9 @@ def main(argv: list[str] | None = None) -> int:
     for e in entries:
         counts[e.verdict] = counts.get(e.verdict, 0) + 1
 
-    print(f"\n{'─'*60}")
+    print(f"\n{'─' * 60}")
     print(f"  Results: {counts['PASS']} PASS  {counts['WARN']} WARN  {counts['FAIL']} FAIL")
-    print(f"{'─'*60}\n")
+    print(f"{'─' * 60}\n")
 
     # Verification checks specific to v1.18 bug fixes
     _print_v1_18_checks(entries)
@@ -481,5 +477,6 @@ def _print_v1_18_checks(entries: list[AuditEntry]) -> None:
 
 if __name__ == "__main__":
     from rag_lab.logging_config import setup_logging
+
     setup_logging("WARNING")
     sys.exit(main())

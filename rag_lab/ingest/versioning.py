@@ -40,9 +40,20 @@ from rag_lab.exceptions import VersioningError
 logger = logging.getLogger("rag_lab")
 
 _CHUNK_COLS = [
-    "chunk_id", "doc_id", "text", "heading_path", "tipo", "posicion_relativa",
-    "n_tokens", "line_start", "line_end", "sparse_tokens", "sparse_weights",
-    "embedding_model_name", "embedding_model_version", "embedding_dim",
+    "chunk_id",
+    "doc_id",
+    "text",
+    "heading_path",
+    "tipo",
+    "posicion_relativa",
+    "n_tokens",
+    "line_start",
+    "line_end",
+    "sparse_tokens",
+    "sparse_weights",
+    "embedding_model_name",
+    "embedding_model_version",
+    "embedding_dim",
     "sparse_format_version",
 ]
 
@@ -69,10 +80,9 @@ class VersionHandle:
 # Low-level helpers
 # ---------------------------------------------------------------------------
 
+
 def _table_exists(conn, name: str) -> bool:
-    return conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)
-    ).fetchone() is not None
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
 
 
 def _strict(vector_store) -> bool:
@@ -100,16 +110,13 @@ def _current_chunk_ids(conn, doc_id: str) -> List[str]:
     active = _get_active(conn, doc_id)
     if active is not None:
         return list(active["chunk_ids"])
-    return [r[0] for r in conn.execute(
-        "SELECT chunk_id FROM chunks WHERE doc_id=?", (doc_id,)
-    )]
+    return [r[0] for r in conn.execute("SELECT chunk_id FROM chunks WHERE doc_id=?", (doc_id,))]
 
 
 def _latest_committed_run(conn, doc_id: str) -> Optional[str]:
     """Latest COMMITTED run, deterministic by insertion order (rowid)."""
     row = conn.execute(
-        "SELECT run_id FROM ingest_runs WHERE doc_id=? AND status='COMMITTED' "
-        "ORDER BY rowid DESC LIMIT 1",
+        "SELECT run_id FROM ingest_runs WHERE doc_id=? AND status='COMMITTED' ORDER BY rowid DESC LIMIT 1",
         (doc_id,),
     ).fetchone()
     return row[0] if row else None
@@ -154,6 +161,7 @@ def _mark_run(conn, run_id: Optional[str], status: str) -> None:
 # Vector helpers
 # ---------------------------------------------------------------------------
 
+
 def _vector_snapshot(doc_id, vector_store):
     """Return {chunk_id: (embedding_bytes, document, metadata_json)}.
 
@@ -163,24 +171,18 @@ def _vector_snapshot(doc_id, vector_store):
     getter = getattr(vector_store, "get_by_doc_id", None)
     if getter is None:
         if _strict(vector_store):
-            raise VersioningError(
-                f"vector store lacks get_by_doc_id; cannot snapshot {doc_id!r}"
-            )
+            raise VersioningError(f"vector store lacks get_by_doc_id; cannot snapshot {doc_id!r}")
         return {}
     try:
         data = getter(doc_id)
     except Exception as exc:
         if _strict(vector_store):
-            raise VersioningError(
-                f"failed to read existing vectors for {doc_id!r}: {exc}"
-            ) from exc
+            raise VersioningError(f"failed to read existing vectors for {doc_id!r}: {exc}") from exc
         logger.warning("versioning: vector snapshot read failed for %r: %s", doc_id, exc)
         return {}
     if not isinstance(data, dict):
         if _strict(vector_store):
-            raise VersioningError(
-                f"vector store returned non-dict snapshot for {doc_id!r}: {type(data)!r}"
-            )
+            raise VersioningError(f"vector store returned non-dict snapshot for {doc_id!r}: {type(data)!r}")
         return {}
     ids = data.get("ids") or []
     embeddings = data.get("embeddings")
@@ -257,6 +259,7 @@ def _vector_restore(rows, vector_store) -> None:
 # Snapshot
 # ---------------------------------------------------------------------------
 
+
 def _clear_snapshot(conn, doc_id: str) -> None:
     conn.execute("DELETE FROM version_snapshot_chunks WHERE doc_id=?", (doc_id,))
     conn.execute("DELETE FROM version_snapshot_vectors WHERE doc_id=?", (doc_id,))
@@ -292,16 +295,16 @@ def _snapshot_document(conn, doc_id: str, old_run_id: Optional[str], vector_stor
             doc_row = json.dumps(dict(zip(dcols, fetched)), ensure_ascii=False)
     tags = []
     if _table_exists(conn, "document_tags"):
-        tags = [r[0] for r in conn.execute(
-            "SELECT t.name FROM document_tags dt JOIN tags t ON dt.tag_id=t.tag_id "
-            "WHERE dt.doc_id=?",
-            (doc_id,),
-        )]
+        tags = [
+            r[0]
+            for r in conn.execute(
+                "SELECT t.name FROM document_tags dt JOIN tags t ON dt.tag_id=t.tag_id WHERE dt.doc_id=?",
+                (doc_id,),
+            )
+        ]
     old_hash = ""
     if _table_exists(conn, "document_versions"):
-        r = conn.execute(
-            "SELECT content_hash FROM document_versions WHERE doc_id=?", (doc_id,)
-        ).fetchone()
+        r = conn.execute("SELECT content_hash FROM document_versions WHERE doc_id=?", (doc_id,)).fetchone()
         if r and r[0]:
             old_hash = r[0]
     conn.execute(
@@ -314,9 +317,7 @@ def _snapshot_document(conn, doc_id: str, old_run_id: Optional[str], vector_stor
 
 
 def _restore_document_meta(conn, doc_id: str) -> None:
-    snap = conn.execute(
-        "SELECT doc_json, tags_json FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)
-    ).fetchone()
+    snap = conn.execute("SELECT doc_json, tags_json FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)).fetchone()
     if not _table_exists(conn, "documents"):
         return
     conn.execute("DELETE FROM documents WHERE doc_id=?", (doc_id,))
@@ -358,8 +359,7 @@ def _restore_vectors(conn, doc_id: str, vector_store) -> None:
     """Delete the current vectors for the doc, then restore the snapshot."""
     _vector_delete_doc(doc_id, vector_store)
     rows = conn.execute(
-        "SELECT chunk_id, embedding, document, metadata_json "
-        "FROM version_snapshot_vectors WHERE doc_id=?",
+        "SELECT chunk_id, embedding, document, metadata_json FROM version_snapshot_vectors WHERE doc_id=?",
         (doc_id,),
     ).fetchall()
     _vector_restore([(r[0], (r[1], r[2], r[3])) for r in rows], vector_store)
@@ -368,6 +368,7 @@ def _restore_vectors(conn, doc_id: str, vector_store) -> None:
 # ---------------------------------------------------------------------------
 # Journal
 # ---------------------------------------------------------------------------
+
 
 def _supersede_other_ops(conn, doc_id: str, keep_op_id: Optional[int]) -> None:
     if keep_op_id is None:
@@ -391,17 +392,13 @@ def _set_op(conn, op_id: int, state: str, fields: dict) -> None:
     captured by ``begin_replace`` across the RESTORING/COMMITTING transitions so
     recovery can reconcile the run and batch rows (P0B-02).
     """
-    row = conn.execute(
-        "SELECT payload_json FROM version_ops WHERE id=?", (op_id,)
-    ).fetchone()
+    row = conn.execute("SELECT payload_json FROM version_ops WHERE id=?", (op_id,)).fetchone()
     try:
         payload = json.loads(row[0]) if row and row[0] else {}
     except (TypeError, ValueError):
         payload = {}
     payload.update(fields)
-    run_id = (
-        payload.get("new_run") or payload.get("old_run") or payload.get("attempt_run")
-    )
+    run_id = payload.get("new_run") or payload.get("old_run") or payload.get("attempt_run")
     conn.execute(
         "UPDATE version_ops SET state=?, payload_json=?, run_id=? WHERE id=?",
         (state, json.dumps(payload), run_id, op_id),
@@ -413,8 +410,13 @@ def _new_op(conn, doc_id: str, state: str, payload: dict) -> int:
     return conn.execute(
         "INSERT INTO version_ops (doc_id, op, run_id, state, created_at, payload_json) "
         "VALUES (?, ?, ?, ?, datetime('now'), ?)",
-        (doc_id, payload.get("phase", "REPLACE"), payload.get("old_run") or payload.get("new_run"),
-         state, json.dumps(payload)),
+        (
+            doc_id,
+            payload.get("phase", "REPLACE"),
+            payload.get("old_run") or payload.get("new_run"),
+            state,
+            json.dumps(payload),
+        ),
     ).lastrowid
 
 
@@ -422,19 +424,22 @@ def _new_op(conn, doc_id: str, state: str, payload: dict) -> int:
 # Apply helpers (shared by normal and recovery paths)
 # ---------------------------------------------------------------------------
 
-def _apply_commit(conn, vector_store, doc_id: str, new_run_id: Optional[str],
-                  new_ids: List[str], obsolete: List[str],
-                  generation: Optional[int] = None,
-                  content_hash: Optional[str] = None) -> None:
+
+def _apply_commit(
+    conn,
+    vector_store,
+    doc_id: str,
+    new_run_id: Optional[str],
+    new_ids: List[str],
+    obsolete: List[str],
+    generation: Optional[int] = None,
+    content_hash: Optional[str] = None,
+) -> None:
     new_ids = list(dict.fromkeys(new_ids or []))
     if obsolete:
         ph = ", ".join("?" * len(obsolete))
-        conn.execute(
-            f"DELETE FROM chunks WHERE doc_id=? AND chunk_id IN ({ph})", [doc_id, *obsolete]
-        )
-        conn.execute(
-            f"DELETE FROM chunks_fts WHERE doc_id=? AND chunk_id IN ({ph})", [doc_id, *obsolete]
-        )
+        conn.execute(f"DELETE FROM chunks WHERE doc_id=? AND chunk_id IN ({ph})", [doc_id, *obsolete])
+        conn.execute(f"DELETE FROM chunks_fts WHERE doc_id=? AND chunk_id IN ({ph})", [doc_id, *obsolete])
         conn.commit()
         _vector_delete(obsolete, vector_store)
 
@@ -457,16 +462,13 @@ def _apply_commit(conn, vector_store, doc_id: str, new_run_id: Optional[str],
         _mark_run(conn, new_run_id, "COMMITTED")
 
 
-def _apply_restore(conn, vector_store, doc_id: str,
-                   old_run_id: Optional[str], old_ids: List[str]) -> None:
+def _apply_restore(conn, vector_store, doc_id: str, old_run_id: Optional[str], old_ids: List[str]) -> None:
     old_ids = list(old_ids or [])
     _restore_chunks(conn, doc_id)
     generation = (_get_active(conn, doc_id) or {}).get("generation", 0)
     snap_hash = ""
     try:
-        row = conn.execute(
-            "SELECT content_hash FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)
-        ).fetchone()
+        row = conn.execute("SELECT content_hash FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)).fetchone()
         if row and row[0]:
             snap_hash = row[0]
     except Exception:
@@ -489,8 +491,8 @@ def _apply_restore(conn, vector_store, doc_id: str,
 # Public API
 # ---------------------------------------------------------------------------
 
-def begin_replace(doc_id: str, conn, vector_store=None,
-                  run_id: Optional[str] = None) -> VersionHandle:
+
+def begin_replace(doc_id: str, conn, vector_store=None, run_id: Optional[str] = None) -> VersionHandle:
     """Snapshot the active version and journal the attempt BEFORE any write.
 
     Raises :class:`VersioningError` if a previous attempt for the document
@@ -512,22 +514,38 @@ def begin_replace(doc_id: str, conn, vector_store=None,
     _snapshot_document(conn, doc_id, old_run, vector_store)
 
     payload = {
-        "phase": "begin", "old_run": old_run, "old_ids": old_ids,
+        "phase": "begin",
+        "old_run": old_run,
+        "old_ids": old_ids,
         "attempt_run": run_id,
     }
     op_id = _new_op(conn, doc_id, "WRITING", payload)
     conn.commit()
     logger.info(
         "versioning: begin_replace doc_id=%r previous_run=%s previous_chunks=%d op=%s",
-        doc_id, old_run, len(old_ids), op_id,
+        doc_id,
+        old_run,
+        len(old_ids),
+        op_id,
     )
-    return VersionHandle(doc_id=doc_id, old_run_id=old_run,
-                         old_chunk_ids=list(old_ids), had_previous=had_previous,
-                         op_id=op_id, attempt_run=run_id)
+    return VersionHandle(
+        doc_id=doc_id,
+        old_run_id=old_run,
+        old_chunk_ids=list(old_ids),
+        had_previous=had_previous,
+        op_id=op_id,
+        attempt_run=run_id,
+    )
 
 
-def commit_replace(handle: VersionHandle, conn, vector_store, new_run_id: str,
-                   new_chunk_ids: List[str], content_hash: Optional[str] = None) -> None:
+def commit_replace(
+    handle: VersionHandle,
+    conn,
+    vector_store,
+    new_run_id: str,
+    new_chunk_ids: List[str],
+    content_hash: Optional[str] = None,
+) -> None:
     """Finalize a replacement: drop obsolete chunks, publish the new version."""
     doc_id = handle.doc_id
     new_ids = list(dict.fromkeys(new_chunk_ids or []))
@@ -535,9 +553,14 @@ def commit_replace(handle: VersionHandle, conn, vector_store, new_run_id: str,
     obsolete = [c for c in handle.old_chunk_ids if c not in new_set]
     generation = (_get_active(conn, doc_id) or {}).get("generation", 0) + 1
     payload = {
-        "phase": "commit", "old_run": handle.old_run_id, "old_ids": handle.old_chunk_ids,
-        "new_run": new_run_id, "new_ids": new_ids, "obsolete": obsolete,
-        "generation": generation, "content_hash": content_hash or "",
+        "phase": "commit",
+        "old_run": handle.old_run_id,
+        "old_ids": handle.old_chunk_ids,
+        "new_run": new_run_id,
+        "new_ids": new_ids,
+        "obsolete": obsolete,
+        "generation": generation,
+        "content_hash": content_hash or "",
     }
     op_id = handle.op_id
     if op_id is None:
@@ -548,15 +571,19 @@ def commit_replace(handle: VersionHandle, conn, vector_store, new_run_id: str,
     conn.commit()
 
     try:
-        _apply_commit(conn, vector_store, doc_id, new_run_id, new_ids, obsolete,
-                      generation=generation, content_hash=content_hash)
+        _apply_commit(
+            conn, vector_store, doc_id, new_run_id, new_ids, obsolete, generation=generation, content_hash=content_hash
+        )
     except Exception:
         logger.exception("versioning: commit_replace failed for %r; left for recovery", doc_id)
         raise
     _set_op(conn, op_id, "DONE", payload)
     logger.info(
         "versioning: commit_replace doc_id=%r run=%s new_chunks=%d obsolete=%d",
-        doc_id, new_run_id, len(new_ids), len(obsolete),
+        doc_id,
+        new_run_id,
+        len(new_ids),
+        len(obsolete),
     )
 
 
@@ -564,7 +591,8 @@ def rollback_replace(handle: VersionHandle, conn, vector_store) -> None:
     """Restore the pre-image captured by :func:`begin_replace` (idempotent)."""
     doc_id = handle.doc_id
     payload = {
-        "phase": "rollback", "old_run": handle.old_run_id,
+        "phase": "rollback",
+        "old_run": handle.old_run_id,
         "old_ids": handle.old_chunk_ids,
         "attempt_run": handle.attempt_run,
     }
@@ -578,9 +606,7 @@ def rollback_replace(handle: VersionHandle, conn, vector_store) -> None:
     conn.commit()
 
     # Resolve the aborted attempt's run id (preserved from begin/recovery).
-    row = conn.execute(
-        "SELECT payload_json FROM version_ops WHERE id=?", (op_id,)
-    ).fetchone()
+    row = conn.execute("SELECT payload_json FROM version_ops WHERE id=?", (op_id,)).fetchone()
     try:
         attempt_run = json.loads(row[0]).get("attempt_run") if row and row[0] else handle.attempt_run
     except (TypeError, ValueError):
@@ -597,7 +623,10 @@ def rollback_replace(handle: VersionHandle, conn, vector_store) -> None:
     _set_op(conn, op_id, "DONE", payload)
     logger.warning(
         "versioning: rollback_replace doc_id=%r restored_run=%s chunks=%d attempt_run=%s",
-        doc_id, handle.old_run_id, len(handle.old_chunk_ids), attempt_run,
+        doc_id,
+        handle.old_run_id,
+        len(handle.old_chunk_ids),
+        attempt_run,
     )
 
 
@@ -636,12 +665,8 @@ def admin_rollback(run_id: str, conn, vector_store) -> dict:
             "active_run": active_run,
         }
 
-    snap_ids = [r[0] for r in conn.execute(
-        "SELECT chunk_id FROM version_snapshot_chunks WHERE doc_id=?", (doc_id,)
-    )]
-    snap_doc = conn.execute(
-        "SELECT run_id FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)
-    ).fetchone()
+    snap_ids = [r[0] for r in conn.execute("SELECT chunk_id FROM version_snapshot_chunks WHERE doc_id=?", (doc_id,))]
+    snap_doc = conn.execute("SELECT run_id FROM version_snapshot_docs WHERE doc_id=?", (doc_id,)).fetchone()
     handle = VersionHandle(
         doc_id=doc_id,
         old_run_id=snap_doc[0] if snap_doc else None,
@@ -663,21 +688,26 @@ def admin_rollback(run_id: str, conn, vector_store) -> dict:
 # Recovery
 # ---------------------------------------------------------------------------
 
+
 def _finish_op(conn, op_id: int, vector_store, doc_id: str, state: str, payload: dict) -> None:
     if state == "WRITING":
         # The attempt never committed: restore the previous version.
-        _apply_restore(conn, vector_store, doc_id,
-                       payload.get("old_run"), payload.get("old_ids", []))
+        _apply_restore(conn, vector_store, doc_id, payload.get("old_run"), payload.get("old_ids", []))
         _mark_run(conn, payload.get("attempt_run"), "ROLLED_BACK")
     elif state == "COMMITTING":
-        _apply_commit(conn, vector_store, doc_id,
-                      payload.get("new_run"), payload.get("new_ids", []),
-                      payload.get("obsolete", []), generation=payload.get("generation"),
-                      content_hash=payload.get("content_hash"))
+        _apply_commit(
+            conn,
+            vector_store,
+            doc_id,
+            payload.get("new_run"),
+            payload.get("new_ids", []),
+            payload.get("obsolete", []),
+            generation=payload.get("generation"),
+            content_hash=payload.get("content_hash"),
+        )
         _mark_run(conn, payload.get("new_run"), "COMMITTED")
     elif state == "RESTORING":
-        _apply_restore(conn, vector_store, doc_id,
-                       payload.get("old_run"), payload.get("old_ids", []))
+        _apply_restore(conn, vector_store, doc_id, payload.get("old_run"), payload.get("old_ids", []))
         _mark_run(conn, payload.get("attempt_run"), "ROLLED_BACK")
     conn.execute("UPDATE version_ops SET state='DONE' WHERE id=?", (op_id,))
     conn.commit()
@@ -713,9 +743,7 @@ def recover_pending_ops(conn, vector_store=None) -> int:
     if n:
         logger.warning("versioning: recovered %d interrupted version operation(s)", n)
     if failures:
-        raise VersioningError(
-            f"{len(failures)} version operation(s) could not be recovered: {failures[:3]}"
-        )
+        raise VersioningError(f"{len(failures)} version operation(s) could not be recovered: {failures[:3]}")
     return n
 
 
@@ -730,12 +758,7 @@ def _recover_doc(doc_id: str, conn, vector_store) -> None:
         try:
             _finish_op(conn, op_id, vector_store, doc_id, state, payload)
         except Exception as exc:
-            raise VersioningError(
-                f"cannot recover pending op {op_id} ({state}) for {doc_id!r}: {exc}"
-            ) from exc
+            raise VersioningError(f"cannot recover pending op {op_id} ({state}) for {doc_id!r}: {exc}") from exc
     remaining = _pending_ops(conn, doc_id)
     if remaining:
-        raise VersioningError(
-            f"pending version operations remain for {doc_id!r}: "
-            f"{[r[0] for r in remaining]}"
-        )
+        raise VersioningError(f"pending version operations remain for {doc_id!r}: {[r[0] for r in remaining]}")

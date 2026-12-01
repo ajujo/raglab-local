@@ -46,12 +46,14 @@ class TestRerankScoreUsage:
         """Verificar que reranker.py adjunta 'rerank_score' al chunk."""
         from rag_lab.retrieval.reranker import rerank
         import inspect
+
         sig = inspect.signature(rerank)
         assert "chunks" in sig.parameters
 
     def test_verification_uses_correct_score(self):
         """Verificar que verify_and_score recibe los scores correctos."""
         from rag_lab.verification.pipeline import verify_and_score
+
         # Simular scores del reranker
         scores = [0.92, 0.7, 0.5]
         response = "Respuesta de prueba."

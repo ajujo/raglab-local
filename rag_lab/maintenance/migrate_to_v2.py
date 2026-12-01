@@ -15,11 +15,10 @@ Idempotent: safe to run multiple times. Already-migrated rows are skipped.
 import json
 import logging
 import sys
-from pathlib import Path
 
 import numpy as np
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH, STORAGE_DIR
+from rag_lab import config
 from rag_lab.logging_config import setup_logging
 from rag_lab.storage.docstore import DocStore
 
@@ -38,8 +37,7 @@ def migrate() -> dict:
 
     # Step 1: Open DocStore — initialize() applies the idempotent schema migration
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
+    conn = ds._ensure_open()
 
     total_chunks = ds.count()
     print(f"  Chunks in docstore: {total_chunks}")
@@ -73,9 +71,10 @@ def migrate() -> dict:
 
     # Step 3: Migrate sparse vectors from sparse_index.json
     sparse_migrated = 0
-    if STORAGE_DIR / "sparse_index.json".exists():
-        print(f"\n  Reading {STORAGE_DIR / "sparse_index.json"}...")
-        with open(STORAGE_DIR / "sparse_index.json", encoding="utf-8") as f:
+    sparse_index_path = config.get_storage_dir() / "sparse_index.json"
+    if sparse_index_path.exists():
+        print(f"\n  Reading {sparse_index_path}...")
+        with open(sparse_index_path, encoding="utf-8") as f:
             sparse_json = json.load(f)
 
         print(f"  Found {len(sparse_json)} entries in sparse_index.json")
@@ -109,12 +108,10 @@ def migrate() -> dict:
         else:
             print("  ✓ No new sparse vectors to migrate from JSON")
     else:
-        print(f"  (sparse_index.json not found at {STORAGE_DIR / "sparse_index.json"} — skipping)")
+        print(f"  (sparse_index.json not found at {sparse_index_path} — skipping)")
 
     # Step 4: Report remaining gaps
-    no_sparse = conn.execute(
-        "SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NULL"
-    ).fetchone()[0]
+    no_sparse = conn.execute("SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NULL").fetchone()[0]
 
     print(f"\n  Chunks without sparse BLOBs: {no_sparse}")
     if no_sparse > 0:

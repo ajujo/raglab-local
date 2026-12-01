@@ -5,12 +5,12 @@ en una única función que se ejecuta después de la generación del LLM.
 """
 
 import logging
-from typing import List
+from typing import List, TypedDict
 
 from rag_lab.generation.llm_client import generate_response
 from rag_lab.verification.verifier import CitationResult, verify_citations_layer, CitationStatus
 from rag_lab.verification.consistency import run_consistency_check, ConsistencyResult
-from rag_lab.verification.scoring import calculate_score, ScoreResult, ConfidenceLevel
+from rag_lab.verification.scoring import calculate_score, ScoreResult
 
 logger = logging.getLogger("rag_lab")
 
@@ -47,6 +47,13 @@ def _score_bar(score: float, width: int = _SCORE_BAR_WIDTH) -> str:
     return "█" * filled + "░" * empty
 
 
+class _CitationEvidence(TypedDict):
+    chunk_id: str | None
+    doc_id: str | None
+    lines: tuple[int | str | None, int | str | None] | None
+    status: str
+
+
 class VerificationResult:
     """Resultado completo de la capa de verificación."""
 
@@ -58,7 +65,7 @@ class VerificationResult:
         score_result: ScoreResult,
         retrieved_chunks: List[dict],
         retrieval_scores: List[float],
-    ):
+    ) -> None:
         self.response = response
         self.citation_results = citation_results
         self.consistency_result = consistency_result
@@ -67,9 +74,9 @@ class VerificationResult:
         self.retrieval_scores = retrieval_scores
 
     @property
-    def evidence_map(self) -> dict:
+    def evidence_map(self) -> dict[int, _CitationEvidence]:
         """Map citation index (1-based) → {chunk_id, doc_id, lines, status}."""
-        out = {}
+        out: dict[int, _CitationEvidence] = {}
         for i, cr in enumerate(self.citation_results, 1):
             out[i] = {
                 "chunk_id": cr.chunk_id,
@@ -77,7 +84,9 @@ class VerificationResult:
                 "lines": (
                     cr.matched_chunk.get("line_start"),
                     cr.matched_chunk.get("line_end"),
-                ) if cr.matched_chunk else None,
+                )
+                if cr.matched_chunk
+                else None,
                 "status": cr.status.value,
             }
         return out
@@ -134,11 +143,11 @@ class VerificationResult:
         valid_citations = sum(1 for r in self.citation_results if r.status == CitationStatus.VALID)
         total_citations = len(self.citation_results)
 
-        cr = self.consistency_result
-        if cr.parse_success:
-            if cr.has_hallucinations:
+        consistency = self.consistency_result
+        if consistency.parse_success:
+            if consistency.has_hallucinations:
                 consistency_status = "ALUCINACIONES ⚠"
-            elif cr.has_unsupported_claims or cr.has_contradictions:
+            elif consistency.has_unsupported_claims or consistency.has_contradictions:
                 consistency_status = "WARN ⚠"
             else:
                 consistency_status = "OK ✓"
@@ -153,17 +162,13 @@ class VerificationResult:
 
         # Construir sección de fragmentos recuperados
         chunks_lines = []
-        for i, (chunk, raw_sc, norm_sc) in enumerate(
-            zip(self.retrieved_chunks, self.retrieval_scores, norm_scores)
-        ):
+        for i, (chunk, raw_sc, norm_sc) in enumerate(zip(self.retrieved_chunks, self.retrieval_scores, norm_scores)):
             doc_id = chunk.get("doc_id", "desconocido")
             line_start = chunk.get("line_start", "?")
             line_end = chunk.get("line_end", "?")
             display_score = norm_sc * 10  # Scale to 0-10
             bar = _score_bar(norm_sc)
-            chunks_lines.append(
-                f"  [{i+1}] {doc_id} | Líneas {line_start}-{line_end}  {display_score:4.1f}/10 {bar}"
-            )
+            chunks_lines.append(f"  [{i + 1}] {doc_id} | Líneas {line_start}-{line_end}  {display_score:4.1f}/10 {bar}")
 
         chunks_section = "\n".join(chunks_lines)
 
@@ -194,7 +199,7 @@ class VerificationResult:
                     snippet += "…"
                 block += f"    [{i}] {doc} | Líneas {ls}-{le}  →  chunk_id: {cid}\n"
                 if snippet:
-                    block += f"        \"{snippet}\"\n"
+                    block += f'        "{snippet}"\n'
 
         block += "─" * 45
 
@@ -230,7 +235,9 @@ def verify_and_score(
             llm_call=lambda prompt: generate_response("", prompt),
             max_retries=2,
         )
-        logger.info(f"Consistency check: parse_success={consistency_result.parse_success}, score={consistency_result.score}")
+        logger.info(
+            f"Consistency check: parse_success={consistency_result.parse_success}, score={consistency_result.score}"
+        )
     else:
         # Score neutral-leaning (not a boost) when check is explicitly disabled
         consistency_result = ConsistencyResult(

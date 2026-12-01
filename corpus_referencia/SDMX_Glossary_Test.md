@@ -1,3 +1,12 @@
+---
+doc_id: SDMX_Glossary_Test
+title: Documento de Prueba SDMX — Glossario y Referencias
+domain: sdmx
+source_type: glossary
+language: es
+version: "unversioned"
+---
+
 # Documento de Prueba SDMX — Glossario y Referencias
 
 ## 1. Definiciones Básicas
