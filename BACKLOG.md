@@ -18,31 +18,7 @@ Tablero vivo único de tareas pendientes para el desarrollo y mantenimiento asis
 
 Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de menor a mayor complejidad.
 
-### Oleada 1 — Limpieza de cimientos (`G-03` + `G-04`)
-
-- [ ] **B-21 — Migrar `rag_lab/maintenance/` a rutas dinámicas y simplificar `_PATH_BINDINGS` en `tests/conftest.py` (`G-04`, 4/4)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-21` *(desde `p1-f1-cache-v2`, commit `fab7879`)*
-  - **ALLOWED_DIR:** `rag_lab/maintenance,FEATURE_MAP.md`
-  - **Dependencias / Coordinación:** Esperar al cierre de **`B-16`, `B-17`, `B-18`, `B-19` y `B-20`** (cierra `G-04` y la Oleada 1).
-  - **Objetivo:** Migrar `rag_lab/maintenance/{backfill_sparse,hnsw_profiles,migrate_to_v2,migrate_to_v3}.py` a resolución dinámica desde `rag_lab.config`, reducir `_PATH_BINDINGS` en `tests/conftest.py` a únicamente las rutas raíz de `rag_lab.config` (manteniendo intacta la guarda SHA-256 de producción), añadir un test en `tests/test_cli/test_store_isolation_guard.py` (o `tests/test_utils/`) que verifique cero referencias residuales a `DOCDSTORE_SQLITE_PATH` fuera del alias en `rag_lab/config.py`, y actualizar la nota de aislamiento en `FEATURE_MAP.md`.
-  - **Criterios de aceptación:**
-    - [x] `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/` solo devuelve `rag_lab/config.py` (el alias temporal).
-    - [x] `_PATH_BINDINGS` en `tests/conftest.py` solo parchea atributos de `rag_lab.config` (≤ 7 entradas).
-    - [x] `pytest tests/test_maintenance/ tests/test_cli/test_store_isolation_guard.py -v` termina con `exit code 0`.
-    - [x] `ALLOWED_DIR="rag_lab/maintenance,FEATURE_MAP.md" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:**
-
-    | Comprobación | Comando exacto | Resultado observado | Exit code |
-    | :--- | :--- | :--- | :---: |
-    | Referencias residuales a `DOCDSTORE_SQLITE_PATH` | `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/` | Solo 3 líneas en `rag_lab/config.py` (alias temporal y fallback en `get_docstore_path()`) | `0` |
-    | Linter y formato incremental | `/Users/ajujo/miniconda3/envs/rag/bin/ruff format --check tests/test_maintenance/test_runtime_paths.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/maintenance tests/conftest.py tests/test_maintenance tests/test_cli/test_store_isolation_guard.py tests/test_ingest/test_frontmatter_contract.py tests/test_ingest/test_validation.py tests/integration/test_full_pipeline.py tests/integration/conftest.py` | `1 file already formatted`, `All checks passed!` | `0` |
-    | Tipado `mypy` del módulo (con y sin overrides) | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/maintenance/ --follow-imports=silent && /Users/ajujo/miniconda3/envs/rag/bin/mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --follow-imports=silent rag_lab/maintenance/backfill_sparse.py rag_lab/maintenance/hnsw_profiles.py rag_lab/maintenance/migrate_to_v2.py rag_lab/maintenance/migrate_to_v3.py` | `Success: no issues found in 7 source files` y `Success: no issues found in 4 source files` | `0` |
-    | Suite offline sin `conftest.py` | `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 HF_HOME=/tmp/rag-hf-empty HF_HUB_CACHE=/tmp/rag-hf-empty/hub /Users/ajujo/miniconda3/envs/rag/bin/python -B -m pytest --noconftest -p no:cacheprovider tests/test_maintenance/ -v` | `63 passed in 0.64s` (incluye 4 nuevos casos en `tests/test_maintenance/test_runtime_paths.py`) | `0` |
-    | Suite de aceptación del módulo y guarda | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_maintenance/ tests/test_cli/test_store_isolation_guard.py -v` | `78 passed in 0.61s` (incluye verificación de `_PATH_BINDINGS` ≤ 7 en `rag_lab.config` y cero referencias residuales) | `0` |
-    | Gate global `check-all.sh` | `ALLOWED_DIR="rag_lab/maintenance,FEATURE_MAP.md" ./scripts/check-all.sh` | `ALLOWED_DIR`, secretos, `compileall`, `ruff check`, `ruff format --check`, `mypy rag_lab` (`79 source files`), `pytest` (`1320 passed, 1 skipped`), `Fallos: 0`, `Advertencias: 0` | `0` |
-
-  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)` — Simplificación final de `tests/conftest.py` y validación integral del aislamiento SHA-256.
+*(Sin tickets pendientes: Oleada 1 `G-03` + `G-04` cerrada con `B-16`–`B-21`. Pendiente trocear la Oleada 2 `G-02` + `G-01`.)*
 
 ---
 
@@ -50,7 +26,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `/grill-me` antes de trocearlas en tareas atómicas.
 
-> **Hoja de ruta aprobada (4 oleadas):** **Oleada 1 (`G-03` → `G-04`)** → **Oleada 2 (`G-02` + `G-01`)** → **Oleada 3 (`G-05`)** → **Oleada 4 (`G-07` → `G-06`)**. Solo la Oleada 1 está troceada en tickets atómicos (`B-16`–`B-21`); las siguientes oleadas se trocearán al cerrar la anterior sobre el código real actualizado.
+> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → **Oleada 2 (`G-02` + `G-01`)** → **Oleada 3 (`G-05`)** → **Oleada 4 (`G-07` → `G-06`)**. Las siguientes oleadas se trocearán sobre el código real actualizado.
 
 1. **G-01 — Desacoplar `rag_lab/cli_ingest.py` (1.513 líneas) hacia `rag_lab/ingest/`**
    Separar el parsing Typer/Rich de la preparación paralela y la orquestación transaccional por lotes para facilitar el aislamiento por módulo y las pruebas unitarias sin depender de la capa CLI.
@@ -60,13 +36,13 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
    Consolidar la secuencia `process_query -> encode_chunks -> hybrid_search -> rerank -> build_prompt_plan -> generate_response -> verify_and_score`, hoy duplicada entre `rag_lab/cli.py`, `rag_lab/cli_chat.py` y `rag_lab/evaluation/e2e_runner.py` (y alinear diferencias como `query_cache` o `use_for_sparse` ausentes en `cli_chat.py`).
    - *Decisión aprobada (Oleada 2, 3A):* Unificar el pipeline de consulta en un único motor compartido; activar caché de recuperación por defecto también en `chat` (con `--no-cache` y `/cache on|off`), corregir `use_for_sparse` y `--profile` en `chat`, manteniendo `eval run` siempre sin caché. *(Trocear al cerrar Oleada 1.)*
 
-3. **G-03 — Resolver o deprecar subsistemas legacy paralelos**
+3. [x] **G-03 — Resolver o deprecar subsistemas legacy paralelos** *(Estado: `DONE`, cerrada en Oleada 1 con `B-16`–`B-17`)*
    Definir plan de retiro o aislamiento para `rag_lab/doc_manager/` (`storage/doc_manager.db`, paralelo a `cli_docs.py` + `MetadataStore`) y `rag_lab/feedback/feedback_store.py` (`feedback.db`, paralelo a `rag_lab/feedback/store.py` sobre `docstore.sqlite`).
-   - *Decisión aprobada (Oleada 1, 1A + 2A — troceada en `B-16`–`B-17`):* Eliminar `rag_lab/doc_manager/` conservando solo la lectura de `doc_manager.db` en `migrate_to_v3.py`; mantener el prompt rápido `[s/n]` en `query` y `chat` guardando en `docstore.sqlite` (`FeedbackStore`) sin migrar datos de prueba de `feedback.db`, y eliminar `feedback_store.py` + `analyze_feedback.py`.
+   - *Decisión aprobada y ejecutada (Oleada 1, 1A + 2A — `B-16` y `B-17`):* Eliminado `rag_lab/doc_manager/` conservando solo la lectura de `doc_manager.db` en `migrate_to_v3.py`; unificado el prompt rápido `[s/n]` en `query` y `chat` guardando en `docstore.sqlite` (`FeedbackStore`) y eliminados `feedback_store.py` + `analyze_feedback.py`.
 
-4. **G-04 — Inyección de rutas en runtime y corrección del typo `DOCDSTORE_SQLITE_PATH`**
+4. [x] **G-04 — Inyección de rutas en runtime y corrección del typo `DOCDSTORE_SQLITE_PATH`** *(Estado: `DONE`, cerrada en Oleada 1 con `B-18`–`B-21`)*
    Sustituir las constantes de ruta importadas por valor en múltiples módulos (que obligan a 44 monkeypatches en `tests/conftest.py:_PATH_BINDINGS`) por resolución dinámica o configuración inyectable, y renombrar `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` manteniendo alias temporal de compatibilidad.
-   - *Decisión aprobada (Oleada 1 — troceada en `B-18`–`B-21`):* Decisión técnica asumida — resolución dinámica de rutas desde `rag_lab/config.py` en runtime, corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` manteniendo alias temporal, y reducir `_PATH_BINDINGS` en `tests/conftest.py` a solo `rag_lab.config`.
+   - *Decisión aprobada y ejecutada (Oleada 1 — `B-18`–`B-21`):* Resolución dinámica de rutas desde `rag_lab/config.py` en runtime, corregido `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` manteniendo alias temporal solo en `rag_lab/config.py`, y reducido `_PATH_BINDINGS` en `tests/conftest.py` a 7 entradas sobre `rag_lab.config`.
 
 5. **G-05 — Endurecimiento global de `ruff` y retirada de overrides de `mypy`**
    Una vez completadas `B-06`–`B-15` (más los entrypoints CLI `cli*.py` y `doctor.py`), retirar `[[tool.mypy.overrides]]` de `pyproject.toml`, eliminar las exclusiones heredadas de `ruff` (`F401`, `F541`, `F841`, `E7xx`) y decidir la adopción global de `ruff format`.
@@ -93,6 +69,7 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-21 — Migrar `rag_lab/maintenance/` a rutas dinámicas y simplificar `_PATH_BINDINGS` en `tests/conftest.py` (`G-04`, 4/4)** (`Estado: DONE`, `fab7879`) — migrados `backfill_sparse.py`, `hnsw_profiles.py`, `migrate_to_v2.py` y `migrate_to_v3.py` (`get_doc_manager_db_path()`) a resolución dinámica vía `rag_lab.config`, reducido `_PATH_BINDINGS` en `tests/conftest.py` a 7 entradas sobre `rag_lab.config`, añadidos tests de invariantes en `tests/test_cli/test_store_isolation_guard.py` y de rutas dinámicas en `tests/test_maintenance/test_runtime_paths.py`, actualizada la nota de aislamiento en `FEATURE_MAP.md` y verificado con `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/` (solo `rag_lab/config.py`), `pytest tests/test_maintenance/ tests/test_cli/test_store_isolation_guard.py -v` (`78 passed`, `exit code 0`), `mypy rag_lab/maintenance/ --follow-imports=silent` (`0` errores) y `ALLOWED_DIR="rag_lab/maintenance,FEATURE_MAP.md" ./scripts/check-all.sh` (`1320 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
 - [x] **B-20 — Migrar entrypoints CLI, `evaluation/` y `benchmark/` a rutas dinámicas (`G-04`, 3/4)** (`Estado: DONE`, `32bfd89`, merge `f8c6ae0`) — migrados `cli.py`, `cli_chat.py`, `cli_docs.py`, `cli_eval.py`, `cli_ingest.py`, `rag_lab/evaluation/{config,dataset,ragas_applicability}.py` y `rag_lab/benchmark/{__main__,calibrate,runner}.py` a resolución dinámica vía `rag_lab.config`, retirados sus bindings en `tests/conftest.py` (conflicto de merge con `B-19` resuelto en `f8c6ae0`) y verificado con `pytest tests/test_cli/test_store_isolation_guard.py tests/test_storage/ tests/test_cli/ -q` (`205 passed`, `exit code 0`).
 - [x] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)** (`Estado: DONE`, `404539a`) — migrados `rag_lab/storage/{docstore,fts_store,metadata_store,vector_store}.py`, `rag_lab/cache/query_cache.py`, `rag_lab/feedback/store.py` y `rag_lab/ingest/{cleaner,manifest}.py` a resolución dinámica vía `rag_lab.config`, retirados sus bindings y sentinels `_DATA_DIR_AT_IMPORT` de `tests/conftest.py`, y verificado tras el merge con `pytest tests/test_cli/test_store_isolation_guard.py tests/test_storage/ tests/test_cli/ -q` (`205 passed`, `exit code 0`).
 - [x] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)** (`Estado: DONE`, `7f66a93`) — constante canónica `DOCSTORE_SQLITE_PATH` con alias temporal `DOCDSTORE_SQLITE_PATH`, getters dinámicos en runtime (`get_data_dir`, `get_storage_dir`, `get_docstore_path`, `get_vector_store_path`, `get_feedback_db_path`, `get_query_cache_path`), 5 tests en `tests/test_utils/test_config_paths.py` (`23 passed`), `mypy rag_lab/config.py` (`0` errores) y `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` (`1303 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
