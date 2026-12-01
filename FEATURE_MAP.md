@@ -34,9 +34,9 @@ rag-lab query "What is SDMX?" [--hyde] [--rewrite] [--fast] [--top-k N] [--no-fe
 # Chat interactivo
 rag-lab chat [--cpu-embedding] [--cpu-reranker] [--profile]
 
-# Gestor de documentos legacy (CLI / TUI)
-python -m rag_lab.doc_manager --help
-python -m rag_lab.doc_manager interactive
+# Gestión de documentos y etiquetas
+rag-lab docs --help
+rag-lab tags --help
 
 # Scripts standalone
 python scripts/audit_answer_verifier.py --dry-run
@@ -59,7 +59,7 @@ ALLOWED_DIR="rag_lab/cache,tests/test_cache" ./scripts/check-all.sh
 pytest tests/integration/ -v
 ```
 
-> **Aislamiento de producción:** `tests/conftest.py` copia `storage/` y `data/` a un directorio temporal por sesión, parchea 44 bindings de ruta (`_PATH_BINDINGS`) y verifica los hashes SHA-256 de los ficheros de producción al terminar. Ningún test debe abrir `storage/docstore.sqlite`, `storage/chroma_db/`, `storage/doc_manager.db` ni `data/query_cache.sqlite` directamente.
+> **Aislamiento de producción:** `tests/conftest.py` copia `storage/` y `data/` a un directorio temporal por sesión, parchea los bindings de ruta de `_PATH_BINDINGS` y verifica los hashes SHA-256 de los ficheros de producción al terminar. Ningún test debe abrir `storage/docstore.sqlite`, `storage/chroma_db/`, `storage/doc_manager.db` ni `data/query_cache.sqlite` directamente.
 >
 > **Regla binaria de cierre por feature (`F1`–`F13`):** Una feature o ticket solo pasa verificación si `./scripts/check-all.sh` (cuando exista en la rama; en caso contrario el conjunto `compileall` + `ruff` + `mypy` + `pytest` en CPU indicado en [AGENTS.md](AGENTS.md)) y todos los comandos exactos listados en la feature terminan con código de salida `0`, sin cambios fuera de `Carpeta(s) permitida(s)` + `tests/`.
 
@@ -172,17 +172,14 @@ pytest tests/integration/ -v
   rag-lab --help
   ```
 
-### F10. Gestión de documentos y etiquetas (canónica y legacy)
-- **Carpeta(s) permitida(s):**
-  - Canónica: `rag_lab/cli_docs.py`, `tests/test_cli/test_docs_scope.py`
-  - Legacy independiente (`storage/doc_manager.db`): `rag_lab/doc_manager/`, `tests/test_doc_manager/`
-- **Punto de entrada:**
-  - Canónica: `rag-lab docs list|show|tag|untag|delete|set-source|validate|inspect|preview-chunks`, `rag-lab tags list|rename|delete`
-  - Legacy: `python -m rag_lab.doc_manager list|add|delete|tag|untag|search|collections|info|migrate|interactive`
-- **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.storage`, `rag_lab.ingest`, `rag_lab.chunking` *(y `rag_lab.embedding` en `doc_manager` legacy)*
+### F10. Gestión de documentos y etiquetas
+- **Carpeta(s) permitida(s):** `rag_lab/cli_docs.py`, `tests/test_cli/test_docs_scope.py`
+- **Punto de entrada:** `rag-lab docs list|show|tag|untag|delete|set-source|validate|inspect|preview-chunks`, `rag-lab tags list|rename|delete`
+- **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.storage`, `rag_lab.ingest`, `rag_lab.chunking`
+- `rag_lab.maintenance.migrate_to_v3` conserva la importación de metadatos y etiquetas de `storage/doc_manager.db`. Sus pruebas usan una base legacy temporal.
 - **Pasos exactos de verificación:**
   ```bash
-  pytest tests/test_cli/test_docs_scope.py tests/test_doc_manager/ -v
+  pytest tests/test_cli/test_docs_scope.py tests/test_maintenance/test_migrate_v3.py -v
   rag-lab docs --help
   rag-lab tags --help
   ```

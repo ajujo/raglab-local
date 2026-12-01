@@ -99,9 +99,9 @@ python -m rag_lab.cli ingest --doc path/to/doc.md
 rag-lab query "Your question" [--hyde] [--rewrite] [--fast] [--top-k N] [--no-feedback] [--profile] [--no-cache] [--cpu-embedding] [--cpu-reranker]
 rag-lab chat [--cpu-embedding] [--cpu-reranker] [--profile]
 
-# Gestión de documentos y etiquetas (canónica y legacy)
+# Gestión de documentos y etiquetas
 rag-lab docs list|show|tag|untag|delete|set-source|validate|inspect|preview-chunks
-python -m rag_lab.doc_manager list|add|delete|tag|search|interactive
+rag-lab tags list|rename|delete
 
 # Feedback y análisis
 rag-lab feedback add|list|stats|export|clear
@@ -136,11 +136,11 @@ ingest → chunking → embedding → storage → retrieval → reranking → ge
    - `FTSStore` (FTS5 dentro de `storage/docstore.sqlite`): índice léxico.
    - `VectorStore` (`storage/chroma_db/`): ChromaDB con similitud coseno e índice HNSW.
    - `MetadataStore`: metadatos de documentos e ingesta.
+   - La migración v3 puede importar metadatos y etiquetas desde `storage/doc_manager.db`. Para verificarla, usa una copia temporal de la base legacy.
 5. **`rag_lab/retrieval/`** — `hybrid_search()` fusiona denso + sparse vía RRF (`fusion.py`, `sparse_scorer.py`). `query_processor.py` (variantes/HyDE), `query_rewriter.py`, `diversity.py` y `reranker.py` (BGE-reranker-v2-m3, cacheado globalmente).
 6. **`rag_lab/generation/`** — `prompt_builder.py` (`build_prompt_plan`, `build_prompt`) formatea el contexto; `llm_client.py` llama al endpoint compatible con OpenAI.
 7. **`rag_lab/verification/`** — `verifier.py` valida citas; `consistency.py` detecta alucinaciones; `scoring.py` calcula el trust score ponderado (citation 35%, retrieval 30%, consistency 25%, coverage 10%).
 8. **`rag_lab/feedback/`** — Captura canónica en `store.py` (`docstore.sqlite`) y flujo legacy en `rag_lab/feedback/feedback.db`.
-9. **`rag_lab/doc_manager/`** — Catálogo legacy independiente (`storage/doc_manager.db`) con etiquetas/colecciones, detección por hash y TUI (`interactive.py`).
 
 ### Parámetros clave (`rag_lab/config.py`)
 
@@ -155,7 +155,7 @@ ingest → chunking → embedding → storage → retrieval → reranking → ge
 | `MULTI_DOC_ENABLED` | `True` | Filtra por `ACTIVE_DOCS` (vacío = todos) |
 
 ### Entry points CLI y excepciones
-- **Entry points:** `rag-lab` / `python -m rag_lab.cli`, `python -m rag_lab.doc_manager`, `rag_lab/cli_chat.py:run_chat()`.
+- **Entry points:** `rag-lab` / `python -m rag_lab.cli`, `rag_lab/cli_chat.py:run_chat()`.
 - **Excepciones (`rag_lab/exceptions.py`):** `RAGLabError` → `DocumentIngestionError`, `ChunkingError`, `EmbeddingError`, `RetrievalError`, `LLMConnectionError`.
 
 ### Logging
