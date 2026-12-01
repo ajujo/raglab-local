@@ -37,6 +37,50 @@ def minimal_yaml(tmp_path):
 
 
 @pytest.fixture
+def reference_yaml(tmp_path):
+    f = tmp_path / "queries.yaml"
+    f.write_text(
+        "queries:\n"
+        "  - id: r001\n"
+        "    text: 'With answer'\n"
+        "    suite: official\n"
+        "    validated: true\n"
+        "    expected_answer: 'SDMX is a standard.'\n"
+        "    doc_relevance: {}\n"
+        "  - id: r002\n"
+        "    text: 'Blank answer'\n"
+        "    suite: official\n"
+        "    validated: true\n"
+        "    expected_answer: '   '\n"
+        "    doc_relevance: {}\n"
+        "  - id: r003\n"
+        "    text: 'Null answer'\n"
+        "    suite: official\n"
+        "    validated: true\n"
+        "    expected_answer: null\n"
+        "    doc_relevance: {}\n"
+        "  - id: r004\n"
+        "    text: 'Missing answer key'\n"
+        "    suite: official\n"
+        "    validated: true\n"
+        "    doc_relevance: {}\n"
+        "  - id: r005\n"
+        "    text: 'Candidate with answer'\n"
+        "    suite: candidate\n"
+        "    validated: true\n"
+        "    expected_answer: 'Candidate answer'\n"
+        "    doc_relevance: {}\n"
+        "  - id: r006\n"
+        "    text: 'Unvalidated with answer'\n"
+        "    suite: official\n"
+        "    validated: false\n"
+        "    expected_answer: 'Not validated answer'\n"
+        "    doc_relevance: {}\n"
+    )
+    return f
+
+
+@pytest.fixture
 def minimal_json(tmp_path):
     f = tmp_path / "queries.json"
     data = [
@@ -96,3 +140,30 @@ class TestLoadEvalSamples:
         f.write_text("queries: []\n")
         with pytest.raises(EvaluationError, match="No queries"):
             load_eval_samples(path=f)
+
+
+class TestExpectedAnswerFilter:
+    def test_default_keeps_every_official_validated_sample(self, reference_yaml):
+        samples = load_eval_samples(suite="official", path=reference_yaml)
+        assert [s.query_id for s in samples] == ["r001", "r002", "r003", "r004"]
+
+    def test_flag_keeps_only_non_empty_expected_answer(self, reference_yaml):
+        samples = load_eval_samples(suite="official", path=reference_yaml, with_expected_answer_only=True)
+        assert [s.query_id for s in samples] == ["r001"]
+        assert samples[0].expected_answer == "SDMX is a standard."
+
+    def test_flag_applies_after_suite_filter(self, reference_yaml):
+        samples = load_eval_samples(suite="candidate", path=reference_yaml, with_expected_answer_only=True)
+        assert [s.query_id for s in samples] == ["r005"]
+
+    def test_flag_applies_after_validated_filter(self, reference_yaml):
+        samples = load_eval_samples(
+            suite="official",
+            path=reference_yaml,
+            validated_only=False,
+            with_expected_answer_only=True,
+        )
+        assert [s.query_id for s in samples] == ["r001", "r006"]
+
+    def test_official_suite_default_load_is_unchanged(self):
+        assert len(load_eval_samples()) == 62
