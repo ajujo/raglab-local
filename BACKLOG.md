@@ -20,32 +20,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 ### Oleada 1 — Limpieza de cimientos (`G-03` + `G-04`)
 
-- [ ] **B-17 — Unificar feedback rápido `[s/n]` sobre `docstore.sqlite` y retirar `feedback_store.py` (`G-03`, 2A)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-17` *(desde `p1-f1-cache-v2`)*
-  - **ALLOWED_DIR:** `rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md`
-  - **Dependencias / Coordinación:** Esperar al merge de **`B-16`** para evitar conflictos en `pyproject.toml`, `tests/conftest.py`, `FEATURE_MAP.md` y `AGENTS.md`.
-  - **Objetivo:** Añadir un helper compartido en `rag_lab/feedback/store.py` (p. ej. `record_response_feedback`) y redirigir el prompt `[s/n]` de `rag_lab/cli.py` y `rag_lab/cli_chat.py` a `FeedbackStore` (`docstore.sqlite`, valores `useful`/`not_useful`, sin migrar datos de prueba de `feedback.db`). Eliminar `rag_lab/feedback/feedback_store.py`, `rag_lab/feedback/analyze_feedback.py`, `tests/test_feedback/test_feedback_store.py`, su entrada en `_PATH_BINDINGS` (`tests/conftest.py`) y el override `rag_lab.feedback.analyze_feedback` en `pyproject.toml`. Añadir tests unitarios offline del nuevo flujo en `tests/test_feedback/` y actualizar F11 en `FEATURE_MAP.md` y `AGENTS.md`.
-  - **Criterios de aceptación:**
-    - [x] `rag_lab/feedback/feedback_store.py` y `rag_lab/feedback/analyze_feedback.py` eliminados; `git grep -w "feedback_store\|analyze_feedback" rag_lab/ tests/ pyproject.toml` devuelve vacío (`exit code 1` sin coincidencias; el patrón sin `-w` solo coincide con las funciones canónicas `get_feedback_store` y `reset_feedback_store_instance` de `store.py`).
-    - [x] `pytest tests/test_feedback/ tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v` termina con `exit code 0`.
-    - [x] `mypy rag_lab/feedback/ --follow-imports=silent` termina con `exit code 0`.
-    - [x] `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:**
-
-    | Comprobación | Comando exacto | Resultado observado | Exit code |
-    | :--- | :--- | :--- | :---: |
-    | Referencias legacy (palabra completa) | `git grep -w "feedback_store\|analyze_feedback" rag_lab/ tests/ pyproject.toml` | Sin coincidencias (módulos legacy eliminados) | `1` |
-    | Referencias subcadena (verificación explícita) | `git grep "feedback_store\|analyze_feedback" rag_lab/ tests/ pyproject.toml` | Solo 5 líneas de `get_feedback_store` / `reset_feedback_store_instance` en `store.py`, `conftest.py` y `test_feedback_events.py` | `0` |
-    | Suite offline sin `conftest.py` | `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 HF_HOME=/tmp/rag-hf-empty HF_HUB_CACHE=/tmp/rag-hf-empty/hub /Users/ajujo/miniconda3/envs/rag/bin/python -B -m pytest --noconftest -p no:cacheprovider tests/test_feedback/ tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v` | `79 passed in 0.71s` | `0` |
-    | Suite de aceptación del módulo | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_feedback/ tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v` | `79 passed in 1.31s` (incluye 23 nuevos casos en `tests/test_feedback/test_response_feedback.py`) | `0` |
-    | Tipado `mypy` del módulo | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/feedback/ --follow-imports=silent` | `Success: no issues found in 2 source files` | `0` |
-    | Tipado `mypy` sin override en `store.py` | `/Users/ajujo/miniconda3/envs/rag/bin/mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --follow-imports=silent rag_lab/feedback/store.py` | `Success: no issues found in 1 source file` | `0` |
-    | CLI F11 | `/Users/ajujo/miniconda3/envs/rag/bin/rag-lab feedback --help` | Muestra subcomandos `add`, `list`, `stats`, `export`, `clear` | `0` |
-    | Gate global `check-all.sh` | `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` | `ALLOWED_DIR`, secretos, `compileall`, `ruff check`, `ruff format --check` (`1 file already formatted`), `mypy rag_lab` (`79 source files`), `pytest` (`1306 passed, 1 skipped`), `Fallos: 0`, `Advertencias: 0` | `0` |
-
-  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)` — Contrato compartido entre `FeedbackStore`, `cli.py` y `cli_chat.py` preservando el comportamiento del prompt `[s/n]`.
-
 - [ ] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)**
   - **Estado:** `TODO`
   - **Rama:** `—` *(usar `feat/B-19` o `bot/B-19`)*
@@ -136,6 +110,7 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 ## Completadas (Done)
 
 - [x] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)** (`Estado: DONE`, `7f66a93`) — constante canónica `DOCSTORE_SQLITE_PATH` con alias temporal `DOCDSTORE_SQLITE_PATH`, getters dinámicos en runtime (`get_data_dir`, `get_storage_dir`, `get_docstore_path`, `get_vector_store_path`, `get_feedback_db_path`, `get_query_cache_path`), 5 tests en `tests/test_utils/test_config_paths.py` (`23 passed`), `mypy rag_lab/config.py` (`0` errores) y `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` (`1303 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
+- [x] **B-17 — Unificar feedback rápido `[s/n]` sobre `docstore.sqlite` y retirar `feedback_store.py` (`G-03`, 2A)** (`Estado: DONE`, `d33eb8f`) — añadidos `parse_feedback_answer` y `record_response_feedback` en `rag_lab/feedback/store.py`, migrados `cli.py` y `cli_chat.py` a `FeedbackStore` (`useful`/`not_useful`), eliminados `feedback_store.py`, `analyze_feedback.py`, `test_feedback_store.py`, su binding en `tests/conftest.py` y su override en `pyproject.toml`, actualizados `FEATURE_MAP.md` (F11) y `AGENTS.md`, 23 nuevos tests en `tests/test_feedback/test_response_feedback.py` (`79 passed`), `mypy rag_lab/feedback/` (`0` errores) y `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` (`1306 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
 - [x] **B-16 — Retirar subsistema legacy `rag_lab/doc_manager/` (`G-03`, 1A)** (`Estado: DONE`, `30b63c0`) — eliminado `rag_lab/doc_manager/`, `tests/test_doc_manager/`, casos de `DocManager` en `tests/test_fase0_regressions.py`, 4 bindings en `tests/conftest.py` y 2 overrides en `pyproject.toml`; actualizados `FEATURE_MAP.md` (F10) y `AGENTS.md`.
 - [x] **B-15 — Tipado estricto `mypy` en `rag_lab/maintenance/`** (`Estado: DONE`, `914c59e`) — corregida deuda de tipado `mypy` en `backfill_sparse.py`, `diagnose.py`, `hnsw_profiles.py`, `migrate_to_v2.py`, `migrate_to_v3.py` y `reconcile.py`.
 - [x] **B-14 — Tipado estricto `mypy` en `rag_lab/retrieval/`** (`Estado: DONE`, `e0c5dc7`) — corregida deuda de tipado `mypy` en `hybrid_search.py`, `query_processor.py`, `reranker.py` y `sparse_scorer.py`.
