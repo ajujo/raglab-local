@@ -16,7 +16,7 @@ Exit codes:
 import argparse
 import logging
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Optional
 
 from rag_lab.logging_config import setup_logging
@@ -60,7 +60,6 @@ def check_config() -> CheckResult:
             RETRIEVAL_TOP_K,
             RRF_K,
             SPARSE_COVERAGE_THRESHOLD,
-            SPARSE_FORMAT_VERSION,
         )
         issues = []
         if EMBEDDING_DIM <= 0:
@@ -103,7 +102,10 @@ def check_chromadb() -> CheckResult:
     try:
         vs = VectorStore()
         vs.initialize()
-        count = vs._collection.count()
+        collection = vs._collection
+        if collection is None:
+            raise RuntimeError("VectorStore collection is not initialized")
+        count = collection.count()
         if count == 0:
             return CheckResult("chromadb", "WARN", "ChromaDB collection is empty")
         return CheckResult("chromadb", "OK", f"{count} vectors")
@@ -122,6 +124,8 @@ def check_fts5() -> CheckResult:
         ds = DocStore()
         ds.initialize()
         conn = ds._conn
+        if conn is None:
+            raise RuntimeError("DocStore connection is not initialized")
 
         # Real missing: chunks in docstore not indexed in FTS5
         missing = conn.execute(
@@ -164,6 +168,8 @@ def check_sparse_coverage() -> CheckResult:
         ds = DocStore()
         ds.initialize()
         conn = ds._conn
+        if conn is None:
+            raise RuntimeError("DocStore connection is not initialized")
         row = conn.execute(
             "SELECT COUNT(*), SUM(CASE WHEN sparse_tokens IS NOT NULL THEN 1 ELSE 0 END) FROM chunks"
         ).fetchone()
@@ -221,6 +227,8 @@ def check_ingest_health() -> CheckResult:
         ds = DocStore()
         ds.initialize()
         conn = ds._conn
+        if conn is None:
+            raise RuntimeError("DocStore connection is not initialized")
 
         failed = conn.execute(
             "SELECT COUNT(*) FROM ingest_runs WHERE status = 'FAILED'"
@@ -282,7 +290,8 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
                 device=device,
             )
             query_dense = dense_emb[0]
-            query_sparse = next(iter(sparse_dict.values()), {})
+            raw_sparse = next(iter(sparse_dict.values()), None)
+            query_sparse: dict[int, float] = raw_sparse if isinstance(raw_sparse, dict) else {}
             return hybrid_search(
                 query, vs, ds, fts,
                 query_dense=query_dense,

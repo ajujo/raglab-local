@@ -12,7 +12,7 @@ Commands::
 """
 
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Sequence
 
 import typer
 from rich.console import Console
@@ -251,7 +251,7 @@ def ingest_main(
     doc_store.close()
 
 
-def _render_table(title: str, columns: tuple[str, ...], rows: list[tuple[str, ...]]) -> None:
+def _render_table(title: str, columns: tuple[str, ...], rows: Sequence[tuple[str, ...]]) -> None:
     t = Table(title=title)
     for col in columns:
         t.add_column(col, no_wrap=True)

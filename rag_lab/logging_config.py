@@ -3,7 +3,7 @@
 import logging
 import sys
 
-from rag_lab.config import LOG_FILE, LOG_LEVEL
+from rag_lab.config import LOG_FILE
 
 
 def setup_logging(level: str = "INFO") -> None:
@@ -12,7 +12,7 @@ def setup_logging(level: str = "INFO") -> None:
     Args:
         level: Log level string (e.g., 'DEBUG', 'INFO', 'WARNING', 'ERROR').
     """
-    handlers = [
+    handlers: list[logging.Handler] = [
         logging.StreamHandler(sys.stdout),
         logging.FileHandler(LOG_FILE),
     ]
