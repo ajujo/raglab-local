@@ -25,28 +25,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 2 (paralelo tras merge de `B-37`):** `B-39` (Antigravity Hydrogen) + `B-40` (Antigravity `/poteto-mode` + Neon High)
 > - **Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)
 
-- [ ] **B-39 — Conectar métricas con referencia en `scripts/ragas_eval.py` y tests offline (`G-07`, 3/5)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Bloque:** `Código + tests offline`
-  - **Rama:** `feat/B-39`
-  - **ALLOWED_DIR:** `scripts/ragas_eval.py`
-  - **Dependencias:** `B-37` (Ronda 2)
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
-  - **Objetivo:** Integrar `rag_lab.evaluation.reference_eval` en `scripts/ragas_eval.py` para soportar `answer_correctness`, `context_recall`, `context_precision`, `--metrics auto`, `--embedding-model` (default `BAAI/bge-small-en-v1.5`), `--no-hydrate-reference`, ejecución en 2 pasadas compatibles con `ragas==0.1.21` (columna `ground_truth`, propagación explícita de `llm` y `embeddings` a `evaluate()` y a `answer_correctness.answer_similarity` si existe) y bloque `reference_metrics` en consola y JSON, preservando compatibilidad total con runs sin referencia; añadir tests offline con dobles en `tests/test_evaluation/test_ragas_eval_script.py` (sin requerir `ragas` en env `rag`).
-  - **Criterios de aceptación:**
-    - Runs sin `expected_answer` con `--metrics faithfulness,answer_relevancy` o `--metrics auto` no fallan y conservan claves JSON previas.
-    - Runs parciales (ej. 24/62) ejecutan Pasada 1 sobre 62 filas y Pasada 2 solo sobre las 24 con `ground_truth`, dejando `null` en las 38 restantes y poblando `reference_metrics`.
-    - `pytest tests/test_evaluation/test_ragas_eval_script.py -v` corre en env `rag` sin instalar `ragas` (`exit code 0`).
-    - `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
-  - **Evidencias:**
-
-    | Comprobación | Comando | Resultado | Exit code |
-    | :--- | :--- | :--- | :--- |
-    | Tests offline `ragas_eval.py` | `pytest tests/test_evaluation/test_ragas_eval_script.py -v` | `5 passed in 0.69s` | `0` |
-    | Tipado estático archivos tocados | `mypy scripts/ragas_eval.py tests/test_evaluation/test_ragas_eval_script.py` | `Success: no issues found in 2 source files` | `0` |
-    | Linter archivos tocados | `ruff check scripts/ragas_eval.py tests/test_evaluation/test_ragas_eval_script.py` | `All checks passed!` | `0` |
-    | Gate global con `ALLOWED_DIR` | `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` | `1393 passed, 1 skipped`, `Fallos: 0`, `Advertencias: 0` | `0` |
-
 - [ ] **B-40 — Anotación auditada de 24 `expected_answer` en `data/benchmark_queries.yaml` (`G-07`, 4/5)**
   - **Estado:** `TODO`
   - **Bloque:** `Anotación del dataset (validable offline)`
@@ -125,6 +103,7 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-39 — Conectar métricas con referencia en `scripts/ragas_eval.py` y tests offline (`G-07`, 3/5)** (`Estado: DONE`, `72aa8e1`, merge `2688ccb`) — integrado `rag_lab.evaluation.reference_eval` en `scripts/ragas_eval.py` (`answer_correctness`, `context_recall`, `context_precision`, `--metrics auto`, `--embedding-model`, `--no-hydrate-reference`, ejecución en 2 pasadas con `ground_truth`, propagación explícita de `llm`/`embeddings` a `evaluate()` y `answer_similarity`, bloque `reference_metrics` en consola y JSON preservando compatibilidad sin referencia) con 5 tests offline en `tests/test_evaluation/test_ragas_eval_script.py`; verificado con `pytest tests/test_evaluation/test_ragas_eval_script.py -v` (`5 passed in 0.69s`), `mypy` (`0` errores), `ruff check` (`All checks passed!`), `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` (`1393 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.55s`, `exit code 0`).
 - [x] **B-38 — Filtro `--with-reference-only` en `dataset.py` y `cli_eval.py` (`G-07`, 2/5)** (`Estado: DONE`, `3bd9111`, merge `39de6ca`) — añadido `with_expected_answer_only: bool = False` a `load_eval_samples()` en `rag_lab/evaluation/dataset.py` y `--with-reference-only` a `eval_run()` en `rag_lab/cli_eval.py` con tests offline en `tests/test_evaluation/test_dataset.py` y `tests/test_evaluation/test_cli_eval.py`; verificado tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_evaluation/test_reference_eval.py tests/test_evaluation/test_dataset.py tests/test_evaluation/test_cli_eval.py -q` (`36 passed in 0.55s`, `exit code 0`).
 - [x] **B-37 — Módulo puro `rag_lab/evaluation/reference_eval.py` y tests offline (`G-07`, 1/5)** (`Estado: DONE`, `cfa9738`, merge `1aed341`) — creado `rag_lab/evaluation/reference_eval.py` en Python puro (sin imports de `ragas`/`datasets`) con `REFERENCE_FREE_METRICS`, `REFERENCE_BASED_METRICS`, `load_reference_map()`, `hydrate_expected_answers()`, `partition_rows_by_reference()`, `plan_metric_execution()`, `build_reference_report()` (`by_language`, `by_category`) y `validate_reference_annotations()`, más 13 tests offline en `tests/test_evaluation/test_reference_eval.py`; verificado con `mypy`, `ruff check`, `ruff format --check`, `ALLOWED_DIR="rag_lab/evaluation/reference_eval.py" ./scripts/check-all.sh` (`1380 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge conjunto (`36 passed in 0.55s`, `exit code 0`).
 - [x] **B-36 — Cierre `G-05`: retirar overrides de `mypy` y exclusiones de `ruff`, `ruff format` global y `check-all.sh` global (`G-05`, 8/8)** (`Estado: DONE`, `ff1d4c0`, `5741070`) — retirados `[[tool.mypy.overrides]]` e `ignore = [...]` de `[tool.ruff.lint]` en `pyproject.toml`, aplicado `ruff format rag_lab scripts tests` (`129` archivos reformateados en `ff1d4c0`), actualizado `scripts/check-all.sh` para exigir `ruff format --check rag_lab scripts tests` global y cerrado `G-05` como `DONE`; verificado con `ruff check` (`All checks passed!`), `ruff format --check` (`174 files already formatted`), `mypy --no-incremental rag_lab` (`Success: no issues found in 82 source files`), `pytest tests/test_benchmark/ -v` (`135 passed in 4.23s`), `ALLOWED_DIR="pyproject.toml,scripts/check-all.sh,rag_lab,scripts,tests,BACKLOG.md" ./scripts/check-all.sh` (`1367 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.57s`, `exit code 0`).
