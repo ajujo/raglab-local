@@ -18,56 +18,7 @@ Tablero vivo único de tareas pendientes para el desarrollo y mantenimiento asis
 
 Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de menor a mayor complejidad.
 
-- [x] **B-11 — Tipado estricto `mypy` en `rag_lab/evaluation/`**
-  - **Estado:** `DONE`
-  - **Rama:** `—` *(usar `feat/B-11` o `bot/B-11`)*
-  - **ALLOWED_DIR:** `rag_lab/evaluation`
-  - **Objetivo:** Corregir la deuda de tipado `mypy` en `rag_lab/evaluation/e2e_runner.py` y retirar su override en `pyproject.toml` si aplica.
-  - **Criterios de aceptación:**
-    - [ ] `mypy rag_lab/evaluation/ --follow-imports=silent` termina con código `0`.
-    - [ ] `pytest tests/test_evaluation/ -v` pasa al 100% en CPU (`exit code 0`).
-    - [ ] `ALLOWED_DIR=rag_lab/evaluation ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
-  - **Evidencia / Bloqueo:** Pendiente.
-  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `bajo` — Tipado `mypy` aislado en un archivo con tests claros.
-
-- [x] **B-14 — Tipado estricto `mypy` en `rag_lab/retrieval/`**
-  - **Estado:** `DONE`
-  - **Rama:** `—` *(usar `feat/B-14` o `bot/B-14`)*
-  - **ALLOWED_DIR:** `rag_lab/retrieval`
-  - **Objetivo:** Corregir la deuda de tipado `mypy` en `hybrid_search.py`, `query_processor.py`, `reranker.py` y `sparse_scorer.py` y retirar sus overrides en `pyproject.toml` si aplica.
-  - **Criterios de aceptación:**
-    - [ ] `mypy rag_lab/retrieval/ --follow-imports=silent` termina con código `0`.
-    - [ ] `pytest tests/test_retrieval/ -v` pasa al 100% en CPU (`exit code 0`).
-    - [ ] `ALLOWED_DIR=rag_lab/retrieval ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
-  - **Evidencia / Bloqueo:** Pendiente.
-  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `bajo` — Tipado `mypy` mecánico en cuatro archivos, único módulo.
-
-- [x] **B-15 — Tipado estricto `mypy` en `rag_lab/maintenance/`**
-  - **Estado:** `DONE`
-  - **Rama:** `—` *(usar `feat/B-15` o `bot/B-15`)*
-  - **ALLOWED_DIR:** `rag_lab/maintenance`
-  - **Objetivo:** Corregir la deuda de tipado `mypy` en `backfill_sparse.py`, `diagnose.py`, `hnsw_profiles.py`, `migrate_to_v2.py`, `migrate_to_v3.py` y `reconcile.py` y retirar sus overrides en `pyproject.toml` si aplica.
-  - **Criterios de aceptación:**
-    - [ ] `mypy rag_lab/maintenance/ --follow-imports=silent` termina con código `0`.
-    - [ ] `pytest tests/test_maintenance/ -v` pasa al 100% en CPU (`exit code 0`).
-    - [ ] `ALLOWED_DIR=rag_lab/maintenance ./scripts/check-all.sh` (si está disponible en la rama) termina con código `0`.
-  - **Evidencia / Bloqueo:** Pendiente.
-  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `medio` — Tipado `mypy` mecánico en seis archivos, único módulo.
-
 ### Oleada 1 — Limpieza de cimientos (`G-03` + `G-04`)
-
-- [X] **B-16 — Retirar subsistema legacy `rag_lab/doc_manager/` (`G-03`, 1A)**
-  - **Estado:** `DONE`
-  - **Rama:** `—` *(usar `feat/B-16` o `bot/B-16`)*
-  - **ALLOWED_DIR:** `rag_lab/doc_manager,pyproject.toml,FEATURE_MAP.md,AGENTS.md`
-  - **Dependencias / Coordinación:** Puede lanzarse **inmediatamente** (sin dependencias previas).
-  - **Objetivo:** Eliminar el paquete `rag_lab/doc_manager/`, sus tests obsoletos (`tests/test_doc_manager/` y los casos de `DocManager` en `tests/test_fase0_regressions.py`), sus 4 entradas en `_PATH_BINDINGS` de `tests/conftest.py` (conservando `_PROD_STORAGE / "doc_manager.db"` y el binding de `migrate_to_v3.py` para lectura de datos legacy si existieran) y sus 2 overrides de `[[tool.mypy.overrides]]` en `pyproject.toml`. Actualizar F10 en `FEATURE_MAP.md` y la referencia en `AGENTS.md`.
-  - **Criterios de aceptación:**
-    - [ ] `rag_lab/doc_manager/` y `tests/test_doc_manager/` eliminados; `git grep "rag_lab.doc_manager" rag_lab/ tests/ pyproject.toml` devuelve vacío (`exit code 1` sin coincidencias).
-    - [ ] `pytest tests/test_cli/test_docs_scope.py tests/test_maintenance/test_migrate_v3.py tests/test_fase0_regressions.py -v` termina con `exit code 0`.
-    - [ ] `ALLOWED_DIR="rag_lab/doc_manager,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:** Pendiente.
-  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `bajo` — Borrado limpio de un paquete aislado y actualización mecánica de referencias.
 
 - [ ] **B-17 — Unificar feedback rápido `[s/n]` sobre `docstore.sqlite` y retirar `feedback_store.py` (`G-03`, 2A)**
   - **Estado:** `TODO`
@@ -82,24 +33,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - [ ] `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` termina con `exit code 0`.
   - **Evidencia / Bloqueo:** Pendiente.
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)` — Contrato compartido entre `FeedbackStore`, `cli.py` y `cli_chat.py` preservando el comportamiento del prompt `[s/n]`.
-
-- [X] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)**
-  - **Estado:** `DONE`
-  - **Rama:** `feat/B-18` *(desde `p1-f1-cache-v2`)*
-  - **ALLOWED_DIR:** `rag_lab/config.py`
-  - **Dependencias / Coordinación:** Puede lanzarse **inmediatamente** en paralelo con `B-16` (solo toca `rag_lab/config.py`).
-  - **Objetivo:** Definir `DOCSTORE_SQLITE_PATH` como constante canónica en `rag_lab/config.py` manteniendo `DOCDSTORE_SQLITE_PATH` como alias temporal de compatibilidad, y exponer getters ligeros en runtime (`get_data_dir`, `get_storage_dir`, `get_docstore_path`, `get_vector_store_path`, `get_feedback_db_path`, `get_query_cache_path`) que resuelvan dinámicamente desde `rag_lab.config`. Añadir tests unitarios en `tests/test_utils/` validando alias y monkeypatch dinámico.
-  - **Criterios de aceptación:**
-    - [x] `python -c "import rag_lab.config as c; assert c.DOCSTORE_SQLITE_PATH == c.DOCDSTORE_SQLITE_PATH"` termina con `exit code 0`.
-    - [x] `pytest tests/test_utils/ -v` (incluyendo los nuevos tests de resolución dinámica) termina con `exit code 0`.
-    - [x] `mypy rag_lab/config.py --follow-imports=silent` termina con `exit code 0`.
-    - [x] `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:**
-    - `python -c "import rag_lab.config as c; assert c.DOCSTORE_SQLITE_PATH == c.DOCDSTORE_SQLITE_PATH"` → `exit code 0`.
-    - `pytest tests/test_utils/ -v` → `23 passed in 12.14s`, `exit code 0` (incluye 5 tests en `tests/test_utils/test_config_paths.py`).
-    - `mypy rag_lab/config.py --follow-imports=silent` → `Success: no issues found in 1 source file`, `exit code 0`.
-    - `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` → `compileall`, `ruff check`, `ruff format --check`, `mypy rag_lab` (`86 source files`), `pytest` (`1303 passed, 1 skipped`), `Fallos: 0`, `exit code 0`.
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)` — Define el contrato base de resolución dinámica del que dependen `B-19`, `B-20` y `B-21`.
 
 - [ ] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)**
   - **Estado:** `TODO`
@@ -190,8 +123,13 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)** (`Estado: DONE`, `7f66a93`) — constante canónica `DOCSTORE_SQLITE_PATH` con alias temporal `DOCDSTORE_SQLITE_PATH`, getters dinámicos en runtime (`get_data_dir`, `get_storage_dir`, `get_docstore_path`, `get_vector_store_path`, `get_feedback_db_path`, `get_query_cache_path`), 5 tests en `tests/test_utils/test_config_paths.py` (`23 passed`), `mypy rag_lab/config.py` (`0` errores) y `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` (`1303 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
+- [x] **B-16 — Retirar subsistema legacy `rag_lab/doc_manager/` (`G-03`, 1A)** (`Estado: DONE`, `30b63c0`) — eliminado `rag_lab/doc_manager/`, `tests/test_doc_manager/`, casos de `DocManager` en `tests/test_fase0_regressions.py`, 4 bindings en `tests/conftest.py` y 2 overrides en `pyproject.toml`; actualizados `FEATURE_MAP.md` (F10) y `AGENTS.md`.
+- [x] **B-15 — Tipado estricto `mypy` en `rag_lab/maintenance/`** (`Estado: DONE`, `914c59e`) — corregida deuda de tipado `mypy` en `backfill_sparse.py`, `diagnose.py`, `hnsw_profiles.py`, `migrate_to_v2.py`, `migrate_to_v3.py` y `reconcile.py`.
+- [x] **B-14 — Tipado estricto `mypy` en `rag_lab/retrieval/`** (`Estado: DONE`, `e0c5dc7`) — corregida deuda de tipado `mypy` en `hybrid_search.py`, `query_processor.py`, `reranker.py` y `sparse_scorer.py`.
 - [x] **B-13 — Tipado estricto `mypy` en `rag_lab/storage/`** (`Estado: DONE`, `44047a7`) — narrowing de conexiones SQLite (`_require_conn`/`_ensure_open`) en `docstore.py`, `fts_store.py` y `metadata_store.py`, narrowing de `lastrowid` en `get_or_create_tag()`, tipado ChromaDB en `vector_store.py` sin `# type: ignore`, tests offline en `tests/test_storage/` (`116 passed`), F4 (`128 passed`), `mypy` estricto sin overrides (`0` errores) y `ALLOWED_DIR=rag_lab/storage ./scripts/check-all.sh` (`1298 passed, 1 skipped`, `Fallos: 0`, `exit code 0`; retirada de overrides en `pyproject.toml` diferida a `G-05`).
 - [x] **B-12 — Tipado estricto `mypy` en `rag_lab/feedback/`** (`Estado: DONE`, `2401914`) — narrowing de conexión SQLite y `lastrowid` en `store.py`, `Optional[str]` y `Counter[str]` en `analyze_feedback.py` y `feedback_store.py`, tests offline en `tests/test_feedback/` (`48 passed`), `mypy` sin overrides (`0` errores) y `ALLOWED_DIR=rag_lab/feedback ./scripts/check-all.sh` (`1289 passed, 1 skipped`, `Fallos: 0`, `exit code 0`; retirada de overrides en `pyproject.toml` diferida a `G-05`).
+- [x] **B-11 — Tipado estricto `mypy` en `rag_lab/evaluation/`** (`Estado: DONE`, `c05eef8`) — corregida deuda de tipado `mypy` en `rag_lab/evaluation/e2e_runner.py` con cobertura en `tests/test_evaluation/test_e2e_runner.py`.
 - [x] **B-10 — Tipado `mypy` y limpieza de estilo `ruff` en `rag_lab/chunking/`** (`Estado: DONE`, `e987474`) — tipado en `parser.py` y `splitter.py` y limpieza de advertencias `E741`.
 - [x] **B-09 — Tipado estricto `mypy` en `rag_lab/verification/`** (`Estado: DONE`, `bb899ed`) — resuelta la deuda de tipado en `rag_lab/verification/pipeline.py` y anotaciones de retorno del subpaquete.
 - [x] **B-08 — Tipado estricto `mypy` en `rag_lab/embedding/`** (`Estado: DONE`, `836912b`) — resuelta la deuda de tipado en `rag_lab/embedding/encoder.py`.
