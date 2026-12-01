@@ -6,7 +6,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH
+from rag_lab import config
 
 __all__ = ["docs_app", "tags_app"]
 
@@ -30,7 +30,7 @@ def docs_list(
     """List documents with optional filters."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         docs = store.list_documents(
@@ -72,7 +72,8 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
     from rag_lab.storage.metadata_store import MetadataStore
     from rag_lab.storage.docstore import DocStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    db_path = config.get_docstore_path()
+    store = MetadataStore(db_path=db_path)
     store.initialize()
     try:
         doc = store.get_document(doc_id)
@@ -83,7 +84,7 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
         console.print(f"[red]Document not found: {doc_id}[/red]")
         raise typer.Exit(1)
 
-    ds = DocStore(db_path=DOCDSTORE_SQLITE_PATH)
+    ds = DocStore(db_path=db_path)
     ds.initialize()
     try:
         chunk_count = ds.count_chunks(doc_id)
@@ -127,7 +128,7 @@ def docs_tag(
     """Add a tag to a document."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         if store.get_document(doc_id) is None:
@@ -148,7 +149,7 @@ def docs_untag(
     """Remove a tag from a document."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         store.unassign_tag(doc_id, tag_name)
@@ -167,7 +168,8 @@ def docs_delete(
     from rag_lab.storage.docstore import DocStore
     from rag_lab.storage.vector_store import VectorStore
 
-    ds = DocStore(db_path=DOCDSTORE_SQLITE_PATH)
+    db_path = config.get_docstore_path()
+    ds = DocStore(db_path=db_path)
     ds.initialize()
     try:
         chunk_count = ds.count_chunks(doc_id)
@@ -177,7 +179,7 @@ def docs_delete(
     if chunk_count == 0:
         # Still check whether the document row itself exists before aborting.
         from rag_lab.storage.metadata_store import MetadataStore
-        ms = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+        ms = MetadataStore(db_path=db_path)
         ms.initialize()
         try:
             exists = ms.get_document(doc_id) is not None
@@ -197,14 +199,14 @@ def docs_delete(
             console.print("Aborted.")
             raise typer.Exit(0)
 
-    ds2 = DocStore(db_path=DOCDSTORE_SQLITE_PATH)
+    ds2 = DocStore(db_path=db_path)
     ds2.initialize()
     try:
         deleted_chunks = ds2.delete_by_doc_id(doc_id)
     finally:
         ds2.close()
 
-    vs = VectorStore()
+    vs = VectorStore(storage_path=config.get_vector_store_path())
     vs.initialize()
     vs._collection.delete(where={"doc_id": {"$eq": doc_id}})
 
@@ -222,7 +224,7 @@ def docs_set_source(
     from rag_lab.storage.metadata_store import MetadataStore
     import sqlite3
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         if store.get_document(doc_id) is None:
@@ -473,7 +475,7 @@ def tags_list():
     """List all tags with document counts."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         tags = store.list_tags()
@@ -503,7 +505,7 @@ def tags_rename(
     """Rename a tag."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         renamed = store.rename_tag(old_name, new_name)
@@ -525,7 +527,7 @@ def tags_delete(
     """Remove a tag and all its document associations."""
     from rag_lab.storage.metadata_store import MetadataStore
 
-    store = MetadataStore(db_path=DOCDSTORE_SQLITE_PATH)
+    store = MetadataStore(db_path=config.get_docstore_path())
     store.initialize()
     try:
         row = store._conn.execute(

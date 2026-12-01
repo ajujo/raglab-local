@@ -11,7 +11,7 @@ Patch notes:
       rag_lab.embedding.encoder.encode_chunks
   - create_manifest is imported inside _run_batch_ingest, so patch at source:
       rag_lab.ingest.manifest.create_manifest
-  - DATA_DIR is imported inside _manifest_has_hash, so patch at source:
+  - _manifest_has_hash resolves DATA_DIR at call time, so patch at source:
       rag_lab.config.DATA_DIR
   - IngestTransaction is accessed via module globals in _run_batch_ingest, so:
       rag_lab.ingest.transaction.IngestTransaction (for rollback VectorStore)

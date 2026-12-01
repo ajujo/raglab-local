@@ -196,13 +196,6 @@ _PATH_BINDINGS = (
     ("rag_lab.config", "FEEDBACK_DB_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.config", "QUERY_CACHE_PATH", lambda t: t / "data" / "query_cache.sqlite"),
     ("rag_lab.config", "DATA_DIR", lambda t: t / "data"),
-    ("rag_lab.cli_docs", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    ("rag_lab.cli_eval", "EVAL_OUTPUT_DIR", lambda t: t / "data" / "eval_runs"),
-    ("rag_lab.evaluation.config", "EVAL_OUTPUT_DIR", lambda t: t / "data" / "eval_runs"),
-    ("rag_lab.evaluation.config", "EVAL_BENCHMARK_QUERIES_PATH", lambda t: t / "data" / "benchmark_queries.yaml"),
-    ("rag_lab.evaluation.ragas_applicability", "DEFAULT_BENCHMARK_YAML", lambda t: t / "data" / "benchmark_queries.yaml"),
-    ("rag_lab.benchmark.calibrate", "_DEFAULT_QUERIES", lambda t: t / "data" / "benchmark_queries.yaml"),
-    ("rag_lab.benchmark.__main__", "_DEFAULT_QUERIES", lambda t: t / "data" / "benchmark_queries.yaml"),
     ("rag_lab.maintenance.hnsw_profiles", "VECTOR_STORE_PATH", lambda t: t / "storage" / "chroma_db"),
     ("rag_lab.maintenance.migrate_to_v2", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.maintenance.migrate_to_v2", "STORAGE_DIR", lambda t: t / "storage"),
@@ -210,10 +203,6 @@ _PATH_BINDINGS = (
     ("rag_lab.maintenance.migrate_to_v3", "STORAGE_DIR", lambda t: t / "storage"),
     ("rag_lab.maintenance.migrate_to_v3", "DOC_MANAGER_DB_PATH", lambda t: t / "storage" / "doc_manager.db"),
     ("rag_lab.maintenance.backfill_sparse", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    ("rag_lab.cli", "DATA_DIR", lambda t: t / "data"),
-    ("rag_lab.cli", "STORAGE_DIR", lambda t: t / "storage"),
-    ("rag_lab.cli_chat", "DATA_DIR", lambda t: t / "data"),
-    ("rag_lab.cli_chat", "STORAGE_DIR", lambda t: t / "storage"),
 )
 
 

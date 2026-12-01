@@ -37,8 +37,13 @@ def _make_result(sample: EvalSample) -> EvalResult:
 
 
 class TestCliEvalRun:
-    def test_eval_run_smoke(self, tmp_path):
-        out = tmp_path / "smoke.jsonl"
+    @pytest.mark.parametrize("explicit_output", [False, True])
+    def test_eval_run_smoke(self, tmp_path, monkeypatch, explicit_output):
+        data_dir = tmp_path / "configured"
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", data_dir)
+        args = ["eval", "run", "--suite", "official"]
+        if explicit_output:
+            args.extend(["--output", str(tmp_path / "smoke.jsonl")])
         samples = [_make_sample("q001"), _make_sample("q002")]
 
         def write_fake_output(samples, output_path, **kwargs):
@@ -49,14 +54,21 @@ class TestCliEvalRun:
 
         with (
             patch("rag_lab.evaluation.dataset.load_eval_samples", return_value=samples),
-            patch("rag_lab.evaluation.e2e_runner.run_eval", side_effect=write_fake_output),
+            patch("rag_lab.evaluation.e2e_runner.run_eval", side_effect=write_fake_output) as run_eval,
         ):
-            result = runner.invoke(
-                app,
-                ["eval", "run", "--suite", "official", "--output", str(out)],
-            )
+            result = runner.invoke(app, args)
 
         assert result.exit_code == 0, result.output
+        out = run_eval.call_args.kwargs["output_path"]
+        if explicit_output:
+            assert out == tmp_path / "smoke.jsonl"
+        else:
+            assert out.parent == data_dir / "eval_runs"
+            listed = runner.invoke(app, ["eval", "list"])
+            shown = runner.invoke(app, ["eval", "show", out.name])
+            assert listed.exit_code == shown.exit_code == 0
+            assert "Eval Runs" in listed.output
+            assert out.name in shown.output
         lines = [json.loads(l) for l in out.read_text().strip().split("\n")]
         assert len(lines) == 2
 
@@ -84,11 +96,11 @@ class TestCliEvalRun:
         assert captured["n"] == 3
 
     def test_eval_list_empty(self, tmp_path):
-        with patch("rag_lab.cli_eval.EVAL_OUTPUT_DIR", tmp_path):
+        with patch("rag_lab.config.DATA_DIR", tmp_path):
             result = runner.invoke(app, ["eval", "list"])
         assert result.exit_code == 0
 
     def test_eval_show_not_found(self, tmp_path):
-        with patch("rag_lab.cli_eval.EVAL_OUTPUT_DIR", tmp_path):
+        with patch("rag_lab.config.DATA_DIR", tmp_path):
             result = runner.invoke(app, ["eval", "show", "nonexistent_run"])
         assert result.exit_code != 0

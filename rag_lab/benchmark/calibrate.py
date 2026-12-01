@@ -24,22 +24,20 @@ from pathlib import Path
 
 from rag_lab.benchmark.calibration import DEFAULT_GRID, CalibrationRunner
 from rag_lab.benchmark.runner import BenchmarkRunner
+from rag_lab.evaluation.config import get_benchmark_queries_path
 from rag_lab.logging_config import setup_logging
-
-_DEFAULT_QUERIES = (
-    Path(__file__).parent.parent.parent / "data" / "benchmark_queries.yaml"
-)
 
 
 def main(argv=None) -> int:
+    default_queries = get_benchmark_queries_path()
     parser = argparse.ArgumentParser(
         description="RAG-Lab retrieval calibration — grid-search over hyperparameters",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--queries",
-        default=str(_DEFAULT_QUERIES),
-        help=f"Path to queries YAML/JSON (default: {_DEFAULT_QUERIES})",
+        default=str(default_queries),
+        help=f"Path to queries YAML/JSON (default: {default_queries})",
     )
     parser.add_argument(
         "--dense-k", nargs="+", type=int,

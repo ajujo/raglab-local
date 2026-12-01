@@ -432,11 +432,15 @@ def test_benchmark_cache_separates_variants_and_cli(tmp_path, doc_cap, mmr_lambd
     assert calls == ["dense", "full"]
     assert result["results"]["dense"]["per_query"][0]["top5_doc_ids"] == ["dense"]
     assert result["results"]["full"]["per_query"][0]["top5_doc_ids"] == ["full"]
+    assert cache_path.is_file()
 
     # Reverse order, with a fresh cache so each variant executes on its first
     # access rather than legitimately hitting its own previous entry.
-    reverse_path = tmp_path / f"cache-reverse-{doc_cap}-{mmr_lambda}.sqlite"
-    result = run(runner, ["full", "dense"], reverse_path)
+    cache_data_dir = tmp_path / "runtime-data"
+    reverse_path = cache_data_dir / "query_cache.sqlite"
+    with patch.object(cfg, "DATA_DIR", cache_data_dir):
+        result = run(runner, ["full", "dense"], cfg._DEFAULT_QUERY_CACHE_PATH)
+    assert reverse_path.is_file()
     assert calls == ["full", "dense"]
     assert result["results"]["full"]["per_query"][0]["top5_doc_ids"] == ["full"]
     assert result["results"]["dense"]["per_query"][0]["top5_doc_ids"] == ["dense"]

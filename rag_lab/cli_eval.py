@@ -16,7 +16,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
-from rag_lab.evaluation.config import EVAL_DEFAULT_SUITE, EVAL_OUTPUT_DIR
+from rag_lab.evaluation.config import EVAL_DEFAULT_SUITE, get_eval_output_dir
 from rag_lab.logging_config import setup_logging
 
 eval_app = typer.Typer(name="eval", help="E2E evaluation commands.")
@@ -74,8 +74,8 @@ def eval_run(
         out_path = Path(output)
     else:
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        EVAL_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        out_path = EVAL_OUTPUT_DIR / f"{suite}_{ts}.jsonl"
+        out_path = get_eval_output_dir() / f"{suite}_{ts}.jsonl"
+        out_path.parent.mkdir(parents=True, exist_ok=True)
 
     console.print(
         f"[bold cyan]Evaluating[/bold cyan] {len(samples)} queries "
@@ -114,7 +114,7 @@ def eval_list(
 ) -> None:
     """List previous eval runs in data/eval_runs/."""
     setup_logging("WARNING")
-    run_dir = EVAL_OUTPUT_DIR
+    run_dir = get_eval_output_dir()
     if not run_dir.exists():
         console.print("[dim]No eval runs yet.[/dim]")
         return
@@ -153,7 +153,7 @@ def eval_show(
 ) -> None:
     """Print a detailed summary of an eval run."""
     setup_logging("WARNING")
-    run_dir = EVAL_OUTPUT_DIR
+    run_dir = get_eval_output_dir()
 
     # Accept full name or prefix
     candidates = list(run_dir.glob(f"{run_id}*")) if run_dir.exists() else []

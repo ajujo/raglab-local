@@ -6,7 +6,7 @@ import json
 import logging
 from pathlib import Path
 
-from rag_lab.evaluation.config import EVAL_BENCHMARK_QUERIES_PATH, EVAL_DEFAULT_SUITE
+from rag_lab.evaluation.config import EVAL_DEFAULT_SUITE, get_benchmark_queries_path
 from rag_lab.evaluation.types import EvalSample
 
 logger = logging.getLogger("rag_lab")
@@ -35,7 +35,7 @@ def load_eval_samples(
         EvaluationError: If the file cannot be parsed.
         FileNotFoundError: If the path does not exist.
     """
-    queries_path = Path(path) if path else EVAL_BENCHMARK_QUERIES_PATH
+    queries_path = Path(path) if path else get_benchmark_queries_path()
 
     try:
         if queries_path.suffix in (".yaml", ".yml"):
