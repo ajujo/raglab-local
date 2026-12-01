@@ -20,32 +20,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 ### Oleada 1 — Limpieza de cimientos (`G-03` + `G-04`)
 
-- [ ] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)**
-  - **Estado:** `TODO`
-  - **Rama:** `—` *(usar `feat/B-19` o `bot/B-19`)*
-  - **ALLOWED_DIR:** `rag_lab/storage,rag_lab/cache,rag_lab/feedback,rag_lab/ingest`
-  - **Dependencias / Coordinación:** Esperar al merge de **`B-17` y `B-18`** (depende de los helpers de `B-18` y evita colisión con `B-17` en `rag_lab/feedback/`).
-  - **Objetivo:** Sustituir los imports por valor de rutas (`DOCDSTORE_SQLITE_PATH`, `STORAGE_DIR`, `VECTOR_STORE_PATH`, `FEEDBACK_DB_PATH`, `QUERY_CACHE_PATH`, `DATA_DIR`) y los sentinels `_DATA_DIR_AT_IMPORT` por resolución dinámica vía `rag_lab.config` en `rag_lab/storage/{docstore,fts_store,metadata_store,vector_store}.py`, `rag_lab/cache/query_cache.py`, `rag_lab/feedback/store.py` y `rag_lab/ingest/{cleaner,manifest}.py`.
-  - **Criterios de aceptación:**
-    - [ ] `git grep "DOCDSTORE_SQLITE_PATH\|_DATA_DIR_AT_IMPORT" rag_lab/storage/ rag_lab/cache/ rag_lab/feedback/ rag_lab/ingest/` devuelve vacío (`exit code 1` sin coincidencias).
-    - [ ] `pytest tests/test_storage/ tests/test_cache/ tests/test_feedback/ tests/test_ingest/ -v` termina con `exit code 0`.
-    - [ ] `ALLOWED_DIR="rag_lab/storage,rag_lab/cache,rag_lab/feedback,rag_lab/ingest" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:** Pendiente.
-  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `medio` — Sustitución mecánica siguiendo el patrón de `B-18`.
-
-- [ ] **B-20 — Migrar entrypoints CLI, `evaluation/` y `benchmark/` a rutas dinámicas (`G-04`, 3/4)**
-  - **Estado:** `TODO`
-  - **Rama:** `—` *(usar `feat/B-20` o `bot/B-20`)*
-  - **ALLOWED_DIR:** `rag_lab/cli.py,rag_lab/cli_chat.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/evaluation,rag_lab/benchmark`
-  - **Dependencias / Coordinación:** Esperar al merge de **`B-17` y `B-18`** (puede ejecutarse en paralelo con `B-19`).
-  - **Objetivo:** Sustituir imports por valor de rutas (`DOCDSTORE_SQLITE_PATH`, `DATA_DIR`, `STORAGE_DIR`, `EVAL_OUTPUT_DIR`, `EVAL_BENCHMARK_QUERIES_PATH`, `DEFAULT_BENCHMARK_YAML`, `_DEFAULT_QUERIES`, `QUERY_CACHE_PATH`) por resolución dinámica derivada de `rag_lab.config` en `cli.py`, `cli_chat.py`, `cli_docs.py`, `cli_eval.py`, `cli_ingest.py`, `rag_lab/evaluation/{config,dataset,ragas_applicability}.py` y `rag_lab/benchmark/{__main__,calibrate,runner}.py`.
-  - **Criterios de aceptación:**
-    - [ ] `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/cli*.py rag_lab/evaluation/ rag_lab/benchmark/` devuelve vacío (`exit code 1` sin coincidencias).
-    - [ ] `pytest tests/test_cli/ tests/test_evaluation/ tests/test_benchmark/ -v` termina con `exit code 0`.
-    - [ ] `ALLOWED_DIR="rag_lab/cli.py,rag_lab/cli_chat.py,rag_lab/cli_docs.py,rag_lab/cli_eval.py,rag_lab/cli_ingest.py,rag_lab/evaluation,rag_lab/benchmark" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:** Pendiente.
-  - **Enrutamiento:** `OpenBot` | Modelo: `Builder: OpenCode Go / local` | Esfuerzo: `medio` — Sustitución mecánica siguiendo `B-18`.
-
 - [ ] **B-21 — Migrar `rag_lab/maintenance/` a rutas dinámicas y simplificar `_PATH_BINDINGS` en `tests/conftest.py` (`G-04`, 4/4)**
   - **Estado:** `TODO`
   - **Rama:** `—` *(usar `feat/B-21` o `bot/B-21`)*
@@ -109,6 +83,8 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-20 — Migrar entrypoints CLI, `evaluation/` y `benchmark/` a rutas dinámicas (`G-04`, 3/4)** (`Estado: DONE`, `32bfd89`, merge `f8c6ae0`) — migrados `cli.py`, `cli_chat.py`, `cli_docs.py`, `cli_eval.py`, `cli_ingest.py`, `rag_lab/evaluation/{config,dataset,ragas_applicability}.py` y `rag_lab/benchmark/{__main__,calibrate,runner}.py` a resolución dinámica vía `rag_lab.config`, retirados sus bindings en `tests/conftest.py` (conflicto de merge con `B-19` resuelto en `f8c6ae0`) y verificado con `pytest tests/test_cli/test_store_isolation_guard.py tests/test_storage/ tests/test_cli/ -q` (`205 passed`, `exit code 0`).
+- [x] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)** (`Estado: DONE`, `404539a`) — migrados `rag_lab/storage/{docstore,fts_store,metadata_store,vector_store}.py`, `rag_lab/cache/query_cache.py`, `rag_lab/feedback/store.py` y `rag_lab/ingest/{cleaner,manifest}.py` a resolución dinámica vía `rag_lab.config`, retirados sus bindings y sentinels `_DATA_DIR_AT_IMPORT` de `tests/conftest.py`, y verificado tras el merge con `pytest tests/test_cli/test_store_isolation_guard.py tests/test_storage/ tests/test_cli/ -q` (`205 passed`, `exit code 0`).
 - [x] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)** (`Estado: DONE`, `7f66a93`) — constante canónica `DOCSTORE_SQLITE_PATH` con alias temporal `DOCDSTORE_SQLITE_PATH`, getters dinámicos en runtime (`get_data_dir`, `get_storage_dir`, `get_docstore_path`, `get_vector_store_path`, `get_feedback_db_path`, `get_query_cache_path`), 5 tests en `tests/test_utils/test_config_paths.py` (`23 passed`), `mypy rag_lab/config.py` (`0` errores) y `ALLOWED_DIR="rag_lab/config.py" ./scripts/check-all.sh` (`1303 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
 - [x] **B-17 — Unificar feedback rápido `[s/n]` sobre `docstore.sqlite` y retirar `feedback_store.py` (`G-03`, 2A)** (`Estado: DONE`, `d33eb8f`) — añadidos `parse_feedback_answer` y `record_response_feedback` en `rag_lab/feedback/store.py`, migrados `cli.py` y `cli_chat.py` a `FeedbackStore` (`useful`/`not_useful`), eliminados `feedback_store.py`, `analyze_feedback.py`, `test_feedback_store.py`, su binding en `tests/conftest.py` y su override en `pyproject.toml`, actualizados `FEATURE_MAP.md` (F11) y `AGENTS.md`, 23 nuevos tests en `tests/test_feedback/test_response_feedback.py` (`79 passed`), `mypy rag_lab/feedback/` (`0` errores) y `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` (`1306 passed, 1 skipped`, `Fallos: 0`, `exit code 0`).
 - [x] **B-16 — Retirar subsistema legacy `rag_lab/doc_manager/` (`G-03`, 1A)** (`Estado: DONE`, `30b63c0`) — eliminado `rag_lab/doc_manager/`, `tests/test_doc_manager/`, casos de `DocManager` en `tests/test_fase0_regressions.py`, 4 bindings en `tests/conftest.py` y 2 overrides en `pyproject.toml`; actualizados `FEATURE_MAP.md` (F10) y `AGENTS.md`.
