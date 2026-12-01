@@ -18,7 +18,7 @@ writes.
 
 import pytest
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH, STORAGE_DIR as _PROD_STORAGE_DIR
+from rag_lab.config import DOCSTORE_SQLITE_PATH, STORAGE_DIR as _PROD_STORAGE_DIR
 
 # Captured at import time, before the session fixture redirects the bindings:
 # these are the real production paths the guard must protect.
@@ -37,13 +37,13 @@ def guard_read_only_integration(monkeypatch):
     """Raise AssertionError if the test writes to a production store.
 
     Checks only production-path stores (those whose db_path matches
-    DOCDSTORE_SQLITE_PATH or the default ChromaDB path). Writes to tmp_path
+    DOCSTORE_SQLITE_PATH or the default ChromaDB path). Writes to tmp_path
     stores are not affected.
     """
     from rag_lab.storage import docstore as _ds_module
     from rag_lab.storage import vector_store as _vs_module
 
-    _prod_sqlite = str(DOCDSTORE_SQLITE_PATH)
+    _prod_sqlite = str(DOCSTORE_SQLITE_PATH)
     _orig_ds_add = _ds_module.DocStore.add
     _orig_vs_add = _vs_module.VectorStore.add
     _orig_ds_del = _ds_module.DocStore.delete_by_doc_id

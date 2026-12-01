@@ -59,7 +59,7 @@ ALLOWED_DIR="rag_lab/cache,tests/test_cache" ./scripts/check-all.sh
 pytest tests/integration/ -v
 ```
 
-> **Aislamiento de producción:** `tests/conftest.py` copia `storage/` y `data/` a un directorio temporal por sesión, parchea los bindings de ruta de `_PATH_BINDINGS` y verifica los hashes SHA-256 de los ficheros de producción al terminar. Ningún test debe abrir `storage/docstore.sqlite`, `storage/chroma_db/`, `storage/doc_manager.db` ni `data/query_cache.sqlite` directamente.
+> **Aislamiento de producción:** Todos los módulos resuelven rutas dinámicamente en runtime vía `rag_lab.config` (`get_data_dir`, `get_storage_dir`, `get_docstore_path`, `get_vector_store_path`, `get_feedback_db_path`, `get_query_cache_path`). Por ello, `tests/conftest.py` copia `storage/` y `data/` a un directorio temporal por sesión, parchea únicamente los atributos raíz de `rag_lab.config` en `_PATH_BINDINGS` y verifica los hashes SHA-256 de los ficheros de producción al terminar. Ningún test debe abrir `storage/docstore.sqlite`, `storage/chroma_db/`, `storage/doc_manager.db` ni `data/query_cache.sqlite` directamente.
 >
 > **Regla binaria de cierre por feature (`F1`–`F13`):** Una feature o ticket solo pasa verificación si `./scripts/check-all.sh` (cuando exista en la rama; en caso contrario el conjunto `compileall` + `ruff` + `mypy` + `pytest` en CPU indicado en [AGENTS.md](AGENTS.md)) y todos los comandos exactos listados en la feature terminan con código de salida `0`, sin cambios fuera de `Carpeta(s) permitida(s)` + `tests/`.
 

@@ -22,15 +22,16 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH, STORAGE_DIR
+from rag_lab import config
 from rag_lab.logging_config import setup_logging
 from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.metadata_store import MetadataStore
 
 logger = logging.getLogger("rag_lab")
 
-# Legacy doc_manager database path (may not exist on every installation)
-DOC_MANAGER_DB_PATH = STORAGE_DIR / "doc_manager.db"
+def get_doc_manager_db_path() -> Path:
+    """Resolve the legacy doc_manager.db path dynamically from ``rag_lab.config``."""
+    return config.get_storage_dir() / "doc_manager.db"
 
 
 def migrate() -> dict:
@@ -118,10 +119,11 @@ def migrate() -> dict:
     # ------------------------------------------------------------------
     tags_migrated = 0
     docs_from_manager = 0
+    doc_manager_db_path = get_doc_manager_db_path()
 
-    if DOC_MANAGER_DB_PATH.exists():
-        print(f"\n  Reading legacy doc_manager.db at {DOC_MANAGER_DB_PATH} ...")
-        old_conn = sqlite3.connect(str(DOC_MANAGER_DB_PATH))
+    if doc_manager_db_path.exists():
+        print(f"\n  Reading legacy doc_manager.db at {doc_manager_db_path} ...")
+        old_conn = sqlite3.connect(str(doc_manager_db_path))
         old_conn.row_factory = sqlite3.Row
 
         # Migrate document metadata (path + content_hash)
@@ -168,7 +170,7 @@ def migrate() -> dict:
         print(f"  Tags migrated from doc_manager.db      : {tags_migrated}")
     else:
         print(
-            f"\n  (doc_manager.db not found at {DOC_MANAGER_DB_PATH} — skipping legacy migration)"
+            f"\n  (doc_manager.db not found at {doc_manager_db_path} — skipping legacy migration)"
         )
 
     # ------------------------------------------------------------------

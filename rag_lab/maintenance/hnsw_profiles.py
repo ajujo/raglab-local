@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from chromadb.api.models.Collection import Collection
     from chromadb.api.types import Metadata
 
-from rag_lab.config import VECTOR_STORE_PATH, VECTOR_HNSW_SPACE
+from rag_lab import config
 
 logger = logging.getLogger("rag_lab")
 
@@ -180,7 +180,7 @@ def run_profile_benchmark() -> List[dict]:
     """Run HNSW profile benchmark. Returns list of result dicts."""
     import chromadb
 
-    production_path = VECTOR_STORE_PATH
+    production_path = config.get_vector_store_path()
     print(f"\nLoading production embeddings from {production_path} ...")
     ids, embeddings, documents, metadatas = _load_production_embeddings(production_path)
     n_vectors = len(ids)

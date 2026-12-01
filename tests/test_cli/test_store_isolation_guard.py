@@ -19,33 +19,47 @@ class TestProductionPathIsolation:
 
     def test_docstore_default_path_is_isolated_copy(self):
         """DocStore() with no arg must point at the session corpus copy."""
-        from rag_lab.config import BASE_DIR, DOCDSTORE_SQLITE_PATH
+        from rag_lab.config import BASE_DIR, DOCDSTORE_SQLITE_PATH, DOCSTORE_SQLITE_PATH
         from rag_lab.storage.docstore import DocStore
         ds = DocStore()
-        assert ds.db_path == DOCDSTORE_SQLITE_PATH
+        assert ds.db_path == DOCSTORE_SQLITE_PATH
+        assert DOCDSTORE_SQLITE_PATH == DOCSTORE_SQLITE_PATH
         assert ds.db_path != BASE_DIR / "storage" / "docstore.sqlite"
 
     def test_docstore_with_tmp_path_is_isolated(self, tmp_path):
         """DocStore(db_path=tmp_path/...) does not share state with production."""
-        from rag_lab.config import DOCDSTORE_SQLITE_PATH
+        from rag_lab.config import DOCSTORE_SQLITE_PATH
         from rag_lab.storage.docstore import DocStore
         isolated_path = tmp_path / "isolated.sqlite"
         ds = DocStore(db_path=isolated_path)
-        assert ds.db_path != DOCDSTORE_SQLITE_PATH
+        assert ds.db_path != DOCSTORE_SQLITE_PATH
         assert ds.db_path == isolated_path
 
     def test_isolation_fixture_redirects_docdstore_path(self, tmp_path, monkeypatch):
         """Simulate the _isolate_stores fixture and verify path redirection."""
         import rag_lab.config as config
-        from rag_lab.config import DOCDSTORE_SQLITE_PATH as prod_path
+        from rag_lab.config import DOCSTORE_SQLITE_PATH as prod_path
 
         storage_dir = tmp_path / "storage"
         storage_dir.mkdir()
-        monkeypatch.setattr(config, "DOCDSTORE_SQLITE_PATH", storage_dir / "docstore.sqlite")
+        monkeypatch.setattr(config, "DOCSTORE_SQLITE_PATH", storage_dir / "docstore.sqlite")
 
         from rag_lab.storage.docstore import DocStore
         ds = DocStore()
         assert ds.db_path != prod_path
+        assert ds.db_path == storage_dir / "docstore.sqlite"
+
+    def test_isolation_redirects_legacy_docdstore_alias(self, tmp_path, monkeypatch):
+        """Legacy DOCDSTORE_SQLITE_PATH monkeypatch still redirects DocStore when canonical is default."""
+        import rag_lab.config as config
+
+        storage_dir = tmp_path / "legacy_storage"
+        storage_dir.mkdir()
+        monkeypatch.setattr(config, "DOCSTORE_SQLITE_PATH", config._DEFAULT_DOCSTORE_SQLITE_PATH)
+        monkeypatch.setattr(config, "DOCDSTORE_SQLITE_PATH", storage_dir / "docstore.sqlite")
+
+        from rag_lab.storage.docstore import DocStore
+        ds = DocStore()
         assert ds.db_path == storage_dir / "docstore.sqlite"
 
     def test_guard_read_only_raises_on_production_write(self, tmp_path, monkeypatch):
@@ -278,3 +292,34 @@ class TestGuardCoversSidecars:
         # Creating a sidecar afterwards is a change the guard reports.
         (tmp_path / "docstore.sqlite-wal").write_bytes(b"new")
         assert conftest._snapshot_production_hashes(paths) != snapshot
+
+
+class TestDynamicPathContract:
+    """Verify G-04 guarantees: minimal _PATH_BINDINGS and no residual typo alias."""
+
+    def test_path_bindings_only_patch_rag_lab_config(self):
+        conftest = _conftest()
+        bindings = conftest._PATH_BINDINGS
+        assert len(bindings) <= 7
+        assert all(module_name == "rag_lab.config" for module_name, _, _ in bindings)
+        attrs = {attr for _, attr, _ in bindings}
+        assert attrs == {
+            "STORAGE_DIR",
+            "DOCSTORE_SQLITE_PATH",
+            "DOCDSTORE_SQLITE_PATH",
+            "VECTOR_STORE_PATH",
+            "FEEDBACK_DB_PATH",
+            "QUERY_CACHE_PATH",
+            "DATA_DIR",
+        }
+
+    def test_no_residual_docdstore_references_outside_config(self):
+        from rag_lab.config import BASE_DIR
+
+        rag_lab_root = BASE_DIR / "rag_lab"
+        hits = []
+        for py_file in sorted(rag_lab_root.rglob("*.py")):
+            if "DOCDSTORE_SQLITE_PATH" in py_file.read_text(encoding="utf-8"):
+                hits.append(py_file.relative_to(BASE_DIR).as_posix())
+
+        assert hits == ["rag_lab/config.py"]

@@ -276,17 +276,17 @@ class TestIngestValidationGate:
         orig = {
             "c.DATA_DIR": config.DATA_DIR,
             "c.STORAGE_DIR": config.STORAGE_DIR,
-            "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+            "c.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
             "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = tmp_path / "data"
         config.STORAGE_DIR = storage_dir
-        config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
+        config.DOCSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
         yield
         config.DATA_DIR = orig["c.DATA_DIR"]
         config.STORAGE_DIR = orig["c.STORAGE_DIR"]
-        config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
+        config.DOCSTORE_SQLITE_PATH = orig["c.DOCSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
 
     def test_ingest_blocks_on_error_and_writes_nothing(self, tmp_path):
