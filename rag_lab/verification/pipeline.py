@@ -10,7 +10,7 @@ from typing import List, TypedDict
 from rag_lab.generation.llm_client import generate_response
 from rag_lab.verification.verifier import CitationResult, verify_citations_layer, CitationStatus
 from rag_lab.verification.consistency import run_consistency_check, ConsistencyResult
-from rag_lab.verification.scoring import calculate_score, ScoreResult, ConfidenceLevel
+from rag_lab.verification.scoring import calculate_score, ScoreResult
 
 logger = logging.getLogger("rag_lab")
 

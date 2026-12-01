@@ -7,7 +7,6 @@ by expanding acronyms, adding domain terminology, and clarifying intent.
 import logging
 from typing import Callable
 
-from rag_lab.generation.llm_client import generate_response, LLMConnectionError
 
 logger = logging.getLogger("rag_lab")
 

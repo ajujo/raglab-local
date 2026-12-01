@@ -11,7 +11,7 @@ Schema v2 additions (idempotent migration in initialize()):
 import logging
 import sqlite3
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional
 
 from rag_lab import config
 

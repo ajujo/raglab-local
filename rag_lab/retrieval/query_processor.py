@@ -7,7 +7,6 @@ import logging
 from typing import NotRequired, TypedDict
 
 from rag_lab.config import (
-    HYDE_ENABLED,
     HYDE_MAX_TOKENS,
     HYDE_TEMPERATURE,
     HYDE_FORCE_NO_THINKING,
@@ -15,7 +14,6 @@ from rag_lab.config import (
     HYDE_USE_FOR_DENSE,
     HYDE_USE_FOR_BM25,
     HYDE_USE_FOR_SPARSE,
-    QUERY_REWRITING_ENABLED,
     QUERY_REWRITING_MAX_TOKENS,
     QUERY_REWRITING_TEMPERATURE,
     QUERY_REWRITING_TIMEOUT_SECONDS,

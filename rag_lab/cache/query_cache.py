@@ -36,19 +36,8 @@ from typing import List, Optional
 
 import rag_lab.config as _config
 from rag_lab.config import (
-    BM25_RRF_WEIGHT,
-    DENSE_RRF_WEIGHT,
-    EMBEDDING_MODEL_VERSION,
-    HYDE_ENABLED,
-    MMR_ENABLED,
-    MMR_LAMBDA,
     QUERY_CACHE_ENABLED,
     QUERY_CACHE_TTL_SECONDS,
-    RERANKER_USE_HEADING_CONTEXT,
-    RRF_K,
-    RETRIEVAL_TOP_K,
-    SPARSE_FORMAT_VERSION,
-    SPARSE_RRF_WEIGHT,
 )
 
 logger = logging.getLogger("rag_lab")
