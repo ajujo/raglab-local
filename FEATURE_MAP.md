@@ -32,7 +32,7 @@ python -m rag_lab.cli --help
 rag-lab query "What is SDMX?" [--hyde] [--rewrite] [--fast] [--top-k N] [--no-feedback] [--profile] [--no-cache] [--cpu-embedding] [--cpu-reranker]
 
 # Chat interactivo
-rag-lab chat [--cpu-embedding] [--cpu-reranker] [--profile]
+rag-lab chat [--cpu-embedding] [--cpu-reranker] [--profile] [--no-cache]
 
 # Gestión de documentos y etiquetas
 rag-lab docs --help
@@ -67,11 +67,11 @@ pytest tests/integration/ -v
 
 ## 3. Módulos compartidos (Core transversal)
 
-- **Archivos:** `rag_lab/config.py`, `rag_lab/exceptions.py`, `rag_lab/logging_config.py`, `rag_lab/utils/tokenizer.py`, `rag_lab/utils/__init__.py`
-- **Responsabilidad:** Configuración centralizada (`.env`, rutas, parámetros de chunking/retrieval/LLM/verificación), jerarquía de excepciones `RAGLabError`, logging unificado (`rag_lab.log`) y conteo/estimación de tokens.
+- **Archivos:** `rag_lab/config.py`, `rag_lab/exceptions.py`, `rag_lab/logging_config.py`, `rag_lab/query_engine.py`, `rag_lab/utils/tokenizer.py`, `rag_lab/utils/__init__.py`
+- **Responsabilidad:** Configuración centralizada (`.env`, rutas, parámetros de chunking/retrieval/LLM/verificación), jerarquía de excepciones `RAGLabError`, logging unificado (`rag_lab.log`), motor compartido de consulta (`QueryRequest`, `QueryStores`, `QueryResult`, `run_query`) usado por `cli.py`, `cli_chat.py` y `evaluation/e2e_runner.py`, y conteo/estimación de tokens.
 - **Verificación:**
   ```bash
-  pytest tests/test_utils/ tests/test_fase0_regressions.py -v
+  pytest tests/test_utils/ tests/test_query_engine/ tests/test_fase0_regressions.py -v
   ```
 
 ---
@@ -83,6 +83,7 @@ pytest tests/integration/ -v
 - **Punto de entrada:**
   - `rag-lab ingest [--doc PATH|DIR] [--force] [--resume] [--retry-failed] [--workers N] [--strict] [--cpu-embedding]`
   - `rag-lab ingest runs|batches|show|rollback|retry`
+  - API interna: `rag_lab.ingest.preparation` (preparación paralela), `rag_lab.ingest.manifest` (manifiesto `ingested.jsonl`), `rag_lab.ingest.pipeline` (`IngestEvent`, `run_batch_ingest`, `ingest_single_document`, `resume_or_retry_legacy_runs`) y `rag_lab.ingest.ownership` (contrato de propiedad); `rag_lab/cli_ingest.py` actúa como capa fina Typer/Rich.
 - **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.logging_config`, `rag_lab.chunking`, `rag_lab.embedding`, `rag_lab.storage`, `rag_lab.utils`
 - **Pasos exactos de verificación:**
   ```bash
@@ -164,8 +165,8 @@ pytest tests/integration/ -v
 
 ### F9. Consulta CLI y Chat interactivo
 - **Carpeta(s) permitida(s):** `rag_lab/cli.py`, `rag_lab/cli_chat.py`, `tests/test_cli/`
-- **Punto de entrada:** `rag-lab query ...`, `rag-lab chat ...` (`rag_lab.cli_chat:run_chat`, `ChatSession`)
-- **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.logging_config`, `rag_lab.embedding`, `rag_lab.storage`, `rag_lab.retrieval`, `rag_lab.cache`, `rag_lab.generation`, `rag_lab.verification`, `rag_lab.feedback`, `rag_lab.performance`, `rag_lab.cli_ingest`, `rag_lab.cli_docs`, `rag_lab.cli_eval`, `rag_lab.doctor`, `rag_lab.benchmark`, `rag_lab.maintenance`
+- **Punto de entrada:** `rag-lab query ...`, `rag-lab chat [--cpu-embedding] [--cpu-reranker] [--profile] [--no-cache]` (`rag_lab.cli_chat:run_chat`, `ChatSession` con `/cache [on|off]`)
+- **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.logging_config`, `rag_lab.query_engine` *(ambos comandos delegan en `run_query`)*, `rag_lab.embedding`, `rag_lab.storage`, `rag_lab.retrieval`, `rag_lab.cache`, `rag_lab.generation`, `rag_lab.verification`, `rag_lab.feedback`, `rag_lab.performance`, `rag_lab.cli_ingest`, `rag_lab.cli_docs`, `rag_lab.cli_eval`, `rag_lab.doctor`, `rag_lab.benchmark`, `rag_lab.maintenance`
 - **Pasos exactos de verificación:**
   ```bash
   pytest tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v
@@ -199,9 +200,9 @@ pytest tests/integration/ -v
 - **Carpeta(s) permitida(s):** `rag_lab/benchmark/`, `rag_lab/evaluation/`, `rag_lab/cli_eval.py`, `scripts/ragas_eval.py`, `scripts/ragas_diagnose.py`, `tests/test_benchmark/`, `tests/test_evaluation/`
 - **Punto de entrada:**
   - `rag-lab benchmark [run] [--queries PATH] [--variants ...] [--output PATH]` (`python -m rag_lab.benchmark`)
-  - `rag-lab eval run|list|show`
+  - `rag-lab eval run|list|show` (`rag_lab/evaluation/e2e_runner.py` delega en `rag_lab.query_engine:run_query(..., use_cache=False)` sin caché)
   - `python scripts/ragas_eval.py ...` y `python scripts/ragas_diagnose.py ...` *(env `ragas`)*
-- **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.logging_config`, `rag_lab.embedding`, `rag_lab.storage`, `rag_lab.retrieval`, `rag_lab.cache`, `rag_lab.generation`, `rag_lab.verification`
+- **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.logging_config`, `rag_lab.query_engine`, `rag_lab.embedding`, `rag_lab.storage`, `rag_lab.retrieval`, `rag_lab.cache`, `rag_lab.generation`, `rag_lab.verification`
 - **Pasos exactos de verificación:**
   ```bash
   pytest tests/test_benchmark/ tests/test_evaluation/ -v

@@ -33,15 +33,15 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `/grill-me` antes de trocearlas en tareas atómicas.
 
-> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → **Oleada 2 (`G-02` + `G-01`)** → **Oleada 3 (`G-05`)** → **Oleada 4 (`G-07` → `G-06`)**. Las siguientes oleadas se trocearán sobre el código real actualizado.
+> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → ~~**Oleada 2 (`G-02` + `G-01`)**~~ *(completada `B-22`–`B-28`)* → **Oleada 3 (`G-05`)** → **Oleada 4 (`G-07` → `G-06`)**. Las siguientes oleadas se trocearán sobre el código real actualizado.
 
-1. **G-01 — Desacoplar `rag_lab/cli_ingest.py` (1.513 líneas) hacia `rag_lab/ingest/`**
+1. [x] **G-01 — Desacoplar `rag_lab/cli_ingest.py` (1.513 líneas) hacia `rag_lab/ingest/`** *(Estado: `DONE`, cerrada en Oleada 2 con `B-26`–`B-28`)*
    Separar el parsing Typer/Rich de la preparación paralela y la orquestación transaccional por lotes para facilitar el aislamiento por módulo y las pruebas unitarias sin depender de la capa CLI.
-   - *Decisión aprobada (Oleada 2):* Decisión técnica asumida — extraer preparación paralela, orquestación de lotes y resolución de propiedad a `rag_lab/ingest/`, dejando `cli_ingest.py` como capa fina sin cambios en comandos ni flags. *(Troceada en Oleada 2: `B-26`–`B-28`.)*
+   - *Decisión aprobada y ejecutada (Oleada 2 — `B-26`–`B-28`):* Extraídos `rag_lab/ingest/preparation.py`, `rag_lab/ingest/manifest.py` y `rag_lab/ingest/pipeline.py` (`IngestEvent`, `run_batch_ingest`, `ingest_single_document`, `resume_or_retry_legacy_runs`), dejando `rag_lab/cli_ingest.py` reducido a `374` líneas como capa fina Typer/Rich sin cambios en comandos ni flags.
 
-2. **G-02 — Unificar el pipeline de consulta duplicado**
+2. [x] **G-02 — Unificar el pipeline de consulta duplicado** *(Estado: `DONE`, cerrada en Oleada 2 con `B-22`–`B-25`)*
    Consolidar la secuencia `process_query -> encode_chunks -> hybrid_search -> rerank -> build_prompt_plan -> generate_response -> verify_and_score`, hoy duplicada entre `rag_lab/cli.py`, `rag_lab/cli_chat.py` y `rag_lab/evaluation/e2e_runner.py` (y alinear diferencias como `query_cache` o `use_for_sparse` ausentes en `cli_chat.py`).
-   - *Decisión aprobada (Oleada 2, 3A):* Unificar el pipeline de consulta en un único motor compartido; activar caché de recuperación por defecto también en `chat` (con `--no-cache` y `/cache on|off`), corregir `use_for_sparse` y `--profile` en `chat`, manteniendo `eval run` siempre sin caché. *(Troceada en Oleada 2: `B-22`–`B-25`.)*
+   - *Decisión aprobada y ejecutada (Oleada 2, 3A — `B-22`–`B-25`):* Creado motor compartido `rag_lab/query_engine.py` (`run_query`); migrados `cli.py:query()`, `cli_chat.py:ChatSession._run_query()` (con caché activa por defecto, `--no-cache`, `/cache [on|off]`, `use_for_sparse` y `--profile`) y `evaluation/e2e_runner.py` (`use_cache=False`).
 
 3. [x] **G-03 — Resolver o deprecar subsistemas legacy paralelos** *(Estado: `DONE`, cerrada en Oleada 1 con `B-16`–`B-17`)*
    Definir plan de retiro o aislamiento para `rag_lab/doc_manager/` (`storage/doc_manager.db`, paralelo a `cli_docs.py` + `MetadataStore`) y `rag_lab/feedback/feedback_store.py` (`feedback.db`, paralelo a `rag_lab/feedback/store.py` sobre `docstore.sqlite`).
