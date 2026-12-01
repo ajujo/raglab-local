@@ -24,7 +24,7 @@ import json
 import logging
 import sqlite3
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Mapping, Optional, Sequence
 
 from rag_lab.config import (
     BM25_RRF_WEIGHT,
@@ -42,7 +42,10 @@ from rag_lab.config import (
     SPARSE_RRF_WEIGHT,
 )
 
-logger = logging.getLogger("rag_lab")
+logger = logging.getLogger(__name__)
+
+_POSITIVE_ANSWERS = frozenset({"s", "sí", "si", "yes", "y"})
+_NEGATIVE_ANSWERS = frozenset({"n", "no"})
 
 VALID_FEEDBACK = frozenset([
     "relevant",
@@ -275,6 +278,90 @@ class FeedbackStore:
 # ------------------------------------------------------------------
 # Helpers
 # ------------------------------------------------------------------
+
+def parse_feedback_answer(answer: str) -> Optional[bool]:
+    """Parse a quick [s/n] response into True, False, or None (skipped)."""
+    normalized = answer.strip().lower()
+    if normalized in _POSITIVE_ANSWERS:
+        return True
+    if normalized in _NEGATIVE_ANSWERS:
+        return False
+    return None
+
+
+def record_response_feedback(
+    question: str,
+    chunks: Sequence[Mapping[str, Any]],
+    useful: bool,
+    *,
+    source: str = "cli",
+    pipeline_variant: str = "",
+    cache_hit: bool = False,
+    cache_key: Optional[str] = None,
+    corpus_fingerprint: str = "",
+    final_score: Optional[float] = None,
+    score_level: Optional[str] = None,
+    hyde_used: bool = False,
+    rewritten_query: Optional[str] = None,
+    reason: Optional[str] = None,
+    user_note: Optional[str] = None,
+    store: Optional[FeedbackStore] = None,
+    db_path: Optional[Path] = None,
+) -> List[int]:
+    """Record quick [s/n] response feedback in FeedbackStore (docstore.sqlite).
+
+    Writes one event per retrieved chunk (rank 1..N) with feedback='useful' or
+    'not_useful'. When chunks is empty, records a single response-level event.
+    """
+    feedback_value = "useful" if useful else "not_useful"
+    resolved_note = user_note
+    if resolved_note is None:
+        note_payload: dict[str, Any] = {}
+        if final_score is not None:
+            note_payload["final_score"] = round(float(final_score), 4)
+        if score_level:
+            note_payload["score_level"] = score_level
+        if hyde_used:
+            note_payload["hyde_used"] = True
+        if rewritten_query:
+            note_payload["rewritten_query"] = rewritten_query
+        if note_payload:
+            resolved_note = json.dumps(note_payload, ensure_ascii=False, sort_keys=True)
+
+    targets: List[tuple[str, str, Optional[int]]] = (
+        [
+            (str(chunk.get("chunk_id") or ""), str(chunk.get("doc_id") or ""), rank)
+            for rank, chunk in enumerate(chunks, start=1)
+        ]
+        if chunks
+        else [("", "", None)]
+    )
+
+    owns_store = store is None
+    target_store = store if store is not None else FeedbackStore(db_path=db_path)
+    row_ids: List[int] = []
+    try:
+        for chunk_id, doc_id, rank in targets:
+            row_id = target_store.add(
+                question,
+                chunk_id=chunk_id,
+                doc_id=doc_id,
+                rank=rank,
+                feedback=feedback_value,
+                reason=reason,
+                source=source,
+                pipeline_variant=pipeline_variant,
+                cache_hit=cache_hit,
+                cache_key=cache_key,
+                corpus_fingerprint=corpus_fingerprint,
+                user_note=resolved_note,
+            )
+            row_ids.append(row_id)
+    finally:
+        if owns_store:
+            target_store.close()
+    return row_ids
+
 
 def _normalize_query(text: str) -> str:
     return " ".join(text.strip().lower().split())

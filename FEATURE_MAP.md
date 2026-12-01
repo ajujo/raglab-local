@@ -187,8 +187,7 @@ pytest tests/integration/ -v
 ### F11. Captura y consulta de feedback observacional
 - **Carpeta(s) permitida(s):** `rag_lab/feedback/`, `tests/test_feedback/`
 - **Punto de entrada:**
-  - Canónica (`store.py`, tabla en `docstore.sqlite`): `rag-lab feedback add|list|stats|export|clear`
-  - Legacy (`feedback_store.py`, `rag_lab/feedback/feedback.db`): `python -m rag_lab.feedback.analyze_feedback`
+  - Canónica (`store.py`, tabla `feedback_events` en `docstore.sqlite`): `rag-lab feedback add|list|stats|export|clear` y prompt rápido `[s/n]` en `rag-lab query` / `rag-lab chat` (`record_response_feedback`)
 - **Dependencias internas permitidas:** `rag_lab.config`
 - **Pasos exactos de verificación:**
   ```bash

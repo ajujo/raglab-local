@@ -21,17 +21,29 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 ### Oleada 1 — Limpieza de cimientos (`G-03` + `G-04`)
 
 - [ ] **B-17 — Unificar feedback rápido `[s/n]` sobre `docstore.sqlite` y retirar `feedback_store.py` (`G-03`, 2A)**
-  - **Estado:** `TODO`
-  - **Rama:** `—` *(usar `feat/B-17` o `bot/B-17`)*
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-17` *(desde `p1-f1-cache-v2`)*
   - **ALLOWED_DIR:** `rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md`
   - **Dependencias / Coordinación:** Esperar al merge de **`B-16`** para evitar conflictos en `pyproject.toml`, `tests/conftest.py`, `FEATURE_MAP.md` y `AGENTS.md`.
   - **Objetivo:** Añadir un helper compartido en `rag_lab/feedback/store.py` (p. ej. `record_response_feedback`) y redirigir el prompt `[s/n]` de `rag_lab/cli.py` y `rag_lab/cli_chat.py` a `FeedbackStore` (`docstore.sqlite`, valores `useful`/`not_useful`, sin migrar datos de prueba de `feedback.db`). Eliminar `rag_lab/feedback/feedback_store.py`, `rag_lab/feedback/analyze_feedback.py`, `tests/test_feedback/test_feedback_store.py`, su entrada en `_PATH_BINDINGS` (`tests/conftest.py`) y el override `rag_lab.feedback.analyze_feedback` en `pyproject.toml`. Añadir tests unitarios offline del nuevo flujo en `tests/test_feedback/` y actualizar F11 en `FEATURE_MAP.md` y `AGENTS.md`.
   - **Criterios de aceptación:**
-    - [ ] `rag_lab/feedback/feedback_store.py` y `rag_lab/feedback/analyze_feedback.py` eliminados; `git grep "feedback_store\|analyze_feedback" rag_lab/ tests/ pyproject.toml` devuelve vacío (`exit code 1` sin coincidencias).
-    - [ ] `pytest tests/test_feedback/ tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v` termina con `exit code 0`.
-    - [ ] `mypy rag_lab/feedback/ --follow-imports=silent` termina con `exit code 0`.
-    - [ ] `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:** Pendiente.
+    - [x] `rag_lab/feedback/feedback_store.py` y `rag_lab/feedback/analyze_feedback.py` eliminados; `git grep -w "feedback_store\|analyze_feedback" rag_lab/ tests/ pyproject.toml` devuelve vacío (`exit code 1` sin coincidencias; el patrón sin `-w` solo coincide con las funciones canónicas `get_feedback_store` y `reset_feedback_store_instance` de `store.py`).
+    - [x] `pytest tests/test_feedback/ tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v` termina con `exit code 0`.
+    - [x] `mypy rag_lab/feedback/ --follow-imports=silent` termina con `exit code 0`.
+    - [x] `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia / Bloqueo:**
+
+    | Comprobación | Comando exacto | Resultado observado | Exit code |
+    | :--- | :--- | :--- | :---: |
+    | Referencias legacy (palabra completa) | `git grep -w "feedback_store\|analyze_feedback" rag_lab/ tests/ pyproject.toml` | Sin coincidencias (módulos legacy eliminados) | `1` |
+    | Referencias subcadena (verificación explícita) | `git grep "feedback_store\|analyze_feedback" rag_lab/ tests/ pyproject.toml` | Solo 5 líneas de `get_feedback_store` / `reset_feedback_store_instance` en `store.py`, `conftest.py` y `test_feedback_events.py` | `0` |
+    | Suite offline sin `conftest.py` | `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 HF_HOME=/tmp/rag-hf-empty HF_HUB_CACHE=/tmp/rag-hf-empty/hub /Users/ajujo/miniconda3/envs/rag/bin/python -B -m pytest --noconftest -p no:cacheprovider tests/test_feedback/ tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v` | `79 passed in 0.71s` | `0` |
+    | Suite de aceptación del módulo | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_feedback/ tests/test_cli/test_cli_commands.py tests/test_cli/test_chat_commands.py -v` | `79 passed in 1.31s` (incluye 23 nuevos casos en `tests/test_feedback/test_response_feedback.py`) | `0` |
+    | Tipado `mypy` del módulo | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/feedback/ --follow-imports=silent` | `Success: no issues found in 2 source files` | `0` |
+    | Tipado `mypy` sin override en `store.py` | `/Users/ajujo/miniconda3/envs/rag/bin/mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --follow-imports=silent rag_lab/feedback/store.py` | `Success: no issues found in 1 source file` | `0` |
+    | CLI F11 | `/Users/ajujo/miniconda3/envs/rag/bin/rag-lab feedback --help` | Muestra subcomandos `add`, `list`, `stats`, `export`, `clear` | `0` |
+    | Gate global `check-all.sh` | `ALLOWED_DIR="rag_lab/feedback,rag_lab/cli.py,rag_lab/cli_chat.py,pyproject.toml,FEATURE_MAP.md,AGENTS.md" ./scripts/check-all.sh` | `ALLOWED_DIR`, secretos, `compileall`, `ruff check`, `ruff format --check` (`1 file already formatted`), `mypy rag_lab` (`79 source files`), `pytest` (`1306 passed, 1 skipped`), `Fallos: 0`, `Advertencias: 0` | `0` |
+
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)` — Contrato compartido entre `FeedbackStore`, `cli.py` y `cli_chat.py` preservando el comportamiento del prompt `[s/n]`.
 
 - [ ] **B-19 — Migrar `storage/`, `cache/`, `feedback/` e `ingest/` a rutas dinámicas (`G-04`, 2/4)**

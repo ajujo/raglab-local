@@ -55,7 +55,6 @@ module = [
     "rag_lab.doctor",
     "rag_lab.embedding.encoder",
     "rag_lab.evaluation.e2e_runner",
-    "rag_lab.feedback.analyze_feedback",
     "rag_lab.feedback.store",
     "rag_lab.ingest.transaction",
     "rag_lab.logging_config",

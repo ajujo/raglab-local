@@ -211,7 +211,6 @@ _PATH_BINDINGS = (
     ("rag_lab.ingest.cleaner", "_DATA_DIR_AT_IMPORT", lambda t: t / "data"),
     ("rag_lab.cache.query_cache", "QUERY_CACHE_PATH", lambda t: t / "data" / "query_cache.sqlite"),
     ("rag_lab.feedback.store", "FEEDBACK_DB_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    ("rag_lab.feedback.feedback_store", "FEEDBACK_DB_PATH", lambda t: t / "storage" / "feedback.db"),
     ("rag_lab.cli_docs", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.cli_eval", "EVAL_OUTPUT_DIR", lambda t: t / "data" / "eval_runs"),
     ("rag_lab.evaluation.config", "EVAL_OUTPUT_DIR", lambda t: t / "data" / "eval_runs"),
