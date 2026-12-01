@@ -41,6 +41,11 @@ def eval_run(
     top_k: int = typer.Option(50, "--top-k", help="Retrieval pool size before reranking."),
     rerank_top_k: int = typer.Option(8, "--rerank-top-k", help="Top-K chunks passed to the LLM."),
     temperature: float = typer.Option(0.0, "--temperature", help="LLM temperature."),
+    with_reference_only: bool = typer.Option(
+        False,
+        "--with-reference-only",
+        help="Keep only queries that have a non-empty expected_answer.",
+    ),
 ) -> None:
     """Run the full pipeline on a query suite and write results to JSONL."""
     from rag_lab.evaluation.dataset import load_eval_samples, EvaluationError
@@ -50,7 +55,7 @@ def eval_run(
 
     # Load samples
     try:
-        samples = load_eval_samples(suite=suite)
+        samples = load_eval_samples(suite=suite, with_expected_answer_only=with_reference_only)
     except (FileNotFoundError, EvaluationError) as exc:
         console.print(f"[bold red]Error loading queries:[/bold red] {exc}")
         raise typer.Exit(1)
@@ -68,7 +73,10 @@ def eval_run(
         samples = samples[:limit]
 
     if not samples:
-        console.print("[bold yellow]No samples to evaluate.[/bold yellow]")
+        if with_reference_only:
+            console.print("[bold yellow]No samples with a reference answer to evaluate.[/bold yellow]")
+        else:
+            console.print("[bold yellow]No samples to evaluate.[/bold yellow]")
         raise typer.Exit(0)
 
     # Resolve output path

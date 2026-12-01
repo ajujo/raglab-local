@@ -25,6 +25,29 @@ def _make_sample(qid: str) -> EvalSample:
     )
 
 
+def _write_queries_yaml(tmp_path, *, with_answers: bool) -> None:
+    lines = [
+        "queries:",
+        "  - id: q001",
+        "    text: 'What is SDMX?'",
+        "    suite: official",
+        "    validated: true",
+    ]
+    if with_answers:
+        lines.append("    expected_answer: 'SDMX is a standard.'")
+    lines.extend(
+        [
+            "    doc_relevance: {}",
+            "  - id: q002",
+            "    text: 'Second question'",
+            "    suite: official",
+            "    validated: true",
+            "    doc_relevance: {}",
+        ]
+    )
+    (tmp_path / "benchmark_queries.yaml").write_text("\n".join(lines) + "\n")
+
+
 def _make_result(sample: EvalSample) -> EvalResult:
     return EvalResult(
         sample=sample,
@@ -96,6 +119,55 @@ class TestCliEvalRun:
             )
 
         assert captured["n"] == 3
+
+    def test_eval_run_with_reference_only_keeps_answered_samples(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
+        _write_queries_yaml(tmp_path, with_answers=True)
+        out = tmp_path / "reference.jsonl"
+        captured = {}
+
+        def write_fake(samples, output_path, **kwargs):
+            captured["ids"] = [s.query_id for s in samples]
+            with open(output_path, "w") as f:
+                for s in samples:
+                    f.write(_make_result(s).to_jsonl_line() + "\n")
+
+        with patch("rag_lab.evaluation.e2e_runner.run_eval", side_effect=write_fake):
+            result = runner.invoke(app, ["eval", "run", "--with-reference-only", "--output", str(out)])
+
+        assert result.exit_code == 0, result.output
+        assert captured["ids"] == ["q001"]
+
+    def test_eval_run_without_flag_keeps_identical_selection(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
+        _write_queries_yaml(tmp_path, with_answers=True)
+        out = tmp_path / "all.jsonl"
+        captured = {}
+
+        def write_fake(samples, output_path, **kwargs):
+            captured["ids"] = [s.query_id for s in samples]
+            with open(output_path, "w") as f:
+                for s in samples:
+                    f.write(_make_result(s).to_jsonl_line() + "\n")
+
+        with patch("rag_lab.evaluation.e2e_runner.run_eval", side_effect=write_fake):
+            result = runner.invoke(app, ["eval", "run", "--output", str(out)])
+
+        assert result.exit_code == 0, result.output
+        assert captured["ids"] == ["q001", "q002"]
+
+    def test_eval_run_with_reference_only_zero_samples_exits_cleanly(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
+        _write_queries_yaml(tmp_path, with_answers=False)
+        out = tmp_path / "empty.jsonl"
+
+        with patch("rag_lab.evaluation.e2e_runner.run_eval") as run_eval:
+            result = runner.invoke(app, ["eval", "run", "--with-reference-only", "--output", str(out)])
+
+        assert result.exit_code == 0, result.output
+        assert "reference answer" in result.output.lower()
+        assert not run_eval.called
+        assert not out.exists()
 
     def test_eval_list_empty(self, tmp_path):
         with patch("rag_lab.config.DATA_DIR", tmp_path):
