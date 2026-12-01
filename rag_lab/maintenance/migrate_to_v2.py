@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from rag_lab.config import DOCDSTORE_SQLITE_PATH, STORAGE_DIR
+from rag_lab import config
 from rag_lab.logging_config import setup_logging
 from rag_lab.storage.docstore import DocStore
 
@@ -72,7 +72,7 @@ def migrate() -> dict:
 
     # Step 3: Migrate sparse vectors from sparse_index.json
     sparse_migrated = 0
-    sparse_index_path = STORAGE_DIR / "sparse_index.json"
+    sparse_index_path = config.get_storage_dir() / "sparse_index.json"
     if sparse_index_path.exists():
         print(f"\n  Reading {sparse_index_path}...")
         with open(sparse_index_path, encoding="utf-8") as f:

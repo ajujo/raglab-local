@@ -50,19 +50,19 @@ class TestFullPipeline:
         originals = {
             "config.DATA_DIR": config.DATA_DIR,
             "config.STORAGE_DIR": config.STORAGE_DIR,
-            "config.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+            "config.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
             "config.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = data_dir
         config.STORAGE_DIR = storage_dir
-        config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
+        config.DOCSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
 
         yield
 
         config.DATA_DIR = originals["config.DATA_DIR"]
         config.STORAGE_DIR = originals["config.STORAGE_DIR"]
-        config.DOCDSTORE_SQLITE_PATH = originals["config.DOCDSTORE_SQLITE_PATH"]
+        config.DOCSTORE_SQLITE_PATH = originals["config.DOCSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = originals["config.VECTOR_STORE_PATH"]
 
     def test_full_ingest_pipeline(self, tmp_path, sample_text):
@@ -161,19 +161,19 @@ class TestCLIIntegration:
         orig = {
             "c.DATA_DIR": config.DATA_DIR,
             "c.STORAGE_DIR": config.STORAGE_DIR,
-            "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+            "c.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
             "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
         }
         config.DATA_DIR = tmp_path / "data"
         config.STORAGE_DIR = storage_dir
-        config.DOCDSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
+        config.DOCSTORE_SQLITE_PATH = storage_dir / "docstore.sqlite"
         config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
 
         yield
 
         config.DATA_DIR = orig["c.DATA_DIR"]
         config.STORAGE_DIR = orig["c.STORAGE_DIR"]
-        config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
+        config.DOCSTORE_SQLITE_PATH = orig["c.DOCSTORE_SQLITE_PATH"]
         config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
 
     def test_ingest_cli(self, tmp_path, sample_text):

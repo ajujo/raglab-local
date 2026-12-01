@@ -598,17 +598,17 @@ class TestReconcileTagConsistency:
             storage_dir.mkdir(exist_ok=True)
             db = storage_dir / "docstore.sqlite"
             orig = {
-                "c.DOCDSTORE_SQLITE_PATH": config.DOCDSTORE_SQLITE_PATH,
+                "c.DOCSTORE_SQLITE_PATH": config.DOCSTORE_SQLITE_PATH,
                 "c.VECTOR_STORE_PATH": config.VECTOR_STORE_PATH,
                 "c.STORAGE_DIR": config.STORAGE_DIR,
             }
-            config.DOCDSTORE_SQLITE_PATH = db
+            config.DOCSTORE_SQLITE_PATH = db
             config.VECTOR_STORE_PATH = storage_dir / "chroma_db"
             config.STORAGE_DIR = storage_dir
             try:
                 yield db
             finally:
-                config.DOCDSTORE_SQLITE_PATH = orig["c.DOCDSTORE_SQLITE_PATH"]
+                config.DOCSTORE_SQLITE_PATH = orig["c.DOCSTORE_SQLITE_PATH"]
                 config.VECTOR_STORE_PATH = orig["c.VECTOR_STORE_PATH"]
                 config.STORAGE_DIR = orig["c.STORAGE_DIR"]
 

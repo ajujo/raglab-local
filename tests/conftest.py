@@ -187,22 +187,16 @@ def _copy_storage_tree(src: Path, dst: Path) -> None:
 
 
 # (module, attribute, resolver) — resolver maps the session tmpdir to the copy.
-# Se parchean tanto los bindings de `rag_lab.config` como las copias por valor
-# que cada módulo capturó en el import.
+# Todos los módulos resuelven rutas dinámicamente vía `rag_lab.config`, por lo
+# que basta con redirigir los atributos raíz de `rag_lab.config`.
 _PATH_BINDINGS = (
     ("rag_lab.config", "STORAGE_DIR", lambda t: t / "storage"),
+    ("rag_lab.config", "DOCSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.config", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.config", "VECTOR_STORE_PATH", lambda t: t / "storage" / "chroma_db"),
     ("rag_lab.config", "FEEDBACK_DB_PATH", lambda t: t / "storage" / "docstore.sqlite"),
     ("rag_lab.config", "QUERY_CACHE_PATH", lambda t: t / "data" / "query_cache.sqlite"),
     ("rag_lab.config", "DATA_DIR", lambda t: t / "data"),
-    ("rag_lab.maintenance.hnsw_profiles", "VECTOR_STORE_PATH", lambda t: t / "storage" / "chroma_db"),
-    ("rag_lab.maintenance.migrate_to_v2", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    ("rag_lab.maintenance.migrate_to_v2", "STORAGE_DIR", lambda t: t / "storage"),
-    ("rag_lab.maintenance.migrate_to_v3", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
-    ("rag_lab.maintenance.migrate_to_v3", "STORAGE_DIR", lambda t: t / "storage"),
-    ("rag_lab.maintenance.migrate_to_v3", "DOC_MANAGER_DB_PATH", lambda t: t / "storage" / "doc_manager.db"),
-    ("rag_lab.maintenance.backfill_sparse", "DOCDSTORE_SQLITE_PATH", lambda t: t / "storage" / "docstore.sqlite"),
 )
 
 

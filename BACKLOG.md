@@ -21,17 +21,27 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 ### Oleada 1 — Limpieza de cimientos (`G-03` + `G-04`)
 
 - [ ] **B-21 — Migrar `rag_lab/maintenance/` a rutas dinámicas y simplificar `_PATH_BINDINGS` en `tests/conftest.py` (`G-04`, 4/4)**
-  - **Estado:** `TODO`
-  - **Rama:** `—` *(usar `feat/B-21` o `bot/B-21`)*
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-21` *(desde `p1-f1-cache-v2`, commit `fab7879`)*
   - **ALLOWED_DIR:** `rag_lab/maintenance,FEATURE_MAP.md`
   - **Dependencias / Coordinación:** Esperar al cierre de **`B-16`, `B-17`, `B-18`, `B-19` y `B-20`** (cierra `G-04` y la Oleada 1).
   - **Objetivo:** Migrar `rag_lab/maintenance/{backfill_sparse,hnsw_profiles,migrate_to_v2,migrate_to_v3}.py` a resolución dinámica desde `rag_lab.config`, reducir `_PATH_BINDINGS` en `tests/conftest.py` a únicamente las rutas raíz de `rag_lab.config` (manteniendo intacta la guarda SHA-256 de producción), añadir un test en `tests/test_cli/test_store_isolation_guard.py` (o `tests/test_utils/`) que verifique cero referencias residuales a `DOCDSTORE_SQLITE_PATH` fuera del alias en `rag_lab/config.py`, y actualizar la nota de aislamiento en `FEATURE_MAP.md`.
   - **Criterios de aceptación:**
-    - [ ] `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/` solo devuelve `rag_lab/config.py` (el alias temporal).
-    - [ ] `_PATH_BINDINGS` en `tests/conftest.py` solo parchea atributos de `rag_lab.config` (≤ 7 entradas).
-    - [ ] `pytest tests/test_maintenance/ tests/test_cli/test_store_isolation_guard.py -v` termina con `exit code 0`.
-    - [ ] `ALLOWED_DIR="rag_lab/maintenance,FEATURE_MAP.md" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencia / Bloqueo:** Pendiente.
+    - [x] `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/` solo devuelve `rag_lab/config.py` (el alias temporal).
+    - [x] `_PATH_BINDINGS` en `tests/conftest.py` solo parchea atributos de `rag_lab.config` (≤ 7 entradas).
+    - [x] `pytest tests/test_maintenance/ tests/test_cli/test_store_isolation_guard.py -v` termina con `exit code 0`.
+    - [x] `ALLOWED_DIR="rag_lab/maintenance,FEATURE_MAP.md" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia / Bloqueo:**
+
+    | Comprobación | Comando exacto | Resultado observado | Exit code |
+    | :--- | :--- | :--- | :---: |
+    | Referencias residuales a `DOCDSTORE_SQLITE_PATH` | `git grep "DOCDSTORE_SQLITE_PATH" rag_lab/` | Solo 3 líneas en `rag_lab/config.py` (alias temporal y fallback en `get_docstore_path()`) | `0` |
+    | Linter y formato incremental | `/Users/ajujo/miniconda3/envs/rag/bin/ruff format --check tests/test_maintenance/test_runtime_paths.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/maintenance tests/conftest.py tests/test_maintenance tests/test_cli/test_store_isolation_guard.py tests/test_ingest/test_frontmatter_contract.py tests/test_ingest/test_validation.py tests/integration/test_full_pipeline.py tests/integration/conftest.py` | `1 file already formatted`, `All checks passed!` | `0` |
+    | Tipado `mypy` del módulo (con y sin overrides) | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/maintenance/ --follow-imports=silent && /Users/ajujo/miniconda3/envs/rag/bin/mypy --config-file /dev/null --python-version 3.11 --ignore-missing-imports --follow-imports=silent rag_lab/maintenance/backfill_sparse.py rag_lab/maintenance/hnsw_profiles.py rag_lab/maintenance/migrate_to_v2.py rag_lab/maintenance/migrate_to_v3.py` | `Success: no issues found in 7 source files` y `Success: no issues found in 4 source files` | `0` |
+    | Suite offline sin `conftest.py` | `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 HF_HOME=/tmp/rag-hf-empty HF_HUB_CACHE=/tmp/rag-hf-empty/hub /Users/ajujo/miniconda3/envs/rag/bin/python -B -m pytest --noconftest -p no:cacheprovider tests/test_maintenance/ -v` | `63 passed in 0.64s` (incluye 4 nuevos casos en `tests/test_maintenance/test_runtime_paths.py`) | `0` |
+    | Suite de aceptación del módulo y guarda | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_maintenance/ tests/test_cli/test_store_isolation_guard.py -v` | `78 passed in 0.61s` (incluye verificación de `_PATH_BINDINGS` ≤ 7 en `rag_lab.config` y cero referencias residuales) | `0` |
+    | Gate global `check-all.sh` | `ALLOWED_DIR="rag_lab/maintenance,FEATURE_MAP.md" ./scripts/check-all.sh` | `ALLOWED_DIR`, secretos, `compileall`, `ruff check`, `ruff format --check`, `mypy rag_lab` (`79 source files`), `pytest` (`1320 passed, 1 skipped`), `Fallos: 0`, `Advertencias: 0` | `0` |
+
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)` — Simplificación final de `tests/conftest.py` y validación integral del aislamiento SHA-256.
 
 ---

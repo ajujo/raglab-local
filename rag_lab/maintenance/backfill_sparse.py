@@ -21,7 +21,6 @@ from typing import cast
 import numpy as np
 
 from rag_lab.config import (
-    DOCDSTORE_SQLITE_PATH,
     EMBEDDING_BATCH_SIZE,
     EMBEDDING_DEVICE,
     EMBEDDING_MODEL,
