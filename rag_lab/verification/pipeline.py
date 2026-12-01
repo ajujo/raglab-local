@@ -84,7 +84,9 @@ class VerificationResult:
                 "lines": (
                     cr.matched_chunk.get("line_start"),
                     cr.matched_chunk.get("line_end"),
-                ) if cr.matched_chunk else None,
+                )
+                if cr.matched_chunk
+                else None,
                 "status": cr.status.value,
             }
         return out
@@ -160,17 +162,13 @@ class VerificationResult:
 
         # Construir sección de fragmentos recuperados
         chunks_lines = []
-        for i, (chunk, raw_sc, norm_sc) in enumerate(
-            zip(self.retrieved_chunks, self.retrieval_scores, norm_scores)
-        ):
+        for i, (chunk, raw_sc, norm_sc) in enumerate(zip(self.retrieved_chunks, self.retrieval_scores, norm_scores)):
             doc_id = chunk.get("doc_id", "desconocido")
             line_start = chunk.get("line_start", "?")
             line_end = chunk.get("line_end", "?")
             display_score = norm_sc * 10  # Scale to 0-10
             bar = _score_bar(norm_sc)
-            chunks_lines.append(
-                f"  [{i+1}] {doc_id} | Líneas {line_start}-{line_end}  {display_score:4.1f}/10 {bar}"
-            )
+            chunks_lines.append(f"  [{i + 1}] {doc_id} | Líneas {line_start}-{line_end}  {display_score:4.1f}/10 {bar}")
 
         chunks_section = "\n".join(chunks_lines)
 
@@ -201,7 +199,7 @@ class VerificationResult:
                     snippet += "…"
                 block += f"    [{i}] {doc} | Líneas {ls}-{le}  →  chunk_id: {cid}\n"
                 if snippet:
-                    block += f"        \"{snippet}\"\n"
+                    block += f'        "{snippet}"\n'
 
         block += "─" * 45
 
@@ -237,7 +235,9 @@ def verify_and_score(
             llm_call=lambda prompt: generate_response("", prompt),
             max_retries=2,
         )
-        logger.info(f"Consistency check: parse_success={consistency_result.parse_success}, score={consistency_result.score}")
+        logger.info(
+            f"Consistency check: parse_success={consistency_result.parse_success}, score={consistency_result.score}"
+        )
     else:
         # Score neutral-leaning (not a boost) when check is explicitly disabled
         consistency_result = ConsistencyResult(

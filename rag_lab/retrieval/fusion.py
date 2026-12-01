@@ -95,19 +95,21 @@ def weighted_rrf(
     results = []
     for cid, rrf in sorted(rrf_scores.items(), key=lambda x: x[1], reverse=True):
         m = meta.get(cid, {})
-        results.append({
-            "id": cid,
-            "rrf_score": rrf,
-            "dense_score": m.get("dense_rrf_contrib", 0.0),
-            "bm25_score": m.get("bm25_score", 0.0),
-            "sparse_score": m.get("sparse_score", 0.0),
-            "in_dense_topk": m.get("in_dense_topk", False),
-            "in_bm25_topk": m.get("in_bm25_topk", False),
-            "in_sparse_topk": m.get("in_sparse_topk", False),
-            "dense_rank": m.get("dense_rank", None),
-            "bm25_rank": m.get("bm25_rank", None),
-            "sparse_rank": m.get("sparse_rank", None),
-        })
+        results.append(
+            {
+                "id": cid,
+                "rrf_score": rrf,
+                "dense_score": m.get("dense_rrf_contrib", 0.0),
+                "bm25_score": m.get("bm25_score", 0.0),
+                "sparse_score": m.get("sparse_score", 0.0),
+                "in_dense_topk": m.get("in_dense_topk", False),
+                "in_bm25_topk": m.get("in_bm25_topk", False),
+                "in_sparse_topk": m.get("in_sparse_topk", False),
+                "dense_rank": m.get("dense_rank", None),
+                "bm25_rank": m.get("bm25_rank", None),
+                "sparse_rank": m.get("sparse_rank", None),
+            }
+        )
 
     logger.debug(
         f"weighted_rrf fused {len(dense_ids)} dense + {len(bm25_ranking)} BM25 + "

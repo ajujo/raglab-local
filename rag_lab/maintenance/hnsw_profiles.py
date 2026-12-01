@@ -64,8 +64,8 @@ HNSW_PROFILES: Dict[str, dict] = {
     },
 }
 
-N_QUERY_ITERS = 50   # repetitions per profile for latency measurement
-TOP_K = 50           # matches production benchmark top_k
+N_QUERY_ITERS = 50  # repetitions per profile for latency measurement
+TOP_K = 50  # matches production benchmark top_k
 COLLECTION_NAME = "sdmx_rag"
 
 
@@ -160,12 +160,8 @@ def _compute_recall(
         q = rng.standard_normal(1024).astype(np.float32)
         q /= np.linalg.norm(q) + 1e-9
 
-        prod_res = production_col.query(
-            query_embeddings=[q.tolist()], n_results=top_k
-        )
-        temp_res = temp_col.query(
-            query_embeddings=[q.tolist()], n_results=top_k
-        )
+        prod_res = production_col.query(query_embeddings=[q.tolist()], n_results=top_k)
+        temp_res = temp_col.query(query_embeddings=[q.tolist()], n_results=top_k)
 
         prod_ids = set(prod_res["ids"][0])
         temp_ids = set(temp_res["ids"][0])
@@ -192,15 +188,22 @@ def run_profile_benchmark() -> List[dict]:
 
     with tempfile.TemporaryDirectory(prefix="hnsw_profile_") as tmp_root:
         for profile_name, profile_meta in HNSW_PROFILES.items():
-            print(f"\n[{profile_name}] M={profile_meta['hnsw:M']} "
-                  f"ef_c={profile_meta['hnsw:construction_ef']} "
-                  f"ef_s={profile_meta['hnsw:search_ef']}")
+            print(
+                f"\n[{profile_name}] M={profile_meta['hnsw:M']} "
+                f"ef_c={profile_meta['hnsw:construction_ef']} "
+                f"ef_s={profile_meta['hnsw:search_ef']}"
+            )
 
             tmp_dir = Path(tmp_root) / profile_name
 
             col, build_ms = _build_temp_collection(
-                tmp_dir, profile_name, profile_meta,
-                ids, embeddings, documents, metadatas,
+                tmp_dir,
+                profile_name,
+                profile_meta,
+                ids,
+                embeddings,
+                documents,
+                metadatas,
             )
             print(f"  build: {build_ms:.0f}ms")
 
@@ -210,18 +213,20 @@ def run_profile_benchmark() -> List[dict]:
             recall = _compute_recall(prod_col, col, top_k=TOP_K)
             print(f"  recall vs production: {recall:.4f}")
 
-            results.append({
-                "profile": profile_name,
-                "M": profile_meta["hnsw:M"],
-                "construction_ef": profile_meta["hnsw:construction_ef"],
-                "search_ef": profile_meta["hnsw:search_ef"],
-                "n_vectors": n_vectors,
-                "build_ms": round(build_ms, 1),
-                "p50_ms": round(p50, 2),
-                "p95_ms": round(p95, 2),
-                "p99_ms": round(p99, 2),
-                "recall_vs_production": round(recall, 4),
-            })
+            results.append(
+                {
+                    "profile": profile_name,
+                    "M": profile_meta["hnsw:M"],
+                    "construction_ef": profile_meta["hnsw:construction_ef"],
+                    "search_ef": profile_meta["hnsw:search_ef"],
+                    "n_vectors": n_vectors,
+                    "build_ms": round(build_ms, 1),
+                    "p50_ms": round(p50, 2),
+                    "p95_ms": round(p95, 2),
+                    "p99_ms": round(p99, 2),
+                    "recall_vs_production": round(recall, 4),
+                }
+            )
 
     return results
 
@@ -229,14 +234,9 @@ def run_profile_benchmark() -> List[dict]:
 def print_results_table(results: List[dict]) -> None:
     """Print a markdown table of profile results."""
     print("\n## HNSW Profile Comparison")
-    print(f"Corpus: {results[0]['n_vectors']} vectors | "
-          f"top_k={TOP_K} | {N_QUERY_ITERS} query iterations\n")
-    print(
-        "| Profile    |  M | ef_c | ef_s | build(ms) | p50(ms) | p95(ms) | p99(ms) | recall |"
-    )
-    print(
-        "|------------|----|----- |------|-----------|---------|---------|---------|--------|"
-    )
+    print(f"Corpus: {results[0]['n_vectors']} vectors | top_k={TOP_K} | {N_QUERY_ITERS} query iterations\n")
+    print("| Profile    |  M | ef_c | ef_s | build(ms) | p50(ms) | p95(ms) | p99(ms) | recall |")
+    print("|------------|----|----- |------|-----------|---------|---------|---------|--------|")
     for r in results:
         print(
             f"| {r['profile']:<10} | {r['M']:>2} | {r['construction_ef']:>4} | "
@@ -247,6 +247,7 @@ def print_results_table(results: List[dict]) -> None:
 
 if __name__ == "__main__":
     import logging
+
     logging.basicConfig(level=logging.WARNING)
 
     results = run_profile_benchmark()

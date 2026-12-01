@@ -17,9 +17,7 @@ logger = logging.getLogger("rag_lab")
 
 
 class _RerankerModel(Protocol):
-    def compute_score(
-        self, pairs: list[list[str]], /
-    ) -> Sequence[float] | NDArray[np.floating]: ...
+    def compute_score(self, pairs: list[list[str]], /) -> Sequence[float] | NDArray[np.floating]: ...
 
 
 # Global reranker cache — keyed by device so switching devices forces a reload.
@@ -107,9 +105,7 @@ def rerank(
         for i, chunk in enumerate(chunks):
             chunk_copy = dict(chunk)
             chunk_copy["rerank_score"] = float(scores[i])
-            chunk_copy["heading_path_used"] = use_heading and bool(
-                (chunk.get("heading_path") or "").strip()
-            )
+            chunk_copy["heading_path_used"] = use_heading and bool((chunk.get("heading_path") or "").strip())
             scored_chunks.append(chunk_copy)
 
         scored_chunks.sort(key=lambda x: x["rerank_score"], reverse=True)
@@ -117,7 +113,10 @@ def rerank(
         n_with_heading = sum(1 for c in scored_chunks if c.get("heading_path_used"))
         logger.info(
             "Reranked %d chunks (heading_context=%s, %d/%d had heading_path)",
-            len(scored_chunks), use_heading, n_with_heading, len(scored_chunks),
+            len(scored_chunks),
+            use_heading,
+            n_with_heading,
+            len(scored_chunks),
         )
         return scored_chunks[:top_k]
 
@@ -151,6 +150,7 @@ def load_reranker(device: str | None = None) -> _RerankerModel:
 
     try:
         from FlagEmbedding import FlagReranker
+
         _reranker_cache = cast(
             _RerankerModel,
             FlagReranker(

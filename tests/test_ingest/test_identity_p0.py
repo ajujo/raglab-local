@@ -39,9 +39,7 @@ def env(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"
     data_dir.mkdir()
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data_dir)
-    monkeypatch.setattr(
-        "rag_lab.embedding.encoder.encode_chunks", _fake_encode
-    )
+    monkeypatch.setattr("rag_lab.embedding.encoder.encode_chunks", _fake_encode)
 
     ds = DocStore(db_path=tmp_path / "docstore.sqlite")
     ds.initialize()
@@ -65,12 +63,15 @@ def test_same_basename_distinct_frontmatter_ids(env, monkeypatch):
     p2.write_text(_front("DOS", "yaml-dos"), encoding="utf-8")
 
     summary = _run_batch_ingest(
-        paths=[p1, p2], doc_store=env["ds"], vector_store=env["vs"],
-        force=False, device="cpu", strict=False,
+        paths=[p1, p2],
+        doc_store=env["ds"],
+        vector_store=env["vs"],
+        force=False,
+        device="cpu",
+        strict=False,
     )
     assert summary["committed"] == 2
-    docs = {r[0] for r in env["ds"]._conn.execute(
-        "SELECT doc_id FROM documents")}
+    docs = {r[0] for r in env["ds"]._conn.execute("SELECT doc_id FROM documents")}
     assert {"yaml-uno", "yaml-dos"} <= docs
     # Each identity owns its own chunks.
     assert env["ds"].count_chunks("yaml-uno") > 0
@@ -88,15 +89,17 @@ def test_same_basename_same_doc_id_is_rejected(env):
     p2.write_text(_front("DOS", "guia"), encoding="utf-8")
 
     summary = _run_batch_ingest(
-        paths=[p1, p2], doc_store=env["ds"], vector_store=env["vs"],
-        force=False, device="cpu", strict=False,
+        paths=[p1, p2],
+        doc_store=env["ds"],
+        vector_store=env["vs"],
+        force=False,
+        device="cpu",
+        strict=False,
     )
     assert summary["committed"] == 1
     assert summary["failed"] == 1
     # Only one document row for the contested id.
-    assert env["ds"]._conn.execute(
-        "SELECT COUNT(*) FROM documents WHERE doc_id='guia'"
-    ).fetchone()[0] == 1
+    assert env["ds"]._conn.execute("SELECT COUNT(*) FROM documents WHERE doc_id='guia'").fetchone()[0] == 1
 
 
 def test_cleaned_paths_do_not_collide(env):

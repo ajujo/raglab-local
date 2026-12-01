@@ -38,8 +38,8 @@ def audit_mod():
 # Module structure
 # ---------------------------------------------------------------------------
 
-class TestModuleStructure:
 
+class TestModuleStructure:
     def test_script_exists(self):
         assert _SCRIPT_PATH.exists(), f"Script not found: {_SCRIPT_PATH}"
 
@@ -77,6 +77,7 @@ class TestModuleStructure:
 
     def test_audit_entry_dataclass(self, audit_mod):
         from dataclasses import fields
+
         field_names = {f.name for f in fields(audit_mod.AuditEntry)}
         assert "verdict" in field_names
         assert "evidence_map" in field_names
@@ -87,11 +88,11 @@ class TestModuleStructure:
 # assess() logic (no LLM, no stores)
 # ---------------------------------------------------------------------------
 
+
 class TestAssessLogic:
     """Unit-test the verdict logic without any real pipeline calls."""
 
-    def _make_vr(self, audit_mod, n_valid=2, n_total=2, final_score=0.85,
-                 hallucinations=False, parse_success=True):
+    def _make_vr(self, audit_mod, n_valid=2, n_total=2, final_score=0.85, hallucinations=False, parse_success=True):
         """Build a minimal VerificationResult-like mock."""
         from unittest.mock import MagicMock
         from rag_lab.verification.verifier import CitationResult, CitationStatus
@@ -100,7 +101,7 @@ class TestAssessLogic:
 
         cr_list = [
             CitationResult(
-                citation_text=f"[[{i+1}] Fuente: x | Sección: y | Líneas: 1-2]",
+                citation_text=f"[[{i + 1}] Fuente: x | Sección: y | Líneas: 1-2]",
                 status=CitationStatus.VALID if i < n_valid else CitationStatus.INVALID,
             )
             for i in range(n_total)
@@ -113,8 +114,10 @@ class TestAssessLogic:
             score=0.0 if hallucinations else 1.0,
             parse_success=parse_success,
         )
-        confidence = ConfidenceLevel.HIGH if final_score >= 0.75 else (
-            ConfidenceLevel.MEDIUM if final_score >= 0.5 else ConfidenceLevel.LOW
+        confidence = (
+            ConfidenceLevel.HIGH
+            if final_score >= 0.75
+            else (ConfidenceLevel.MEDIUM if final_score >= 0.5 else ConfidenceLevel.LOW)
         )
         score = ScoreResult(
             citation_score=1.0,
@@ -150,8 +153,7 @@ class TestAssessLogic:
 
     def test_fail_when_hallucinations(self, audit_mod):
         q = {"category": "easy_direct", "expect_citations": True, "expect_in_corpus": True}
-        vr = self._make_vr(audit_mod, n_valid=2, n_total=2,
-                           hallucinations=True, final_score=0.2)
+        vr = self._make_vr(audit_mod, n_valid=2, n_total=2, hallucinations=True, final_score=0.2)
         verdict, _ = audit_mod.assess(q, "answer", vr)
         assert verdict == "FAIL"
 
@@ -164,9 +166,7 @@ class TestAssessLogic:
     def test_out_of_corpus_pass_when_declared(self, audit_mod):
         q = {"category": "out_of_corpus", "expect_citations": False, "expect_in_corpus": False}
         vr = self._make_vr(audit_mod, n_valid=0, n_total=0)
-        verdict, _ = audit_mod.assess(
-            q, "No encuentro esta información en los documentos proporcionados.", vr
-        )
+        verdict, _ = audit_mod.assess(q, "No encuentro esta información en los documentos proporcionados.", vr)
         assert verdict == "PASS"
 
     def test_out_of_corpus_warn_when_not_declared(self, audit_mod):
@@ -186,6 +186,7 @@ class TestAssessLogic:
 # Dry-run mode — full pipeline without LLM (embedding + retrieval required)
 # ---------------------------------------------------------------------------
 
+
 class TestDryRunExecution:
     """Run main() in dry-run mode and verify the JSON output structure."""
 
@@ -203,10 +204,18 @@ class TestDryRunExecution:
         audit_mod.main(["--dry-run", "--output", str(out)])
         data = json.loads(out.read_text())
         required = {
-            "id", "category", "query", "response",
-            "citation_results", "warnings", "verification_block",
-            "evidence_map", "confidence_score", "confidence_level",
-            "verdict", "verdict_reason",
+            "id",
+            "category",
+            "query",
+            "response",
+            "citation_results",
+            "warnings",
+            "verification_block",
+            "evidence_map",
+            "confidence_score",
+            "confidence_level",
+            "verdict",
+            "verdict_reason",
         }
         for entry in data["entries"]:
             missing = required - set(entry.keys())
@@ -226,9 +235,7 @@ class TestDryRunExecution:
             # BUG-3: no N/A on consistency line
             for line in entry["verification_block"].splitlines():
                 if "Consistencia" in line:
-                    assert "N/A" not in line, (
-                        f"BUG-3 regression in {entry['id']}: N/A on consistency line."
-                    )
+                    assert "N/A" not in line, f"BUG-3 regression in {entry['id']}: N/A on consistency line."
 
     def test_dry_run_out_of_corpus_gets_zero_citations(self, audit_mod, tmp_path):
         """The out-of-corpus query should have 0 citations in dry-run
@@ -243,6 +250,4 @@ class TestDryRunExecution:
         # doc won't match what was retrieved for "What is the capital of France?")
         # so valid_citations == 0 — the verifier correctly cannot confirm the citation
         for c in o01["citation_results"]:
-            assert c["status"] != "VALID", (
-                "Dry-run out-of-corpus entry unexpectedly has a VALID citation."
-            )
+            assert c["status"] != "VALID", "Dry-run out-of-corpus entry unexpectedly has a VALID citation."

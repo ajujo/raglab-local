@@ -121,8 +121,10 @@ def diagnose(
     print("\n  Sparse BLOBs:")
     sparse_pct = 100 * sparse_count // total_chunks if total_chunks else 0
     sparse_ok = sparse_count == total_chunks
-    print(f"    Count          : {sparse_count}/{total_chunks}  ({sparse_pct}%)  "
-          f"{'✓' if sparse_ok else '⚠ run backfill_sparse'}")
+    print(
+        f"    Count          : {sparse_count}/{total_chunks}  ({sparse_pct}%)  "
+        f"{'✓' if sparse_ok else '⚠ run backfill_sparse'}"
+    )
     if not sparse_ok:
         print(f"    Missing        : {total_chunks - sparse_count} chunks")
 
@@ -150,9 +152,7 @@ def diagnose(
 
     # --- Feedback store ---
     try:
-        fb_count = conn.execute(
-            "SELECT COUNT(*) FROM feedback_events"
-        ).fetchone()[0]
+        fb_count = conn.execute("SELECT COUNT(*) FROM feedback_events").fetchone()[0]
         print("\n  Feedback store:")
         print(f"    Events         : {fb_count}  ✓")
     except Exception:
@@ -174,6 +174,7 @@ def diagnose(
     # Show document metadata if --doc-id is given
     if doc_id:
         from rag_lab.storage.metadata_store import MetadataStore
+
         _ms = MetadataStore(conn=conn)
         _ms.initialize()
         _doc = _ms.get_document(doc_id)
@@ -278,7 +279,10 @@ def _run_test_query(
 
         if results is None:
             results = hybrid_search(
-                query, vs, ds, fts,
+                query,
+                vs,
+                ds,
+                fts,
                 query_dense=query_dense,
                 # The sparse scorer expects the BGE-M3 token-to-weight mapping.
                 query_sparse=cast(dict[int, float], query_sparse),
@@ -297,18 +301,24 @@ def _run_test_query(
 
         print(f"  Top {len(results)} results:")
         for i, chunk in enumerate(results):
-            print(f"\n  [{i+1}] {chunk.get('doc_id','?')} | "
-                  f"lines {chunk.get('line_start','?')}-{chunk.get('line_end','?')}")
-            print(f"       rrf={chunk.get('rrf_score',0):.4f}  "
-                  f"dense={chunk.get('dense_score',0):.4f}  "
-                  f"bm25={chunk.get('bm25_score',0):.2f}  "
-                  f"sparse={chunk.get('sparse_score',0):.4f}")
-            print(f"       in_dense={chunk.get('in_dense_topk',False)}  "
-                  f"in_bm25={chunk.get('in_bm25_topk',False)}  "
-                  f"in_sparse={chunk.get('in_sparse_topk',False)}")
+            print(
+                f"\n  [{i + 1}] {chunk.get('doc_id', '?')} | "
+                f"lines {chunk.get('line_start', '?')}-{chunk.get('line_end', '?')}"
+            )
+            print(
+                f"       rrf={chunk.get('rrf_score', 0):.4f}  "
+                f"dense={chunk.get('dense_score', 0):.4f}  "
+                f"bm25={chunk.get('bm25_score', 0):.2f}  "
+                f"sparse={chunk.get('sparse_score', 0):.4f}"
+            )
+            print(
+                f"       in_dense={chunk.get('in_dense_topk', False)}  "
+                f"in_bm25={chunk.get('in_bm25_topk', False)}  "
+                f"in_sparse={chunk.get('in_sparse_topk', False)}"
+            )
             if explain:
                 _print_explain(chunk)
-            print(f"       {chunk.get('text','')[:80].strip()}...")
+            print(f"       {chunk.get('text', '')[:80].strip()}...")
 
         fts.close()
 
@@ -318,15 +328,16 @@ def _run_test_query(
 
 def _print_explain(chunk: dict) -> None:
     """Print the full rank / provenance breakdown for one result chunk."""
+
     def _fmt_rank(r) -> str:
         return f"rank={r}" if r is not None else "rank=–"
 
     dense_r = _fmt_rank(chunk.get("dense_rank"))
-    bm25_r  = _fmt_rank(chunk.get("bm25_rank"))
+    bm25_r = _fmt_rank(chunk.get("bm25_rank"))
     sparse_r = _fmt_rank(chunk.get("sparse_rank"))
 
     print(f"       ┌─ signal ranks: dense[{dense_r}]  bm25[{bm25_r}]  sparse[{sparse_r}]")
-    print(f"       │  rrf_rank={chunk.get('rrf_rank','–')}  chunk_id={chunk.get('chunk_id','?')[:16]}…")
+    print(f"       │  rrf_rank={chunk.get('rrf_rank', '–')}  chunk_id={chunk.get('chunk_id', '?')[:16]}…")
 
     mmr_score = chunk.get("mmr_score")
     if mmr_score is not None:
@@ -341,14 +352,24 @@ def main(argv=None) -> int:
     setup_logging("INFO")
     parser = argparse.ArgumentParser(description="RAG-Lab system diagnostic")
     parser.add_argument("--query", default=None, help="Optional test query")
-    parser.add_argument("--explain", action="store_true",
-                        help="Show per-signal rank breakdown for each result (requires --query)")
-    parser.add_argument("--doc-id", default=None, metavar="DOC_ID",
-                        help="Restrict query to a single document")
-    parser.add_argument("--tag", action="append", dest="tags_include", metavar="TAG",
-                        help="Include only documents with this tag (repeatable)")
-    parser.add_argument("--exclude-tag", action="append", dest="tags_exclude", metavar="TAG",
-                        help="Exclude documents with this tag (repeatable)")
+    parser.add_argument(
+        "--explain", action="store_true", help="Show per-signal rank breakdown for each result (requires --query)"
+    )
+    parser.add_argument("--doc-id", default=None, metavar="DOC_ID", help="Restrict query to a single document")
+    parser.add_argument(
+        "--tag",
+        action="append",
+        dest="tags_include",
+        metavar="TAG",
+        help="Include only documents with this tag (repeatable)",
+    )
+    parser.add_argument(
+        "--exclude-tag",
+        action="append",
+        dest="tags_exclude",
+        metavar="TAG",
+        help="Exclude documents with this tag (repeatable)",
+    )
     args = parser.parse_args(argv)
     if args.explain and not args.query:
         parser.error("--explain requires --query")

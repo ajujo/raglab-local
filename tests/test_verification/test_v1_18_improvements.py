@@ -2,7 +2,6 @@
 verbose format_verification_block, and prompt hardening.
 """
 
-
 from rag_lab.verification.verifier import (
     CitationResult,
     CitationStatus,
@@ -17,8 +16,10 @@ from rag_lab.verification.pipeline import VerificationResult, verify_and_score
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _make_chunk(chunk_id="c1", doc_id="doc_A", heading="H1 > H2",
-                line_start=10, line_end=20, text="Sample text for testing."):
+
+def _make_chunk(
+    chunk_id="c1", doc_id="doc_A", heading="H1 > H2", line_start=10, line_end=20, text="Sample text for testing."
+):
     return {
         "chunk_id": chunk_id,
         "doc_id": doc_id,
@@ -51,8 +52,9 @@ def _make_score(final=0.8):
     )
 
 
-def _make_vr(citation_results=None, consistency=None, score=None,
-             chunks=None, retrieval_scores=None, response="Answer."):
+def _make_vr(
+    citation_results=None, consistency=None, score=None, chunks=None, retrieval_scores=None, response="Answer."
+):
     return VerificationResult(
         response=response,
         citation_results=citation_results or [],
@@ -67,13 +69,14 @@ def _make_vr(citation_results=None, consistency=None, score=None,
 # Bug fix 1 — zero-citation warning
 # ---------------------------------------------------------------------------
 
-class TestZeroCitationWarning:
 
+class TestZeroCitationWarning:
     def test_no_citations_fires_warning(self):
         vr = _make_vr(citation_results=[])
         warnings = vr.get_warnings()
-        assert any("sin citas" in w.lower() or "sin cita" in w.lower() for w in warnings), \
+        assert any("sin citas" in w.lower() or "sin cita" in w.lower() for w in warnings), (
             f"Expected zero-citation warning, got: {warnings}"
+        )
 
     def test_with_citations_no_zero_warning(self):
         cr = CitationResult(
@@ -91,8 +94,8 @@ class TestZeroCitationWarning:
 # Bug fix 2 — 0/0 ✓ false positive
 # ---------------------------------------------------------------------------
 
-class TestZeroCitationDisplay:
 
+class TestZeroCitationDisplay:
     def test_zero_citations_shows_cross_not_checkmark(self):
         vr = _make_vr(citation_results=[])
         block = vr.format_verification_block()
@@ -127,8 +130,8 @@ class TestZeroCitationDisplay:
 # Bug fix 3 — DEGRADED display when parse_success=False
 # ---------------------------------------------------------------------------
 
-class TestDegradedConsistencyDisplay:
 
+class TestDegradedConsistencyDisplay:
     def test_parse_failure_shows_degraded(self):
         consistency = _make_consistency(score=0.5, parse_success=False)
         vr = _make_vr(consistency=consistency)
@@ -156,8 +159,8 @@ class TestDegradedConsistencyDisplay:
 # Bug fix 4 — consistency disabled uses neutral score, not 1.0
 # ---------------------------------------------------------------------------
 
-class TestConsistencyDisabledScore:
 
+class TestConsistencyDisabledScore:
     def test_disabled_consistency_score_below_one(self):
         """When enable_consistency_check=False the score must be < 1.0."""
         chunks = [_make_chunk()]
@@ -189,19 +192,17 @@ class TestConsistencyDisabledScore:
 # CitationResult.chunk_id enrichment
 # ---------------------------------------------------------------------------
 
-class TestCitationResultChunkId:
 
+class TestCitationResultChunkId:
     def test_chunk_id_populated_when_matched(self):
-        chunk = _make_chunk(chunk_id="cid_42", doc_id="doc_A",
-                            heading="H1 > H2", line_start=10, line_end=20)
+        chunk = _make_chunk(chunk_id="cid_42", doc_id="doc_A", heading="H1 > H2", line_start=10, line_end=20)
         response = "Some claim. [[1] Fuente: doc_A | Sección: H1 > H2 | Líneas: 10-20]"
         results = verify_citations_layer(response, [chunk])
         assert len(results) == 1
         assert results[0].chunk_id == "cid_42"
 
     def test_chunk_id_none_when_no_match(self):
-        chunk = _make_chunk(chunk_id="cid_42", doc_id="doc_A",
-                            heading="H1 > H2", line_start=10, line_end=20)
+        chunk = _make_chunk(chunk_id="cid_42", doc_id="doc_A", heading="H1 > H2", line_start=10, line_end=20)
         response = "Claim. [[1] Fuente: doc_B | Sección: Other | Líneas: 99-100]"
         results = verify_citations_layer(response, [chunk])
         assert len(results) == 1
@@ -221,15 +222,14 @@ class TestCitationResultChunkId:
 # evidence_map property
 # ---------------------------------------------------------------------------
 
-class TestEvidenceMap:
 
+class TestEvidenceMap:
     def test_evidence_map_empty_when_no_citations(self):
         vr = _make_vr(citation_results=[])
         assert vr.evidence_map == {}
 
     def test_evidence_map_structure(self):
-        chunk = _make_chunk(chunk_id="cid_1", doc_id="doc_A",
-                            line_start=10, line_end=20)
+        chunk = _make_chunk(chunk_id="cid_1", doc_id="doc_A", line_start=10, line_end=20)
         cr = CitationResult(
             citation_text="[[1] Fuente: doc_A | Sección: H1 | Líneas: 10-20]",
             status=CitationStatus.VALID,
@@ -260,13 +260,12 @@ class TestEvidenceMap:
 
     def test_evidence_map_multiple_citations(self):
         chunks = [
-            _make_chunk(chunk_id=f"cid_{i}", doc_id="doc_A",
-                        line_start=i * 10, line_end=i * 10 + 9)
+            _make_chunk(chunk_id=f"cid_{i}", doc_id="doc_A", line_start=i * 10, line_end=i * 10 + 9)
             for i in range(1, 4)
         ]
         citation_results = [
             CitationResult(
-                citation_text=f"[[{i}] Fuente: doc_A | Sección: H | Líneas: {i*10}-{i*10+9}]",
+                citation_text=f"[[{i}] Fuente: doc_A | Sección: H | Líneas: {i * 10}-{i * 10 + 9}]",
                 status=CitationStatus.VALID,
                 matched_chunk=chunks[i - 1],
                 chunk_id=f"cid_{i}",
@@ -288,8 +287,8 @@ class TestEvidenceMap:
 # verbose format_verification_block
 # ---------------------------------------------------------------------------
 
-class TestVerboseFormatBlock:
 
+class TestVerboseFormatBlock:
     def _make_cr_with_chunk(self, i=1):
         chunk = _make_chunk(
             chunk_id=f"cid_{i}",
@@ -355,11 +354,10 @@ class TestVerboseFormatBlock:
 # Regression — existing VALID/PARTIAL/INVALID behavior unchanged
 # ---------------------------------------------------------------------------
 
-class TestRegressionExistingVerifier:
 
+class TestRegressionExistingVerifier:
     def _chunks(self):
-        return [_make_chunk(chunk_id="c1", doc_id="doc_A", heading="H1 > H2",
-                            line_start=10, line_end=20)]
+        return [_make_chunk(chunk_id="c1", doc_id="doc_A", heading="H1 > H2", line_start=10, line_end=20)]
 
     def test_valid_citation_still_valid(self):
         response = "Claim. [[1] Fuente: doc_A | Sección: H1 > H2 | Líneas: 10-20]"
@@ -373,8 +371,7 @@ class TestRegressionExistingVerifier:
 
     def test_partial_citation_still_partial(self):
         # Same doc_id + fuzzy heading but only one line boundary matches
-        chunk = _make_chunk(chunk_id="c1", doc_id="doc_A",
-                            heading="H1 > H2", line_start=10, line_end=25)
+        chunk = _make_chunk(chunk_id="c1", doc_id="doc_A", heading="H1 > H2", line_start=10, line_end=25)
         response = "Claim. [[1] Fuente: doc_A | Sección: H1 > H2 | Líneas: 10-20]"
         results = verify_citations_layer(response, [chunk])
         assert results[0].status in {CitationStatus.VALID, CitationStatus.PARTIAL}

@@ -318,8 +318,7 @@ Comandos disponibles:
             if last_result is not None and last_result.cache_hit:
                 cache_key_short = last_result.cache_key[:12] if last_result.cache_key else ""
                 console.print(
-                    f"[dim]cache hit · key={cache_key_short}… · "
-                    f"corpus={last_result.corpus_fingerprint}[/dim]"
+                    f"[dim]cache hit · key={cache_key_short}… · corpus={last_result.corpus_fingerprint}[/dim]"
                 )
 
             # Si no hay resultados, saltar feedback

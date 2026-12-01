@@ -42,8 +42,8 @@ class ConsistencyResult:
     has_contradictions: bool
     has_hallucinations: bool
     details: str
-    score: float          # 1.0 OK | 0.5 problemas menores | 0.0 alucinaciones
-    parse_success: bool   # False si se agotaron los reintentos
+    score: float  # 1.0 OK | 0.5 problemas menores | 0.0 alucinaciones
+    parse_success: bool  # False si se agotaron los reintentos
 
 
 def _parse_response(raw: str) -> dict[str, str] | None:
@@ -104,10 +104,7 @@ def run_consistency_check(
         ConsistencyResult con score y parse_success.
     """
     # Construir el bloque de chunks para el prompt
-    chunks_text = "\n\n".join(
-        f"[{i+1}] {chunk.get('text', '')}"
-        for i, chunk in enumerate(retrieved_chunks)
-    )
+    chunks_text = "\n\n".join(f"[{i + 1}] {chunk.get('text', '')}" for i, chunk in enumerate(retrieved_chunks))
 
     prompt = CONSISTENCY_PROMPT.format(
         chunks=chunks_text,
@@ -135,8 +132,7 @@ def run_consistency_check(
 
         except LLMContextOverflowError:
             logger.error(
-                "Consistency check: prompt exceeds the context window; "
-                "not retrying the same impossible prompt."
+                "Consistency check: prompt exceeds the context window; not retrying the same impossible prompt."
             )
             break
         except Exception as e:

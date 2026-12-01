@@ -27,7 +27,9 @@ from rag_lab.ingest.transaction import IngestBatchStore, IngestDocumentStore, In
 from rag_lab.logging_config import setup_logging
 
 console = Console()
-ingest_app = typer.Typer(name="ingest", help="Ingest documents and manage ingest-run history.", invoke_without_command=True)
+ingest_app = typer.Typer(
+    name="ingest", help="Ingest documents and manage ingest-run history.", invoke_without_command=True
+)
 _PrepResult = PrepResult
 
 _EVENT_TEMPLATES = {
@@ -69,20 +71,24 @@ def _render_ingest_event(event: IngestEvent) -> None:
         console.print(f"[yellow]Found {d.get('count', 0)} {d.get('status', '')} run(s) — rolling back...[/yellow]")
     elif kind == "legacy_source_missing":
         console.print(
-            f"[red]Source file missing for run {event.run_id}: "
-            f"{event.details.get('source_path')!r} — skipped[/red]"
+            f"[red]Source file missing for run {event.run_id}: {event.details.get('source_path')!r} — skipped[/red]"
         )
     elif (template := _EVENT_TEMPLATES.get(kind)) is not None:
         console.print(
             template.format(
-                name=name, path=event.path, msg=event.message,
-                chunks=event.chunks_count or 0, doc_id=event.doc_id, run_id=event.run_id,
+                name=name,
+                path=event.path,
+                msg=event.message,
+                chunks=event.chunks_count or 0,
+                doc_id=event.doc_id,
+                run_id=event.run_id,
             )
         )
 
 
 def _open_doc_store() -> Any:
     from rag_lab.storage.docstore import DocStore
+
     ds = DocStore()
     ds.initialize()
     return ds
@@ -90,6 +96,7 @@ def _open_doc_store() -> Any:
 
 def _open_vector_store() -> Any:
     from rag_lab.storage.vector_store import VectorStore
+
     vs = VectorStore()
     vs.initialize()
     return vs
@@ -126,35 +133,71 @@ def _collect_paths(doc_arg: Optional[str]) -> List[Path]:
 
 
 def _run_batch_ingest(
-    paths: List[Path], doc_store: Any, vector_store: Any, force: bool, device: str,
-    strict: bool, workers: int = 1, source_desc: str = "", resume_batch_id: Optional[str] = None,
+    paths: List[Path],
+    doc_store: Any,
+    vector_store: Any,
+    force: bool,
+    device: str,
+    strict: bool,
+    workers: int = 1,
+    source_desc: str = "",
+    resume_batch_id: Optional[str] = None,
 ) -> dict[str, Any]:
     """Compatibility wrapper around ``rag_lab.ingest.pipeline.run_batch_ingest``."""
     return run_batch_ingest(
-        paths=paths, doc_store=doc_store, vector_store=vector_store,
-        force=force, device=device, strict=strict, workers=workers,
-        source_desc=source_desc, resume_batch_id=resume_batch_id, on_event=_render_ingest_event,
+        paths=paths,
+        doc_store=doc_store,
+        vector_store=vector_store,
+        force=force,
+        device=device,
+        strict=strict,
+        workers=workers,
+        source_desc=source_desc,
+        resume_batch_id=resume_batch_id,
+        on_event=_render_ingest_event,
     )
 
 
 def _ingest_one(
-    source_path: Path, doc_store: Any, vector_store: Any, force: bool, device: str, strict: bool = False,
+    source_path: Path,
+    doc_store: Any,
+    vector_store: Any,
+    force: bool,
+    device: str,
+    strict: bool = False,
 ) -> int:
     """Compatibility wrapper around ``rag_lab.ingest.pipeline.ingest_single_document``."""
     return ingest_single_document(
-        source_path=source_path, doc_store=doc_store, vector_store=vector_store,
-        force=force, device=device, strict=strict, on_event=_render_ingest_event,
+        source_path=source_path,
+        doc_store=doc_store,
+        vector_store=vector_store,
+        force=force,
+        device=device,
+        strict=strict,
+        on_event=_render_ingest_event,
     )
 
 
 def _handle_legacy_resume_retry(
-    *, doc_store: Any, vector_store: Any, device: str, strict: bool, workers: int, resume: bool, retry_failed: bool,
+    *,
+    doc_store: Any,
+    vector_store: Any,
+    device: str,
+    strict: bool,
+    workers: int,
+    resume: bool,
+    retry_failed: bool,
 ) -> None:
     """Delegate legacy stale/failed ingest_runs recovery to the pipeline."""
     del workers
     resume_or_retry_legacy_runs(
-        doc_store=doc_store, vector_store=vector_store, device=device,
-        strict=strict, resume=resume, retry_failed=retry_failed, on_event=_render_ingest_event,
+        doc_store=doc_store,
+        vector_store=vector_store,
+        device=device,
+        strict=strict,
+        resume=resume,
+        retry_failed=retry_failed,
+        on_event=_render_ingest_event,
     )
 
 
@@ -176,7 +219,9 @@ def ingest_main(
     ctx: typer.Context,
     doc: Optional[str] = typer.Option(None, "--doc", help="Path to a document file or directory of .md files."),
     force: bool = typer.Option(False, "--force", help="Force re-ingestion even if content hash unchanged."),
-    resume: bool = typer.Option(False, "--resume", help="Resume the most recent incomplete batch (PENDING/FAILED docs)."),
+    resume: bool = typer.Option(
+        False, "--resume", help="Resume the most recent incomplete batch (PENDING/FAILED docs)."
+    ),
     retry_failed: bool = typer.Option(False, "--retry-failed", help="Re-ingest all FAILED/ROLLED_BACK documents."),
     workers: Optional[int] = typer.Option(
         None, "--workers", "-w", help="Worker threads for parallel validation+chunking (default: INGEST_MAX_WORKERS)."
@@ -206,8 +251,13 @@ def ingest_main(
         if batch_id is None:
             console.print("[yellow]No incomplete batch found. Checking for stale IN_PROGRESS runs...[/yellow]")
             _handle_legacy_resume_retry(
-                doc_store=doc_store, vector_store=vector_store, device=device,
-                strict=strict, workers=n_workers, resume=True, retry_failed=False,
+                doc_store=doc_store,
+                vector_store=vector_store,
+                device=device,
+                strict=strict,
+                workers=n_workers,
+                resume=True,
+                retry_failed=False,
             )
         else:
             resumable = IngestDocumentStore(doc_store._conn).list_resumable(batch_id)
@@ -216,8 +266,14 @@ def ingest_main(
             else:
                 console.print(f"[yellow]Resuming batch {batch_id}: {len(resumable)} document(s) pending[/yellow]")
                 summary = _run_batch_ingest(
-                    paths=[Path(r["path"]) for r in resumable], doc_store=doc_store, vector_store=vector_store,
-                    force=True, device=device, strict=strict, workers=n_workers, resume_batch_id=batch_id,
+                    paths=[Path(r["path"]) for r in resumable],
+                    doc_store=doc_store,
+                    vector_store=vector_store,
+                    force=True,
+                    device=device,
+                    strict=strict,
+                    workers=n_workers,
+                    resume_batch_id=batch_id,
                 )
                 _print_batch_summary(summary)
         doc_store.close()
@@ -228,14 +284,24 @@ def ingest_main(
         if not failed_docs:
             console.print("[yellow]No failed documents in ingest_documents. Checking legacy ingest_runs...[/yellow]")
             _handle_legacy_resume_retry(
-                doc_store=doc_store, vector_store=vector_store, device=device,
-                strict=strict, workers=n_workers, resume=False, retry_failed=True,
+                doc_store=doc_store,
+                vector_store=vector_store,
+                device=device,
+                strict=strict,
+                workers=n_workers,
+                resume=False,
+                retry_failed=True,
             )
         else:
             console.print(f"[yellow]Re-ingesting {len(failed_docs)} failed document(s)...[/yellow]")
             summary = _run_batch_ingest(
-                paths=[Path(r["path"]) for r in failed_docs], doc_store=doc_store, vector_store=vector_store,
-                force=True, device=device, strict=strict, workers=n_workers,
+                paths=[Path(r["path"]) for r in failed_docs],
+                doc_store=doc_store,
+                vector_store=vector_store,
+                force=True,
+                device=device,
+                strict=strict,
+                workers=n_workers,
             )
             _print_batch_summary(summary)
         doc_store.close()
@@ -244,8 +310,14 @@ def ingest_main(
     paths = _collect_paths(doc)
     if paths:
         summary = _run_batch_ingest(
-            paths=paths, doc_store=doc_store, vector_store=vector_store,
-            force=force, device=device, strict=strict, workers=n_workers, source_desc=doc or "SOURCES",
+            paths=paths,
+            doc_store=doc_store,
+            vector_store=vector_store,
+            force=force,
+            device=device,
+            strict=strict,
+            workers=n_workers,
+            source_desc=doc or "SOURCES",
         )
         _print_batch_summary(summary)
     doc_store.close()
@@ -263,7 +335,9 @@ def _render_table(title: str, columns: tuple[str, ...], rows: Sequence[tuple[str
 @ingest_app.command("runs")
 def ingest_runs(
     doc_id: Optional[str] = typer.Option(None, "--doc", help="Filter by doc_id."),
-    status: Optional[str] = typer.Option(None, "--status", help="Filter by status (IN_PROGRESS, COMMITTED, FAILED, ROLLED_BACK)."),
+    status: Optional[str] = typer.Option(
+        None, "--status", help="Filter by status (IN_PROGRESS, COMMITTED, FAILED, ROLLED_BACK)."
+    ),
     limit: int = typer.Option(20, "--limit", help="Maximum rows to show."),
 ) -> None:
     """List recent ingest runs (low-level per-document transaction records)."""
@@ -275,12 +349,26 @@ def ingest_runs(
         return
 
     colors = {"COMMITTED": "green", "FAILED": "red", "ROLLED_BACK": "yellow", "IN_PROGRESS": "cyan", "PENDING": "dim"}
-    cols = ("run_id", "doc_id", "status", "started_at", "finished_at", "chunks_expected", "chunks_written_chroma", "chunks_written_docstore")
+    cols = (
+        "run_id",
+        "doc_id",
+        "status",
+        "started_at",
+        "finished_at",
+        "chunks_expected",
+        "chunks_written_chroma",
+        "chunks_written_docstore",
+    )
     rows = [
         (
-            r["run_id"], r["doc_id"], f"[{colors.get(r['status'], 'white')}]{r['status']}[/{colors.get(r['status'], 'white')}]",
-            r["started_at"] or "", r["finished_at"] or "",
-            str(r["chunks_expected"]), str(r["chunks_written_chroma"]), str(r["chunks_written_docstore"]),
+            r["run_id"],
+            r["doc_id"],
+            f"[{colors.get(r['status'], 'white')}]{r['status']}[/{colors.get(r['status'], 'white')}]",
+            r["started_at"] or "",
+            r["finished_at"] or "",
+            str(r["chunks_expected"]),
+            str(r["chunks_written_chroma"]),
+            str(r["chunks_written_docstore"]),
         )
         for r in runs
     ]
@@ -298,12 +386,26 @@ def ingest_batches_cmd(limit: int = typer.Option(20, "--limit", help="Maximum ro
         return
 
     colors = {"COMPLETED": "green", "PARTIAL": "yellow", "FAILED": "red", "IN_PROGRESS": "cyan"}
-    cols = ("batch_id", "status", "started_at", "finished_at", "committed_docs", "skipped_docs", "failed_docs", "total_chunks")
+    cols = (
+        "batch_id",
+        "status",
+        "started_at",
+        "finished_at",
+        "committed_docs",
+        "skipped_docs",
+        "failed_docs",
+        "total_chunks",
+    )
     rows = [
         (
-            b["batch_id"], f"[{colors.get(b['status'], 'white')}]{b['status']}[/{colors.get(b['status'], 'white')}]",
-            (b["started_at"] or "")[:16], (b["finished_at"] or "")[:16],
-            str(b["committed_docs"]), str(b["skipped_docs"]), str(b["failed_docs"]), str(b["total_chunks"]),
+            b["batch_id"],
+            f"[{colors.get(b['status'], 'white')}]{b['status']}[/{colors.get(b['status'], 'white')}]",
+            (b["started_at"] or "")[:16],
+            (b["finished_at"] or "")[:16],
+            str(b["committed_docs"]),
+            str(b["skipped_docs"]),
+            str(b["failed_docs"]),
+            str(b["total_chunks"]),
         )
         for b in batches
     ]

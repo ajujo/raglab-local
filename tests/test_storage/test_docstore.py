@@ -75,12 +75,36 @@ class TestDocStore:
     def test_count(self, store, tmp_path):
         store.initialize()
         assert store.count() == 0
-        store.add([{"chunk_id": "1", "doc_id": "doc1", "text": "Text", "heading_path": "H1", "tipo": "texto", "posicion_relativa": 0.1, "n_tokens": 10}])
+        store.add(
+            [
+                {
+                    "chunk_id": "1",
+                    "doc_id": "doc1",
+                    "text": "Text",
+                    "heading_path": "H1",
+                    "tipo": "texto",
+                    "posicion_relativa": 0.1,
+                    "n_tokens": 10,
+                }
+            ]
+        )
         assert store.count() == 1
 
     def test_delete_all(self, store, tmp_path):
         store.initialize()
-        store.add([{"chunk_id": "1", "doc_id": "doc1", "text": "Text", "heading_path": "H1", "tipo": "texto", "posicion_relativa": 0.1, "n_tokens": 10}])
+        store.add(
+            [
+                {
+                    "chunk_id": "1",
+                    "doc_id": "doc1",
+                    "text": "Text",
+                    "heading_path": "H1",
+                    "tipo": "texto",
+                    "posicion_relativa": 0.1,
+                    "n_tokens": 10,
+                }
+            ]
+        )
         store.delete_all()
         assert store.count() == 0
 
@@ -104,17 +128,19 @@ class TestDocStore:
     def test_lazy_open_and_reopen_after_close(self, tmp_path):
         store = DocStore(db_path=tmp_path / "lazy_docstore.sqlite")
         try:
-            store.add([
-                {
-                    "chunk_id": "lazy-1",
-                    "doc_id": "doc_lazy",
-                    "text": "Lazy open text",
-                    "heading_path": "H1",
-                    "tipo": "texto",
-                    "posicion_relativa": 0.1,
-                    "n_tokens": 3,
-                }
-            ])
+            store.add(
+                [
+                    {
+                        "chunk_id": "lazy-1",
+                        "doc_id": "doc_lazy",
+                        "text": "Lazy open text",
+                        "heading_path": "H1",
+                        "tipo": "texto",
+                        "posicion_relativa": 0.1,
+                        "n_tokens": 3,
+                    }
+                ]
+            )
             assert store.count() == 1
             assert store.count_chunks("doc_lazy") == 1
             assert store.get_by_id("lazy-1") is not None

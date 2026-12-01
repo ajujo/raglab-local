@@ -20,6 +20,7 @@ class TestProductionPathIsolation:
         """DocStore() with no arg must point at the session corpus copy."""
         from rag_lab.config import BASE_DIR, DOCDSTORE_SQLITE_PATH, DOCSTORE_SQLITE_PATH
         from rag_lab.storage.docstore import DocStore
+
         ds = DocStore()
         assert ds.db_path == DOCSTORE_SQLITE_PATH
         assert DOCDSTORE_SQLITE_PATH == DOCSTORE_SQLITE_PATH
@@ -29,6 +30,7 @@ class TestProductionPathIsolation:
         """DocStore(db_path=tmp_path/...) does not share state with production."""
         from rag_lab.config import DOCSTORE_SQLITE_PATH
         from rag_lab.storage.docstore import DocStore
+
         isolated_path = tmp_path / "isolated.sqlite"
         ds = DocStore(db_path=isolated_path)
         assert ds.db_path != DOCSTORE_SQLITE_PATH
@@ -44,6 +46,7 @@ class TestProductionPathIsolation:
         monkeypatch.setattr(config, "DOCSTORE_SQLITE_PATH", storage_dir / "docstore.sqlite")
 
         from rag_lab.storage.docstore import DocStore
+
         ds = DocStore()
         assert ds.db_path != prod_path
         assert ds.db_path == storage_dir / "docstore.sqlite"
@@ -58,6 +61,7 @@ class TestProductionPathIsolation:
         monkeypatch.setattr(config, "DOCDSTORE_SQLITE_PATH", storage_dir / "docstore.sqlite")
 
         from rag_lab.storage.docstore import DocStore
+
         ds = DocStore()
         assert ds.db_path == storage_dir / "docstore.sqlite"
 
@@ -79,15 +83,25 @@ class TestProductionPathIsolation:
         monkeypatch.setattr(_ds_module.DocStore, "add", _guarded_add)
 
         from rag_lab.storage.docstore import DocStore
+
         # Write to isolated store — should NOT raise
         isolated = DocStore(db_path=tmp_path / "safe.sqlite")
         isolated.initialize()
-        isolated.add([{
-            "chunk_id": "c1", "doc_id": "d1", "text": "safe",
-            "heading_path": "", "tipo": "texto",
-            "posicion_relativa": 0.0, "n_tokens": 1,
-            "line_start": 0, "line_end": 0,
-        }])
+        isolated.add(
+            [
+                {
+                    "chunk_id": "c1",
+                    "doc_id": "d1",
+                    "text": "safe",
+                    "heading_path": "",
+                    "tipo": "texto",
+                    "posicion_relativa": 0.0,
+                    "n_tokens": 1,
+                    "line_start": 0,
+                    "line_end": 0,
+                }
+            ]
+        )
         isolated.close()
 
         # Write to production path — MUST raise before opening/writing anything.
@@ -103,22 +117,26 @@ class TestConftest:
     def test_embedding_device_is_cpu(self):
         """conftest.py forces EMBEDDING_DEVICE=cpu for all tests."""
         import os
+
         assert os.environ.get("EMBEDDING_DEVICE") == "cpu"
 
     def test_reranker_device_is_cpu(self):
         """conftest.py forces RERANKER_DEVICE=cpu for all tests."""
         import os
+
         assert os.environ.get("RERANKER_DEVICE") == "cpu"
 
     def test_cuda_invisible(self):
         """conftest.py hides GPU via CUDA_VISIBLE_DEVICES='' for all tests."""
         import os
+
         assert os.environ.get("CUDA_VISIBLE_DEVICES") == ""
 
 
 # ---------------------------------------------------------------------------
 # N3: SQLite sidecars of production are never opened for writing
 # ---------------------------------------------------------------------------
+
 
 def _conftest():
     """The session conftest module (it owns the copy + guard helpers)."""
@@ -169,8 +187,7 @@ class TestSidecarIsolation:
         dst = tmp_path / "copy" / "docstore.sqlite"
 
         with _LiveWalDatabase(src, rows=25):
-            sidecars = [src.with_name(src.name + suffix)
-                        for suffix in ("-wal", "-shm")]
+            sidecars = [src.with_name(src.name + suffix) for suffix in ("-wal", "-shm")]
             watched = [src, *sidecars]
             before = _bytes_of(watched)
 
@@ -178,8 +195,7 @@ class TestSidecarIsolation:
             real_connect = sqlite3.connect
 
             def traced_connect(*args, **kwargs):
-                connects.append((args[0] if args else kwargs.get("database"),
-                                 kwargs.get("uri", False)))
+                connects.append((args[0] if args else kwargs.get("database"), kwargs.get("uri", False)))
                 return real_connect(*args, **kwargs)
 
             copies = []
@@ -210,9 +226,7 @@ class TestSidecarIsolation:
         assert connects, "backup did not use the SQLite backup API"
         for target, _uri in connects:
             assert str(target), "connection without a database target"
-            assert str(src_dir) not in str(target), (
-                f"SQLite opened production directly: {target}"
-            )
+            assert str(src_dir) not in str(target), f"SQLite opened production directly: {target}"
         assert any("mode=ro" in str(target) for target, _uri in connects), connects
 
         # The sidecars were copied with a pure read (shutil.copy2), not opened.

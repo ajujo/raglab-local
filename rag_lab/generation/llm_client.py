@@ -42,6 +42,7 @@ _THINKING_TOKEN_MULTIPLIER = LLM_THINKING_TOKEN_MULTIPLIER
 def _get_client():
     """Create and return an OpenAI client for the local LLM server."""
     from openai import OpenAI
+
     return OpenAI(
         base_url=LLM_BASE_URL,
         api_key="local",
@@ -63,18 +64,17 @@ def _extract_content(choice) -> str:
     message = choice.message
 
     # Prefer content (the actual response after thinking)
-    content = (getattr(message, 'content', None) or "").strip()
+    content = (getattr(message, "content", None) or "").strip()
 
     if content:
         return content
 
     # Fallback: extract useful text from reasoning_content
-    reasoning = (getattr(message, 'reasoning_content', None) or "").strip()
+    reasoning = (getattr(message, "reasoning_content", None) or "").strip()
 
     if reasoning:
         logger.warning(
-            "LLM returned empty content — thinking mode consumed all output. "
-            "Using reasoning_content as fallback."
+            "LLM returned empty content — thinking mode consumed all output. Using reasoning_content as fallback."
         )
         # Try to extract the actual answer from the reasoning chain.
         # Qwen3 often embeds a draft answer inside the reasoning with markers
@@ -85,8 +85,7 @@ def _extract_content(choice) -> str:
     # Nothing at all
     if choice.finish_reason == "length":
         logger.error(
-            "LLM finished with reason 'length' — max_tokens exhausted by "
-            "thinking. Increase LLM_MAX_TOKENS in config."
+            "LLM finished with reason 'length' — max_tokens exhausted by thinking. Increase LLM_MAX_TOKENS in config."
         )
 
     return ""
@@ -115,11 +114,11 @@ def _extract_answer_from_reasoning(reasoning: str) -> str:
         match = re.search(pattern, reasoning, re.IGNORECASE)
         if match:
             # Extract everything after the marker
-            extracted = reasoning[match.end():].strip()
+            extracted = reasoning[match.end() :].strip()
             # Stop at the next numbered section (e.g., "5. **Check")
-            next_section = re.search(r'\n\d+\.\s+\*\*', extracted)
+            next_section = re.search(r"\n\d+\.\s+\*\*", extracted)
             if next_section:
-                extracted = extracted[:next_section.start()].strip()
+                extracted = extracted[: next_section.start()].strip()
             if len(extracted) > 50:  # Only use if substantial
                 return extracted
 
@@ -230,12 +229,12 @@ def generate_response(
         content = _extract_content(choice)
 
         # Log token usage for debugging
-        usage = getattr(response, 'usage', None)
+        usage = getattr(response, "usage", None)
         if usage:
             reasoning_tokens = 0
-            details = getattr(usage, 'completion_tokens_details', None)
+            details = getattr(usage, "completion_tokens_details", None)
             if details:
-                reasoning_tokens = getattr(details, 'reasoning_tokens', 0) or 0
+                reasoning_tokens = getattr(details, "reasoning_tokens", 0) or 0
             logger.debug(
                 "Token usage — prompt: %d, completion: %d (reasoning: %d)",
                 usage.prompt_tokens,
@@ -262,9 +261,7 @@ def generate_response(
             raise LLMContextOverflowError(
                 f"LLM backend rejected the prompt as exceeding its context window: {msg}",
             ) from e
-        raise LLMConnectionError(
-            f"Failed to connect to LLM server at {LLM_BASE_URL}: {e}"
-        )
+        raise LLMConnectionError(f"Failed to connect to LLM server at {LLM_BASE_URL}: {e}")
 
 
 def generate_response_with_thinking(
@@ -321,13 +318,12 @@ def generate_response_with_thinking(
 
         choice = response.choices[0]
         message = choice.message
-        content = (getattr(message, 'content', None) or "").strip()
-        reasoning = (getattr(message, 'reasoning_content', None) or "").strip()
+        content = (getattr(message, "content", None) or "").strip()
+        reasoning = (getattr(message, "reasoning_content", None) or "").strip()
 
         if not content and choice.finish_reason == "length":
             logger.warning(
-                "Thinking mode exhausted max_tokens (%d). "
-                "Increase max_tokens or disable thinking.",
+                "Thinking mode exhausted max_tokens (%d). Increase max_tokens or disable thinking.",
                 max_tokens,
             )
 
@@ -347,6 +343,4 @@ def generate_response_with_thinking(
             raise LLMContextOverflowError(
                 f"LLM backend rejected the prompt as exceeding its context window: {msg}",
             ) from e
-        raise LLMConnectionError(
-            f"Failed to connect to LLM server at {LLM_BASE_URL}: {e}"
-        )
+        raise LLMConnectionError(f"Failed to connect to LLM server at {LLM_BASE_URL}: {e}")

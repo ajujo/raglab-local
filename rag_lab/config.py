@@ -22,6 +22,7 @@ from pathlib import Path
 # 0. CARGA DE .env (antes que cualquier os.getenv)
 # =============================================================================
 
+
 def _load_dotenv() -> None:
     """Load .env from the repo root if it exists. Never fails silently."""
     env_path = Path(__file__).parent.parent / ".env"
@@ -38,6 +39,7 @@ def _load_dotenv() -> None:
             # os.environ.setdefault: only set if not already in environment
             # (shell exports take precedence over .env)
             os.environ.setdefault(key, value)
+
 
 _load_dotenv()
 
@@ -229,6 +231,7 @@ def get_query_cache_path() -> Path:
         return Path(QUERY_CACHE_PATH)
     return get_data_dir() / "query_cache.sqlite"
 
+
 # =============================================================================
 # 6.5 PARÁMETROS HNSW DEL VECTOR STORE
 # =============================================================================
@@ -332,8 +335,8 @@ HYDE_TIMEOUT_SECONDS: int = 15
 
 # Signal routing: hypothetical text improves dense recall but contaminates
 # BM25 (generated vocabulary ≠ document vocabulary) and adds noise to sparse.
-HYDE_USE_FOR_DENSE: bool = True   # use hypothetical embedding for dense retrieval
-HYDE_USE_FOR_BM25: bool = False   # do NOT use hypothetical text for BM25 search
+HYDE_USE_FOR_DENSE: bool = True  # use hypothetical embedding for dense retrieval
+HYDE_USE_FOR_BM25: bool = False  # do NOT use hypothetical text for BM25 search
 HYDE_USE_FOR_SPARSE: bool = False  # do NOT use hypothetical for sparse scoring
 
 # ---------------------------------------------------------------------------
@@ -341,7 +344,7 @@ HYDE_USE_FOR_SPARSE: bool = False  # do NOT use hypothetical for sparse scoring
 # ---------------------------------------------------------------------------
 # Disabled by default. Rewrites the query before processing (replaces, not adds).
 QUERY_REWRITING_ENABLED: bool = False
-QUERY_REWRITING_MAX_TOKENS: int = 200   # rewritten query is just a question — short
+QUERY_REWRITING_MAX_TOKENS: int = 200  # rewritten query is just a question — short
 QUERY_REWRITING_TEMPERATURE: float = 0.0  # deterministic rewriting
 QUERY_REWRITING_TIMEOUT_SECONDS: int = 10
 
@@ -447,7 +450,7 @@ Si la respuesta no está en los fragmentos, indícalo explícitamente.
 # document_cap: máximo de chunks por doc_id en el resultado final.
 # Desactivado por defecto — hybrid_mmr ofrece mejor diversidad sin límite duro.
 DOC_CAP_ENABLED = False
-DOC_CAP_N = 3           # límite por doc si se activa
+DOC_CAP_N = 3  # límite por doc si se activa
 
 # MMR doc-diversity reranking (aplicado después del RRF weighted).
 # Activado por defecto en v1.1 con λ=0.6 (calibrado sobre 28 queries, 610 chunks).

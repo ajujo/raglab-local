@@ -29,6 +29,7 @@ from rag_lab.storage.metadata_store import MetadataStore
 
 logger = logging.getLogger("rag_lab")
 
+
 def get_doc_manager_db_path() -> Path:
     """Resolve the legacy doc_manager.db path dynamically from ``rag_lab.config``."""
     return config.get_storage_dir() / "doc_manager.db"
@@ -128,9 +129,7 @@ def migrate() -> dict:
 
         # Migrate document metadata (path + content_hash)
         try:
-            doc_rows = old_conn.execute(
-                "SELECT doc_id, path, hash FROM documents"
-            ).fetchall()
+            doc_rows = old_conn.execute("SELECT doc_id, path, hash FROM documents").fetchall()
         except sqlite3.OperationalError as exc:
             logger.warning(f"Could not read documents from doc_manager.db: {exc}")
             doc_rows = []
@@ -147,9 +146,7 @@ def migrate() -> dict:
 
         # Migrate tags
         try:
-            tag_rows = old_conn.execute(
-                "SELECT doc_id, tag_name FROM tags"
-            ).fetchall()
+            tag_rows = old_conn.execute("SELECT doc_id, tag_name FROM tags").fetchall()
         except sqlite3.OperationalError as exc:
             logger.warning(f"Could not read tags from doc_manager.db: {exc}")
             tag_rows = []
@@ -169,9 +166,7 @@ def migrate() -> dict:
         print(f"  Documents migrated from doc_manager.db : {docs_from_manager}")
         print(f"  Tags migrated from doc_manager.db      : {tags_migrated}")
     else:
-        print(
-            f"\n  (doc_manager.db not found at {doc_manager_db_path} — skipping legacy migration)"
-        )
+        print(f"\n  (doc_manager.db not found at {doc_manager_db_path} — skipping legacy migration)")
 
     # ------------------------------------------------------------------
     # Step 4: Final state report

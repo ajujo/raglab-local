@@ -7,7 +7,6 @@ These tests verify that the complete pipeline works end-to-end:
 All ML models run on CPU via conftest.py fixtures to avoid GPU OOM.
 """
 
-
 import pytest
 from typer.testing import CliRunner
 
@@ -82,17 +81,17 @@ class TestFullPipeline:
 
         # Phase 3: Embedding (CPU)
         chunk_dicts = [chunk.to_dict() for chunk in chunks]
-        dense_embeddings, sparse_embeddings = encode_chunks(
-            chunk_dicts, batch_size=4, device="cpu"
-        )
+        dense_embeddings, sparse_embeddings = encode_chunks(chunk_dicts, batch_size=4, device="cpu")
         assert dense_embeddings is not None
         assert len(dense_embeddings) == len(chunks)
 
         # Phase 4: Storage
         import numpy as np
         from rag_lab.config import (
-            EMBEDDING_MODEL, EMBEDDING_MODEL_VERSION,
-            EMBEDDING_DIM, SPARSE_FORMAT_VERSION,
+            EMBEDDING_MODEL,
+            EMBEDDING_MODEL_VERSION,
+            EMBEDDING_DIM,
+            SPARSE_FORMAT_VERSION,
         )
 
         vector_store = VectorStore()

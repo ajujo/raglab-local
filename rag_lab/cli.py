@@ -126,10 +126,7 @@ def query(
 
     if result.cache_hit:
         cache_key_short = result.cache_key[:12] if result.cache_key else ""
-        console.print(
-            f"[dim]cache hit · key={cache_key_short}… · "
-            f"corpus={result.corpus_fingerprint}[/dim]"
-        )
+        console.print(f"[dim]cache hit · key={cache_key_short}… · corpus={result.corpus_fingerprint}[/dim]")
 
     if not result.retrieved_chunks:
         console.print("[bold yellow]⚠️ No results found.[/bold yellow]")
@@ -218,10 +215,12 @@ def chat(
 # Cache management sub-commands
 # =============================================================================
 
+
 @cache_app.command("stats")
 def cache_stats() -> None:
     """Show query cache statistics."""
     from rag_lab.cache.query_cache import get_cache
+
     setup_logging("WARNING")
     s = get_cache().stats()
     console.print("[bold]Query Cache Statistics[/bold]")
@@ -243,6 +242,7 @@ def cache_clear(
 ) -> None:
     """Remove all query cache entries."""
     from rag_lab.cache.query_cache import get_cache
+
     setup_logging("WARNING")
     if not yes:
         typer.confirm("Clear all cache entries?", abort=True)
@@ -254,6 +254,7 @@ def cache_clear(
 def cache_vacuum() -> None:
     """Remove expired entries and compact the cache database."""
     from rag_lab.cache.query_cache import get_cache
+
     setup_logging("WARNING")
     get_cache().vacuum()
     console.print("[bold green]Cache vacuumed.[/bold green]")
@@ -265,6 +266,7 @@ def cache_inspect(
 ) -> None:
     """Show metadata for a specific cache entry."""
     from rag_lab.cache.query_cache import get_cache
+
     setup_logging("WARNING")
     info = get_cache().inspect(cache_key)
     if info is None:
@@ -281,12 +283,17 @@ def cache_inspect(
 # Feedback sub-commands
 # =============================================================================
 
+
 @feedback_app.command("add")
 def feedback_add(
     query: str = typer.Option(..., "--query", "-q", help="Query text."),
     chunk_id: str = typer.Option(..., "--chunk-id", "-c", help="Chunk ID."),
-    feedback: str = typer.Option(..., "--feedback", "-f",
-        help=f"Feedback type: {', '.join(sorted(__import__('rag_lab.feedback.store', fromlist=['VALID_FEEDBACK']).VALID_FEEDBACK))}"),
+    feedback: str = typer.Option(
+        ...,
+        "--feedback",
+        "-f",
+        help=f"Feedback type: {', '.join(sorted(__import__('rag_lab.feedback.store', fromlist=['VALID_FEEDBACK']).VALID_FEEDBACK))}",
+    ),
     doc_id: str = typer.Option("", "--doc-id", help="Document ID (optional if chunk-id is unique)."),
     rank: int = typer.Option(None, "--rank", help="Rank position of chunk in results."),
     rating: int = typer.Option(None, "--rating", help="Numeric rating 1-5 (optional)."),
@@ -295,6 +302,7 @@ def feedback_add(
 ) -> None:
     """Record chunk-level feedback for a retrieval result."""
     from rag_lab.feedback.store import FeedbackStore, VALID_FEEDBACK
+
     setup_logging("WARNING")
     if feedback not in VALID_FEEDBACK:
         console.print(f"[bold red]Invalid feedback {feedback!r}. Valid: {sorted(VALID_FEEDBACK)}[/bold red]")
@@ -302,8 +310,14 @@ def feedback_add(
     store = FeedbackStore()
     store.initialize()
     row_id = store.add(
-        query, chunk_id=chunk_id, doc_id=doc_id, rank=rank,
-        feedback=feedback, rating=rating, reason=reason, user_note=note,
+        query,
+        chunk_id=chunk_id,
+        doc_id=doc_id,
+        rank=rank,
+        feedback=feedback,
+        rating=rating,
+        reason=reason,
+        user_note=note,
     )
     store.close()
     console.print(f"[bold green]Feedback recorded (id={row_id}).[/bold green]")
@@ -318,6 +332,7 @@ def feedback_list(
 ) -> None:
     """List recent feedback events."""
     from rag_lab.feedback.store import FeedbackStore
+
     setup_logging("WARNING")
     store = FeedbackStore()
     store.initialize()
@@ -344,6 +359,7 @@ def feedback_list(
 def feedback_stats() -> None:
     """Show feedback aggregate statistics."""
     from rag_lab.feedback.store import FeedbackStore
+
     setup_logging("WARNING")
     store = FeedbackStore()
     store.initialize()
@@ -366,6 +382,7 @@ def feedback_export(
 ) -> None:
     """Export all feedback events to JSONL."""
     from rag_lab.feedback.store import FeedbackStore
+
     setup_logging("WARNING")
     if fmt != "jsonl":
         console.print(f"[bold red]Unsupported format {fmt!r}. Only 'jsonl' is supported.[/bold red]")
@@ -387,6 +404,7 @@ def feedback_clear(
 ) -> None:
     """Delete all feedback events."""
     from rag_lab.feedback.store import FeedbackStore
+
     setup_logging("WARNING")
     if not yes:
         typer.confirm("Delete all feedback events?", abort=True)
@@ -408,6 +426,7 @@ _OPS_CTX = {"allow_extra_args": True, "ignore_unknown_options": True}
 def cmd_doctor(ctx: typer.Context) -> None:
     """System health checks (config, stores, reconcile, test query)."""
     from rag_lab.doctor import main as _main
+
     raise typer.Exit(_main(ctx.args))
 
 
@@ -424,6 +443,7 @@ def cmd_benchmark(ctx: typer.Context) -> None:
     if args and args[0] == "run":
         args = args[1:]
     from rag_lab.benchmark.__main__ import main as _main
+
     raise typer.Exit(_main(args))
 
 
@@ -431,6 +451,7 @@ def cmd_benchmark(ctx: typer.Context) -> None:
 def cmd_reconcile(ctx: typer.Context) -> None:
     """Cross-store consistency check (DocStore vs ChromaDB vs FTS5)."""
     from rag_lab.maintenance.reconcile import main as _main
+
     raise typer.Exit(_main(ctx.args))
 
 
@@ -438,6 +459,7 @@ def cmd_reconcile(ctx: typer.Context) -> None:
 def cmd_diagnose(ctx: typer.Context) -> None:
     """Full system diagnostic with optional test query."""
     from rag_lab.maintenance.diagnose import main as _main
+
     raise typer.Exit(_main(ctx.args))
 
 
@@ -456,9 +478,7 @@ def _print_feedback_hints(
         cid_short = cid[:20] + "…" if len(cid) > 20 else cid
         score = c.get("rerank_score", c.get("rrf_score", 0.0))
         doc = c.get("doc_id", "")
-        console.print(
-            f"  [dim]{i:>2}. chunk={cid_short}  doc={doc}  score={score:.3f}[/dim]"
-        )
+        console.print(f"  [dim]{i:>2}. chunk={cid_short}  doc={doc}  score={score:.3f}[/dim]")
     # Show one example command for the top chunk
     top = chunks[0]
     top_cid = top.get("chunk_id", "")
@@ -511,6 +531,7 @@ def _collect_feedback(
         console.print("[bold green]✅ Feedback guardado: Útil[/bold green]")
     else:
         console.print("[bold yellow]⚠️ Feedback guardado: No útil[/bold yellow]")
+
 
 if __name__ == "__main__":
     app()

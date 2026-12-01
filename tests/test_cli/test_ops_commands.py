@@ -23,6 +23,7 @@ def runner():
 # rag-lab --help presence checks
 # ---------------------------------------------------------------------------
 
+
 class TestMainHelpShowsOpsCommands:
     def test_doctor_in_help(self, runner):
         result = runner.invoke(app, ["--help"])
@@ -44,6 +45,7 @@ class TestMainHelpShowsOpsCommands:
 # ---------------------------------------------------------------------------
 # rag-lab <cmd> --help shows argparse options
 # ---------------------------------------------------------------------------
+
 
 class TestSubCommandHelp:
     def test_doctor_help(self, runner):
@@ -74,6 +76,7 @@ class TestSubCommandHelp:
 # ---------------------------------------------------------------------------
 # benchmark flag correctness
 # ---------------------------------------------------------------------------
+
 
 class TestBenchmarkFlags:
     def test_benchmark_help_has_variants_plural(self, runner):
@@ -115,6 +118,7 @@ class TestBenchmarkFlags:
 # python -m entry points — main(argv=[...]) callable
 # ---------------------------------------------------------------------------
 
+
 class TestReconcileRepairMetadata:
     def test_reconcile_help_has_repair_metadata(self, runner):
         result = runner.invoke(app, ["reconcile", "--help"])
@@ -147,8 +151,10 @@ class TestReconcileRepairMetadata:
         mock_ds_inst.close = lambda: None
         mock_ds_cls = MagicMock(return_value=mock_ds_inst)
 
-        with patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls), \
-             patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls):
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls),
+            patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls),
+        ):
             result = reconcile(quiet=True)
 
         assert result["missing_model_metadata_count"] == 1
@@ -180,8 +186,10 @@ class TestReconcileRepairMetadata:
         mock_ds_inst.close = lambda: None
         mock_ds_cls = MagicMock(return_value=mock_ds_inst)
 
-        with patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls), \
-             patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls):
+        with (
+            patch("rag_lab.maintenance.reconcile.DocStore", mock_ds_cls),
+            patch("rag_lab.maintenance.reconcile.VectorStore", mock_vs_cls),
+        ):
             result = reconcile(repair_metadata=True, quiet=True)
 
         assert result["metadata_repaired"] is True
@@ -197,12 +205,14 @@ class TestReconcileRepairMetadata:
 class TestPythonMEntryPoints:
     def test_doctor_main_callable_with_argv(self):
         from rag_lab.doctor import main as doctor_main
+
         # --checks config skips stores/chroma/fts5 — fast, no model loading
         code = doctor_main(["--checks", "config"])
         assert code in (0, 1, 2)
 
     def test_reconcile_main_callable_with_argv(self, tmp_path):
         from rag_lab.maintenance.reconcile import main as reconcile_main
+
         out = tmp_path / "report.json"
         code = reconcile_main(["--check", "--report-json", str(out)])
         assert code in (0, 1)
@@ -210,11 +220,13 @@ class TestPythonMEntryPoints:
 
     def test_diagnose_main_callable_with_argv(self):
         from rag_lab.maintenance.diagnose import main as diagnose_main
+
         code = diagnose_main([])
         assert code in (0, 1)
 
     def test_benchmark_main_already_had_argv(self):
         from rag_lab.benchmark.__main__ import main as bench_main
+
         # --help exits 0 without running benchmarks
         with pytest.raises(SystemExit) as exc_info:
             bench_main(["--help"])

@@ -47,7 +47,7 @@ class TestCleanDocument:
             "Text 2\n\n"
             "![image2](data:image/jpeg;base64,XYZ789)"
         )
-        
+
         result = clean_document(test_file)
         assert result.exists()
         content = result.read_text()

@@ -17,7 +17,7 @@ logger = logging.getLogger("rag_lab")
 # Pattern to match base64 image data in Markdown files
 # Matches: ![alt](data:image/...;base64,VERY_LONG_STRING)
 _BASE64_PATTERN = re.compile(
-    r'!\[.*?\]\(data:image/[^;]*;base64,[A-Za-z0-9+/=]+\)',
+    r"!\[.*?\]\(data:image/[^;]*;base64,[A-Za-z0-9+/=]+\)",
     re.DOTALL,
 )
 
@@ -89,8 +89,6 @@ def clean_document(
     original_size = source_path.stat().st_size
     cleaned_size = output_path.stat().st_size
     reduction = (1 - cleaned_size / original_size) * 100 if original_size > 0 else 0
-    logger.info(
-        f"Cleaned: {original_size:,} -> {cleaned_size:,} bytes ({reduction:.0f}% reduction)"
-    )
+    logger.info(f"Cleaned: {original_size:,} -> {cleaned_size:,} bytes ({reduction:.0f}% reduction)")
 
     return output_path

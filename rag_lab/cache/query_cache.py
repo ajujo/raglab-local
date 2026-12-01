@@ -104,9 +104,7 @@ class QueryCache:
             )
             """
         )
-        self._conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_qc_created ON query_cache(created_at)"
-        )
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_qc_created ON query_cache(created_at)")
         self._conn.commit()
 
     def close(self) -> None:
@@ -151,8 +149,7 @@ class QueryCache:
             return None
 
         conn.execute(
-            "UPDATE query_cache SET hit_count = hit_count + 1, last_accessed_at = ? "
-            "WHERE cache_key = ?",
+            "UPDATE query_cache SET hit_count = hit_count + 1, last_accessed_at = ? WHERE cache_key = ?",
             (now, cache_key),
         )
         conn.commit()
@@ -181,9 +178,7 @@ class QueryCache:
     def invalidate(self, cache_key: str) -> bool:
         """Remove a single entry. Returns True if it existed."""
         conn = self._ensure_open()
-        cur = conn.execute(
-            "DELETE FROM query_cache WHERE cache_key = ?", (cache_key,)
-        )
+        cur = conn.execute("DELETE FROM query_cache WHERE cache_key = ?", (cache_key,))
         conn.commit()
         return cur.rowcount > 0
 
@@ -259,6 +254,7 @@ class QueryCache:
 # Cache key construction
 # ------------------------------------------------------------------
 
+
 def _llm_request_axes() -> dict:
     """Configuración completa de la petición al LLM que genera las expansiones.
 
@@ -289,11 +285,7 @@ def _llm_request_axes() -> dict:
     for label, source in (("config", _config), ("executor", executor)):
         if source is None:
             continue
-        axes[label] = {
-            name: _scalar(getattr(source, name))
-            for name in dir(source)
-            if name.startswith("LLM_")
-        }
+        axes[label] = {name: _scalar(getattr(source, name)) for name in dir(source) if name.startswith("LLM_")}
 
     # Multiplicador interno del presupuesto de thinking: no es constante pública
     # pero cambia el ``max_tokens`` efectivo cuando no se fuerza no-thinking.
@@ -373,13 +365,13 @@ def make_cache_key(
     if eff_rewrite is None:
         eff_rewrite = bool(cfg("QUERY_REWRITING_ENABLED", False))
 
-    eff_embedding_model = embedding_model or embedding_model_name or _live_attr(
-        "rag_lab.embedding.encoder", "EMBEDDING_MODEL", cfg("EMBEDDING_MODEL", "")
+    eff_embedding_model = (
+        embedding_model
+        or embedding_model_name
+        or _live_attr("rag_lab.embedding.encoder", "EMBEDDING_MODEL", cfg("EMBEDDING_MODEL", ""))
     )
     eff_reranker_model = reranker_model or reranker_model_name or cfg("RERANKER_MODEL", "")
-    eff_sparse_cov = _live_attr(
-        hf, "SPARSE_COVERAGE_THRESHOLD", cfg("SPARSE_COVERAGE_THRESHOLD", 0.0)
-    )
+    eff_sparse_cov = _live_attr(hf, "SPARSE_COVERAGE_THRESHOLD", cfg("SPARSE_COVERAGE_THRESHOLD", 0.0))
 
     if retrieval_policy is None:
         retrieval_policy = {
@@ -402,9 +394,7 @@ def make_cache_key(
         "sw": eff(sparse_weight, _live_attr(hf, "SPARSE_RRF_WEIGHT", cfg("SPARSE_RRF_WEIGHT"))),
         "mmr": eff(mmr_enabled, _live_attr(hf, "MMR_ENABLED", cfg("MMR_ENABLED"))),
         "mmr_l": eff(mmr_lambda, _live_attr(hf, "MMR_LAMBDA", cfg("MMR_LAMBDA"))),
-        "doc_cap_on": eff(
-            doc_cap_enabled, _live_attr(hf, "DOC_CAP_ENABLED", cfg("DOC_CAP_ENABLED"))
-        ),
+        "doc_cap_on": eff(doc_cap_enabled, _live_attr(hf, "DOC_CAP_ENABLED", cfg("DOC_CAP_ENABLED"))),
         "doc_cap": eff(doc_cap, _live_attr(hf, "DOC_CAP_N", cfg("DOC_CAP_N"))),
         "fast": eff_fast,
         "rerank": eff_reranking,
@@ -430,34 +420,20 @@ def make_cache_key(
                 cfg("QUERY_VARIANT_LAST_TERMS_ENABLED", False),
             ),
         ),
-        "hyde_dense": eff(
-            hyde_use_for_dense, _live_attr(qp, "HYDE_USE_FOR_DENSE", cfg("HYDE_USE_FOR_DENSE"))
-        ),
-        "hyde_bm25": eff(
-            hyde_use_for_bm25, _live_attr(qp, "HYDE_USE_FOR_BM25", cfg("HYDE_USE_FOR_BM25"))
-        ),
-        "hyde_sparse": eff(
-            hyde_use_for_sparse, _live_attr(qp, "HYDE_USE_FOR_SPARSE", cfg("HYDE_USE_FOR_SPARSE"))
-        ),
+        "hyde_dense": eff(hyde_use_for_dense, _live_attr(qp, "HYDE_USE_FOR_DENSE", cfg("HYDE_USE_FOR_DENSE"))),
+        "hyde_bm25": eff(hyde_use_for_bm25, _live_attr(qp, "HYDE_USE_FOR_BM25", cfg("HYDE_USE_FOR_BM25"))),
+        "hyde_sparse": eff(hyde_use_for_sparse, _live_attr(qp, "HYDE_USE_FOR_SPARSE", cfg("HYDE_USE_FOR_SPARSE"))),
         # Parámetros efectivos que generan las expansiones HyDE/rewrite. La
         # respuesta final no se cachea, pero su expansión sí: si cambian el
         # presupuesto, la temperatura, el timeout o el modelo/endpoint que la
         # produjo, la petición efectiva es otra y la entrada anterior no vale.
         "hyde_max_tokens": _live_attr(qp, "HYDE_MAX_TOKENS", cfg("HYDE_MAX_TOKENS")),
         "hyde_temp": _live_attr(qp, "HYDE_TEMPERATURE", cfg("HYDE_TEMPERATURE")),
-        "hyde_no_think": _live_attr(
-            qp, "HYDE_FORCE_NO_THINKING", cfg("HYDE_FORCE_NO_THINKING")
-        ),
+        "hyde_no_think": _live_attr(qp, "HYDE_FORCE_NO_THINKING", cfg("HYDE_FORCE_NO_THINKING")),
         "hyde_timeout": _live_attr(qp, "HYDE_TIMEOUT_SECONDS", cfg("HYDE_TIMEOUT_SECONDS")),
-        "rewrite_max_tokens": _live_attr(
-            qp, "QUERY_REWRITING_MAX_TOKENS", cfg("QUERY_REWRITING_MAX_TOKENS")
-        ),
-        "rewrite_temp": _live_attr(
-            qp, "QUERY_REWRITING_TEMPERATURE", cfg("QUERY_REWRITING_TEMPERATURE")
-        ),
-        "rewrite_timeout": _live_attr(
-            qp, "QUERY_REWRITING_TIMEOUT_SECONDS", cfg("QUERY_REWRITING_TIMEOUT_SECONDS")
-        ),
+        "rewrite_max_tokens": _live_attr(qp, "QUERY_REWRITING_MAX_TOKENS", cfg("QUERY_REWRITING_MAX_TOKENS")),
+        "rewrite_temp": _live_attr(qp, "QUERY_REWRITING_TEMPERATURE", cfg("QUERY_REWRITING_TEMPERATURE")),
+        "rewrite_timeout": _live_attr(qp, "QUERY_REWRITING_TIMEOUT_SECONDS", cfg("QUERY_REWRITING_TIMEOUT_SECONDS")),
         "llm_model": _live_attr(lc, "LLM_MODEL", cfg("LLM_MODEL")),
         "llm_base_url": _live_attr(lc, "LLM_BASE_URL", cfg("LLM_BASE_URL")),
         # Firma completa de la petición efectiva al LLM de expansiones: ventana
@@ -465,9 +441,7 @@ def make_cache_key(
         # thinking, factor/selectores del tokenizer, etc. Si cambia cualquier
         # valor que altere la petición, la clave cambia.
         "llm_request": _llm_request_axes(),
-        "emb_max_length": _live_attr(
-            enc, "EMBEDDING_MAX_LENGTH", cfg("EMBEDDING_MAX_LENGTH")
-        ),
+        "emb_max_length": _live_attr(enc, "EMBEDDING_MAX_LENGTH", cfg("EMBEDDING_MAX_LENGTH")),
         "rhc_max_len": _live_attr(rr, "_HEADING_PATH_MAX_LEN", 200),
         "emb_model": eff_embedding_model,
         "emb_v": eff(embedding_model_version, cfg("EMBEDDING_MODEL_VERSION")),
@@ -505,12 +479,9 @@ def get_corpus_fingerprint(conn: sqlite3.Connection) -> str:
             started_tx = True
         n_chunks = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
         run_rows = conn.execute(
-            "SELECT run_id, doc_id FROM ingest_runs "
-            "WHERE status = 'COMMITTED' ORDER BY run_id, doc_id"
+            "SELECT run_id, doc_id FROM ingest_runs WHERE status = 'COMMITTED' ORDER BY run_id, doc_id"
         ).fetchall()
-        rev_row = conn.execute(
-            "SELECT value FROM cache_revision WHERE key = 'retrieval'"
-        ).fetchone()
+        rev_row = conn.execute("SELECT value FROM cache_revision WHERE key = 'retrieval'").fetchone()
         revision = int(rev_row[0]) if rev_row and rev_row[0] is not None else 0
         if started_tx:
             conn.commit()

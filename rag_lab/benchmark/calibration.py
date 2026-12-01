@@ -47,11 +47,11 @@ from rag_lab.storage.vector_store import VectorStore
 logger = logging.getLogger(__name__)
 
 DEFAULT_GRID = {
-    "dense_k":       [30, 50, 100],
-    "bm25_k":        [30, 50, 100],
+    "dense_k": [30, 50, 100],
+    "bm25_k": [30, 50, 100],
     "sparse_weight": [0.25, 0.5, 0.75, 1.0],
-    "bm25_weight":   [0.5, 0.75, 1.0],
-    "rrf_k":         [20, 60, 100],
+    "bm25_weight": [0.5, 0.75, 1.0],
+    "rrf_k": [20, 60, 100],
 }
 
 
@@ -113,23 +113,20 @@ class CalibrationRunner:
         max_dk = max(grid["dense_k"])
         max_bk = max(grid["bm25_k"])
 
-        logger.info(f"Calibration: {len(queries)} queries, "
-                    f"grid={_grid_size(grid)} configs, max_dk={max_dk}, max_bk={max_bk}")
+        logger.info(
+            f"Calibration: {len(queries)} queries, grid={_grid_size(grid)} configs, max_dk={max_dk}, max_bk={max_bk}"
+        )
 
         # ------------------------------------------------------------------
         # Step 1: Encode all queries
         # ------------------------------------------------------------------
         # The calibration CLI defaults to WARNING, so keep progress visible at that level.
         logger.warning("  Encoding %d queries…", len(queries))
-        all_texts = [{"text": q.get("text", q.get("query", "")), "chunk_id": f"__q{i}__"}
-                     for i, q in enumerate(queries)]
-        dense_all, sparse_all = encode_chunks(
-            all_texts, batch_size=len(queries), device=self.embedding_device
-        )
-        encoded = [
-            (dense_all[i], sparse_all.get(f"__q{i}__", {}))
-            for i in range(len(queries))
+        all_texts = [
+            {"text": q.get("text", q.get("query", "")), "chunk_id": f"__q{i}__"} for i, q in enumerate(queries)
         ]
+        dense_all, sparse_all = encode_chunks(all_texts, batch_size=len(queries), device=self.embedding_device)
+        encoded = [(dense_all[i], sparse_all.get(f"__q{i}__", {})) for i in range(len(queries))]
 
         # ------------------------------------------------------------------
         # Step 2: Precompute candidates + sparse scores per query
@@ -155,7 +152,7 @@ class CalibrationRunner:
                 t0 = time.perf_counter()
                 bm25_raw = self.fts.query(qtext, bk)
                 bm25_lat[bk] = (time.perf_counter() - t0) * 1000
-                bm25_at_k[bk] = bm25_raw   # [{id, bm25_score}]
+                bm25_at_k[bk] = bm25_raw  # [{id, bm25_score}]
 
             # Build full candidate pool (union of all max-k results)
             all_ids: List[str] = []
@@ -177,17 +174,19 @@ class CalibrationRunner:
             # Preload chunk metadata
             chunk_meta = {c["chunk_id"]: c for c in self.ds.get_by_ids(all_ids)}
 
-            query_data.append({
-                "qitem": qitem,
-                "dense_at_k": dense_at_k,
-                "bm25_at_k": bm25_at_k,
-                "sparse_full": sparse_full,  # full sparse ranking, filtered per combo
-                "chunk_meta": chunk_meta,
-                "dense_lat": dense_lat,
-                "bm25_lat": bm25_lat,
-                "sparse_lat_ms": sparse_lat,
-                "all_ids_set": seen,
-            })
+            query_data.append(
+                {
+                    "qitem": qitem,
+                    "dense_at_k": dense_at_k,
+                    "bm25_at_k": bm25_at_k,
+                    "sparse_full": sparse_full,  # full sparse ranking, filtered per combo
+                    "chunk_meta": chunk_meta,
+                    "dense_lat": dense_lat,
+                    "bm25_lat": bm25_lat,
+                    "sparse_lat_ms": sparse_lat,
+                    "all_ids_set": seen,
+                }
+            )
 
         # ------------------------------------------------------------------
         # Step 3: Grid search (pure in-memory)
@@ -196,8 +195,10 @@ class CalibrationRunner:
         config_metrics: Dict[str, List[dict]] = {}  # config_key → per-query metrics
 
         for dk, bk, sw, bw, rk in itertools.product(
-            grid["dense_k"], grid["bm25_k"],
-            grid["sparse_weight"], grid["bm25_weight"],
+            grid["dense_k"],
+            grid["bm25_k"],
+            grid["sparse_weight"],
+            grid["bm25_weight"],
             grid["rrf_k"],
         ):
             config_key = f"dk{dk}_bk{bk}_sw{sw}_bw{bw}_rk{rk}"
@@ -212,8 +213,7 @@ class CalibrationRunner:
                 sparse_slice = [r for r in qd["sparse_full"] if r["id"] in current_pool]
 
                 # Weighted RRF fusion
-                fused = weighted_rrf(dense_slice, bm25_slice, sparse_slice,
-                                     bm25_w=bw, sparse_w=sw, k=rk)[:self.top_k]
+                fused = weighted_rrf(dense_slice, bm25_slice, sparse_slice, bm25_w=bw, sparse_w=sw, k=rk)[: self.top_k]
 
                 # Build result chunks from metadata
                 chunks = []
@@ -231,17 +231,19 @@ class CalibrationRunner:
                         chunks.append(c)
 
                 # Estimated latency: fetch + sparse + tiny fusion overhead
-                est_lat = (qd["dense_lat"].get(dk, 3.0)
-                           + qd["bm25_lat"].get(bk, 1.0)
-                           + qd["sparse_lat_ms"] * len(current_pool) / max(len(qd["all_ids_set"]), 1))
+                est_lat = (
+                    qd["dense_lat"].get(dk, 3.0)
+                    + qd["bm25_lat"].get(bk, 1.0)
+                    + qd["sparse_lat_ms"] * len(current_pool) / max(len(qd["all_ids_set"]), 1)
+                )
 
                 pq = {
                     "query_id": qd["qitem"].get("id", "?"),
-                    "recall@5":  recall_at_k(chunks, qd["qitem"], 5),
+                    "recall@5": recall_at_k(chunks, qd["qitem"], 5),
                     "recall@10": recall_at_k(chunks, qd["qitem"], 10),
                     "recall@30": recall_at_k(chunks, qd["qitem"], 30),
-                    "mrr":       mrr(chunks, qd["qitem"]),
-                    "ndcg@10":   ndcg_at_k(chunks, qd["qitem"], 10),
+                    "mrr": mrr(chunks, qd["qitem"]),
+                    "ndcg@10": ndcg_at_k(chunks, qd["qitem"], 10),
                     "candidate_pool_size": len(current_pool),
                     "latency_ms": est_lat,
                     **signal_stats(chunks),
@@ -255,8 +257,10 @@ class CalibrationRunner:
         # ------------------------------------------------------------------
         grid_rows: List[Dict[str, Any]] = []
         for dk, bk, sw, bw, rk in itertools.product(
-            grid["dense_k"], grid["bm25_k"],
-            grid["sparse_weight"], grid["bm25_weight"],
+            grid["dense_k"],
+            grid["bm25_k"],
+            grid["sparse_weight"],
+            grid["bm25_weight"],
             grid["rrf_k"],
         ):
             config_key = f"dk{dk}_bk{bk}_sw{sw}_bw{bw}_rk{rk}"
@@ -264,20 +268,21 @@ class CalibrationRunner:
             lats = [pq["latency_ms"] for pq in config_metrics[config_key]]
             lat_stats = latency_percentiles(lats)
 
-            grid_rows.append({
-                "config": {"dense_k": dk, "bm25_k": bk, "sparse_weight": sw,
-                           "bm25_weight": bw, "rrf_k": rk},
-                "ndcg@10":   agg.get("ndcg@10", 0),
-                "mrr":       agg.get("mrr", 0),
-                "recall@5":  agg.get("recall@5", 0),
-                "recall@10": agg.get("recall@10", 0),
-                "recall@30": agg.get("recall@30", 0),
-                "p50_ms":    lat_stats["p50"],
-                "p95_ms":    lat_stats["p95"],
-                "pool_mean": agg.get("candidate_pool_size", 0),
-                "sparse_cov": agg.get("sparse_coverage", 0),
-                "per_query": config_metrics[config_key],
-            })
+            grid_rows.append(
+                {
+                    "config": {"dense_k": dk, "bm25_k": bk, "sparse_weight": sw, "bm25_weight": bw, "rrf_k": rk},
+                    "ndcg@10": agg.get("ndcg@10", 0),
+                    "mrr": agg.get("mrr", 0),
+                    "recall@5": agg.get("recall@5", 0),
+                    "recall@10": agg.get("recall@10", 0),
+                    "recall@30": agg.get("recall@30", 0),
+                    "p50_ms": lat_stats["p50"],
+                    "p95_ms": lat_stats["p95"],
+                    "pool_mean": agg.get("candidate_pool_size", 0),
+                    "sparse_cov": agg.get("sparse_coverage", 0),
+                    "per_query": config_metrics[config_key],
+                }
+            )
 
         # Sort: nDCG@10 DESC, MRR DESC, R@5 DESC, latency ASC
         grid_rows.sort(key=lambda r: (-r["ndcg@10"], -r["mrr"], -r["recall@5"], r["p50_ms"]))
@@ -287,9 +292,7 @@ class CalibrationRunner:
         # ------------------------------------------------------------------
         reranker_rows = []
         if reranker_top_n > 0:
-            reranker_rows = self._run_reranker_on_top(
-                grid_rows[:reranker_top_n], queries, encoded, reranker_top_n
-            )
+            reranker_rows = self._run_reranker_on_top(grid_rows[:reranker_top_n], queries, encoded, reranker_top_n)
 
         # ------------------------------------------------------------------
         # Step 6: Per-query analysis
@@ -338,43 +341,52 @@ class CalibrationRunner:
                 q_dense, q_sparse = encoded[qi]
 
                 from rag_lab.retrieval.hybrid_search import hybrid_search
+
                 t0 = time.perf_counter()
                 chunks, stats = hybrid_search(
-                    qtext, self.vs, self.ds, self.fts,
-                    query_dense=q_dense, query_sparse=q_sparse,
-                    top_k=self.top_k, rrf_k=cfg["rrf_k"],
+                    qtext,
+                    self.vs,
+                    self.ds,
+                    self.fts,
+                    query_dense=q_dense,
+                    query_sparse=q_sparse,
+                    top_k=self.top_k,
+                    rrf_k=cfg["rrf_k"],
                     _return_stats=True,
                 )
                 if chunks:
-                    chunks = _rerank(qtext, chunks, top_k=len(chunks),
-                                     device=self.rerank_device)
+                    chunks = _rerank(qtext, chunks, top_k=len(chunks), device=self.rerank_device)
                 lat = (time.perf_counter() - t0) * 1000
 
-                per_query_reranked.append({
-                    "query_id": qitem.get("id", "?"),
-                    "recall@5":  recall_at_k(chunks, qitem, 5),
-                    "recall@10": recall_at_k(chunks, qitem, 10),
-                    "recall@30": recall_at_k(chunks, qitem, 30),
-                    "mrr":       mrr(chunks, qitem),
-                    "ndcg@10":   ndcg_at_k(chunks, qitem, 10),
-                    "latency_ms": lat,
-                    **signal_stats(chunks),
-                })
+                per_query_reranked.append(
+                    {
+                        "query_id": qitem.get("id", "?"),
+                        "recall@5": recall_at_k(chunks, qitem, 5),
+                        "recall@10": recall_at_k(chunks, qitem, 10),
+                        "recall@30": recall_at_k(chunks, qitem, 30),
+                        "mrr": mrr(chunks, qitem),
+                        "ndcg@10": ndcg_at_k(chunks, qitem, 10),
+                        "latency_ms": lat,
+                        **signal_stats(chunks),
+                    }
+                )
 
             agg = aggregate_metrics(per_query_reranked)
             lats = [pq["latency_ms"] for pq in per_query_reranked]
             lat_stats = latency_percentiles(lats)
 
-            reranked.append({
-                "base_config": cfg,
-                "ndcg@10":  agg.get("ndcg@10", 0),
-                "mrr":      agg.get("mrr", 0),
-                "recall@5": agg.get("recall@5", 0),
-                "recall@10": agg.get("recall@10", 0),
-                "p50_ms":   lat_stats["p50"],
-                "p95_ms":   lat_stats["p95"],
-                "per_query": per_query_reranked,
-            })
+            reranked.append(
+                {
+                    "base_config": cfg,
+                    "ndcg@10": agg.get("ndcg@10", 0),
+                    "mrr": agg.get("mrr", 0),
+                    "recall@5": agg.get("recall@5", 0),
+                    "recall@10": agg.get("recall@10", 0),
+                    "p50_ms": lat_stats["p50"],
+                    "p95_ms": lat_stats["p95"],
+                    "per_query": per_query_reranked,
+                }
+            )
 
         reranked.sort(key=lambda r: (-r["ndcg@10"], -r["mrr"], -r["recall@5"]))
         return reranked
@@ -383,9 +395,7 @@ class CalibrationRunner:
     # Per-query analysis: hybrid vs dense_bm25 at default params
     # ------------------------------------------------------------------
 
-    def _per_query_analysis(
-        self, queries: List[dict], query_data: list, grid: dict
-    ) -> List[dict]:
+    def _per_query_analysis(self, queries: List[dict], query_data: list, grid: dict) -> List[dict]:
         """For each query, compare the two configs and show score-level detail."""
         # Default params: first value of each grid key
         dk_default = 30
@@ -396,69 +406,61 @@ class CalibrationRunner:
         for qd in query_data:
             qitem = qd["qitem"]
             dense_slice = qd["dense_at_k"].get(dk_default, qd["dense_at_k"][min(qd["dense_at_k"])])
-            bm25_slice  = qd["bm25_at_k"].get(bk_default,  qd["bm25_at_k"][min(qd["bm25_at_k"])])
+            bm25_slice = qd["bm25_at_k"].get(bk_default, qd["bm25_at_k"][min(qd["bm25_at_k"])])
             pool = set(dense_slice) | {r["id"] for r in bm25_slice}
             sparse_slice = [r for r in qd["sparse_full"] if r["id"] in pool]
 
             # dense_bm25 (sparse_w=0)
-            fused_db2 = weighted_rrf(dense_slice, bm25_slice, [], bm25_w=1.0, sparse_w=0.0,
-                                     k=rk_default)[:self.top_k]
-            chunks_db2 = [
-                {**qd["chunk_meta"][r["id"]], **r} for r in fused_db2
-                if r["id"] in qd["chunk_meta"]
-            ]
+            fused_db2 = weighted_rrf(dense_slice, bm25_slice, [], bm25_w=1.0, sparse_w=0.0, k=rk_default)[: self.top_k]
+            chunks_db2 = [{**qd["chunk_meta"][r["id"]], **r} for r in fused_db2 if r["id"] in qd["chunk_meta"]]
 
             # hybrid (sparse_w=1.0)
-            fused_hy = weighted_rrf(dense_slice, bm25_slice, sparse_slice,
-                                    bm25_w=1.0, sparse_w=1.0, k=rk_default)[:self.top_k]
-            chunks_hy = [
-                {**qd["chunk_meta"][r["id"]], **r} for r in fused_hy
-                if r["id"] in qd["chunk_meta"]
+            fused_hy = weighted_rrf(dense_slice, bm25_slice, sparse_slice, bm25_w=1.0, sparse_w=1.0, k=rk_default)[
+                : self.top_k
             ]
+            chunks_hy = [{**qd["chunk_meta"][r["id"]], **r} for r in fused_hy if r["id"] in qd["chunk_meta"]]
 
             r5_db2 = recall_at_k(chunks_db2, qitem, 5)
-            r5_hy  = recall_at_k(chunks_hy,  qitem, 5)
+            r5_hy = recall_at_k(chunks_hy, qitem, 5)
 
             # Build comparison of top-5 positions
             def _fmt_chunk(c):
                 return {
                     "chunk_id": c.get("chunk_id", c.get("id", "?")),
-                    "doc_id":   c.get("doc_id", "?"),
-                    "rrf":      round(c.get("rrf_score", 0), 5),
-                    "bm25":     round(c.get("bm25_score", 0), 3),
-                    "sparse":   round(c.get("sparse_score", 0), 4),
-                    "in_bm25":  c.get("in_bm25_topk", False),
+                    "doc_id": c.get("doc_id", "?"),
+                    "rrf": round(c.get("rrf_score", 0), 5),
+                    "bm25": round(c.get("bm25_score", 0), 3),
+                    "sparse": round(c.get("sparse_score", 0), 4),
+                    "in_bm25": c.get("in_bm25_topk", False),
                     "in_sparse": c.get("in_sparse_topk", False),
                 }
 
             row = {
-                "query_id":      qitem.get("id"),
-                "query":         qitem.get("text", ""),
+                "query_id": qitem.get("id"),
+                "query": qitem.get("text", ""),
                 "r5_dense_bm25": r5_db2,
-                "r5_hybrid":     r5_hy,
-                "r5_diff":       round(r5_hy - r5_db2, 4),
+                "r5_hybrid": r5_hy,
+                "r5_diff": round(r5_hy - r5_db2, 4),
                 "mrr_dense_bm25": mrr(chunks_db2, qitem),
-                "mrr_hybrid":    mrr(chunks_hy, qitem),
+                "mrr_hybrid": mrr(chunks_hy, qitem),
                 "top5_dense_bm25": [_fmt_chunk(c) for c in chunks_db2[:5]],
-                "top5_hybrid":   [_fmt_chunk(c) for c in chunks_hy[:5]],
+                "top5_hybrid": [_fmt_chunk(c) for c in chunks_hy[:5]],
             }
 
             # If hybrid is worse, identify displaced docs and over-represented docs
             if r5_hy < r5_db2:
                 from collections import Counter
+
                 docs_in_db2_top5 = {c.get("doc_id") for c in chunks_db2[:5]}
-                docs_in_hy_top5  = {c.get("doc_id") for c in chunks_hy[:5]}
+                docs_in_hy_top5 = {c.get("doc_id") for c in chunks_hy[:5]}
                 slots_db2 = Counter(c.get("doc_id") for c in chunks_db2[:5])
-                slots_hy  = Counter(c.get("doc_id") for c in chunks_hy[:5])
+                slots_hy = Counter(c.get("doc_id") for c in chunks_hy[:5])
 
                 row["displaced_docs"] = sorted(docs_in_db2_top5 - docs_in_hy_top5)
                 # New docs entering top-5 from hybrid
-                row["intruder_docs"]  = sorted(docs_in_hy_top5 - docs_in_db2_top5)
+                row["intruder_docs"] = sorted(docs_in_hy_top5 - docs_in_db2_top5)
                 # Docs that take MORE slots in hybrid (crowd out others)
-                row["over_represented"] = sorted(
-                    d for d in slots_hy
-                    if slots_hy[d] > slots_db2.get(d, 0)
-                )
+                row["over_represented"] = sorted(d for d in slots_hy if slots_hy[d] > slots_db2.get(d, 0))
 
                 # Find the chunk driving the over-representation (highest sparse_score)
                 problem_docs = set(row["intruder_docs"]) | set(row["over_represented"])
@@ -466,13 +468,13 @@ class CalibrationRunner:
                 if problem_chunks:
                     worst = max(problem_chunks, key=lambda c: c.get("sparse_score", 0))
                     row["top_intruder"] = {
-                        "chunk_id":    worst.get("chunk_id", worst.get("id", "?")),
-                        "doc_id":      worst.get("doc_id"),
+                        "chunk_id": worst.get("chunk_id", worst.get("id", "?")),
+                        "doc_id": worst.get("doc_id"),
                         "sparse_score": round(worst.get("sparse_score", 0), 4),
-                        "bm25_score":  round(worst.get("bm25_score", 0), 3),
-                        "slots_db2":   slots_db2.get(worst.get("doc_id"), 0),
+                        "bm25_score": round(worst.get("bm25_score", 0), 3),
+                        "slots_db2": slots_db2.get(worst.get("doc_id"), 0),
                         "slots_hybrid": slots_hy.get(worst.get("doc_id"), 0),
-                        "reason":      "over-represented via sparse_score, crowding relevant docs",
+                        "reason": "over-represented via sparse_score, crowding relevant docs",
                     }
 
             analysis.append(row)
@@ -503,15 +505,27 @@ class CalibrationRunner:
         balanced = max(grid_rows, key=_score)
 
         return {
-            "best_ndcg":    {"config": best["config"], "ndcg@10": best["ndcg@10"],
-                             "mrr": best["mrr"], "recall@5": best["recall@5"],
-                             "p50_ms": best["p50_ms"]},
-            "best_r5":      {"config": best_r5["config"], "ndcg@10": best_r5["ndcg@10"],
-                             "mrr": best_r5["mrr"], "recall@5": best_r5["recall@5"],
-                             "p50_ms": best_r5["p50_ms"]},
-            "balanced":     {"config": balanced["config"], "ndcg@10": balanced["ndcg@10"],
-                             "mrr": balanced["mrr"], "recall@5": balanced["recall@5"],
-                             "p50_ms": balanced["p50_ms"]},
+            "best_ndcg": {
+                "config": best["config"],
+                "ndcg@10": best["ndcg@10"],
+                "mrr": best["mrr"],
+                "recall@5": best["recall@5"],
+                "p50_ms": best["p50_ms"],
+            },
+            "best_r5": {
+                "config": best_r5["config"],
+                "ndcg@10": best_r5["ndcg@10"],
+                "mrr": best_r5["mrr"],
+                "recall@5": best_r5["recall@5"],
+                "p50_ms": best_r5["p50_ms"],
+            },
+            "balanced": {
+                "config": balanced["config"],
+                "ndcg@10": balanced["ndcg@10"],
+                "mrr": balanced["mrr"],
+                "recall@5": balanced["recall@5"],
+                "p50_ms": balanced["p50_ms"],
+            },
         }
 
     # ------------------------------------------------------------------
@@ -521,7 +535,7 @@ class CalibrationRunner:
     @staticmethod
     def to_markdown(result: dict, top_n: int = 20) -> str:
         rows = result["grid_results"][:top_n]
-        rec  = result.get("recommendation", {})
+        rec = result.get("recommendation", {})
 
         lines = [
             "## Calibration Results",
@@ -609,11 +623,15 @@ class CalibrationRunner:
                     displaced = a.get("displaced_docs", [])
                     ti = a.get("top_intruder", {})
                     if intruders:
-                        diag = f"sparse injects `{', '.join(intruders)}` into top-5, displacing `{', '.join(displaced)}`"
+                        diag = (
+                            f"sparse injects `{', '.join(intruders)}` into top-5, displacing `{', '.join(displaced)}`"
+                        )
                     elif over_reps:
-                        diag = (f"`{', '.join(over_reps)}` over-represented "
-                                f"({ti.get('slots_db2','?')}→{ti.get('slots_hybrid','?')} slots), "
-                                f"crowding out `{', '.join(displaced)}`")
+                        diag = (
+                            f"`{', '.join(over_reps)}` over-represented "
+                            f"({ti.get('slots_db2', '?')}→{ti.get('slots_hybrid', '?')} slots), "
+                            f"crowding out `{', '.join(displaced)}`"
+                        )
                     else:
                         diag = f"displacing `{', '.join(displaced)}`"
                 elif diff > 0:
@@ -621,8 +639,7 @@ class CalibrationRunner:
                 else:
                     diag = "—"
                 lines.append(
-                    f"| {a['query_id']} | {a['r5_dense_bm25']:.3f} | {a['r5_hybrid']:.3f} | "
-                    f"{diff:+.3f} | {diag} |"
+                    f"| {a['query_id']} | {a['r5_dense_bm25']:.3f} | {a['r5_hybrid']:.3f} | {diff:+.3f} | {diag} |"
                 )
 
         return "\n".join(lines)
@@ -633,10 +650,7 @@ class CalibrationRunner:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Remove large per_query from grid_results before saving (keeps file small)
         slim = {k: v for k, v in result.items() if k != "grid_results"}
-        slim["grid_results"] = [
-            {k: v for k, v in r.items() if k != "per_query"}
-            for r in result["grid_results"]
-        ]
+        slim["grid_results"] = [{k: v for k, v in r.items() if k != "per_query"} for r in result["grid_results"]]
         with open(path, "w", encoding="utf-8") as f:
             json.dump(slim, f, indent=2, ensure_ascii=False)
         logger.info(f"Calibration results saved to {path}")
@@ -644,4 +658,5 @@ class CalibrationRunner:
 
 def _grid_size(grid: dict) -> int:
     import math
+
     return math.prod(len(v) for v in grid.values())

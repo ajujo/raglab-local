@@ -10,6 +10,7 @@ from rag_lab.benchmark.report import format_json, format_markdown, generate_repo
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_per_query(qid, category, r5, r10, r30, mrr, ndcg, lat):
     return {
         "query_id": qid,
@@ -25,10 +26,16 @@ def _make_per_query(qid, category, r5, r10, r30, mrr, ndcg, lat):
         "latency_ms": lat,
         "n_results": 30,
         "candidate_pool_size": 90,
-        "n_dense": 90, "n_bm25": 5, "n_sparse": 90,
-        "dense_coverage": 1.0, "bm25_coverage": 0.05, "sparse_coverage": 1.0,
-        "unique_docs@5": 2, "max_chunks_same_doc@5": 3,
-        "unique_docs@10": 4, "max_chunks_same_doc@10": 3,
+        "n_dense": 90,
+        "n_bm25": 5,
+        "n_sparse": 90,
+        "dense_coverage": 1.0,
+        "bm25_coverage": 0.05,
+        "sparse_coverage": 1.0,
+        "unique_docs@5": 2,
+        "max_chunks_same_doc@5": 3,
+        "unique_docs@10": 4,
+        "max_chunks_same_doc@10": 3,
         "top5_doc_ids": [],
     }
 
@@ -37,12 +44,13 @@ def _make_result(variant="full", queries=None):
     if queries is None:
         queries = [
             _make_per_query("q001", "glossary_definition", 1.0, 1.0, 1.0, 1.0, 0.9, 10.0),
-            _make_per_query("q002", "technical_standard",  0.5, 1.0, 1.0, 0.5, 0.7, 12.0),
+            _make_per_query("q002", "technical_standard", 0.5, 1.0, 1.0, 0.5, 0.7, 12.0),
             _make_per_query("q003", "glossary_definition", 0.0, 0.5, 1.0, 0.0, 0.4, 11.0),
         ]
 
     # Build per_category from queries
     from collections import defaultdict
+
     by_cat = defaultdict(list)
     for q in queries:
         by_cat[q["category"]].append(q)
@@ -58,7 +66,9 @@ def _make_result(variant="full", queries=None):
                 "recall@30": sum(q["recall@30"] for q in qs) / len(qs),
                 "mrr": sum(q["mrr"] for q in qs) / len(qs),
                 "ndcg@10": sum(q["ndcg@10"] for q in qs) / len(qs),
-                "p50": 10.0, "p95": 12.0, "p99": 12.5,
+                "p50": 10.0,
+                "p95": 12.0,
+                "p99": 12.5,
                 "latency_ms": 11.0,
             },
         }
@@ -79,7 +89,9 @@ def _make_result(variant="full", queries=None):
                     "recall@30": 0.95,
                     "mrr": 0.75,
                     "ndcg@10": 0.70,
-                    "p50": 10.5, "p95": 12.5, "p99": 13.0,
+                    "p50": 10.5,
+                    "p95": 12.5,
+                    "p99": 13.0,
                     "latency_ms": 11.0,
                 },
                 "per_category": per_category,
@@ -92,6 +104,7 @@ def _make_result(variant="full", queries=None):
 # ---------------------------------------------------------------------------
 # generate_report
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateReport:
     def test_returns_dict_with_expected_keys(self):
@@ -155,6 +168,7 @@ class TestGenerateReport:
 # format_markdown
 # ---------------------------------------------------------------------------
 
+
 class TestFormatMarkdown:
     def test_returns_string(self):
         result = _make_result()
@@ -192,7 +206,7 @@ class TestFormatMarkdown:
         """When all queries have recall@5 >= 0.5, no Weak Queries section."""
         queries = [
             _make_per_query("q001", "glossary_definition", 1.0, 1.0, 1.0, 1.0, 0.9, 10.0),
-            _make_per_query("q002", "technical_standard",  0.5, 1.0, 1.0, 0.5, 0.7, 12.0),
+            _make_per_query("q002", "technical_standard", 0.5, 1.0, 1.0, 0.5, 0.7, 12.0),
         ]
         result = _make_result(queries=queries)
         report = generate_report(result)
@@ -217,6 +231,7 @@ class TestFormatMarkdown:
 # ---------------------------------------------------------------------------
 # format_json
 # ---------------------------------------------------------------------------
+
 
 class TestFormatJson:
     def test_returns_valid_json(self):

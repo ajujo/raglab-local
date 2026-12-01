@@ -35,19 +35,20 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 DEFAULT_THRESHOLDS = {
-    "recall@5":  {"max_drop": 0.02, "severity": "FAIL"},
+    "recall@5": {"max_drop": 0.02, "severity": "FAIL"},
     "recall@10": {"max_drop": 0.03, "severity": "WARN"},
     "recall@30": {"max_drop": 0.03, "severity": "WARN"},
-    "ndcg@10":   {"max_drop": 0.02, "severity": "FAIL"},
-    "mrr":       {"max_drop": 0.03, "severity": "FAIL"},
-    "p95":       {"max_relative_increase": 0.25, "severity": "WARN"},
-    "p99":       {"max_relative_increase": 0.30, "severity": "WARN"},
+    "ndcg@10": {"max_drop": 0.02, "severity": "FAIL"},
+    "mrr": {"max_drop": 0.03, "severity": "FAIL"},
+    "p95": {"max_relative_increase": 0.25, "severity": "WARN"},
+    "p99": {"max_relative_increase": 0.30, "severity": "WARN"},
 }
 
 
 # ---------------------------------------------------------------------------
 # Core functions
 # ---------------------------------------------------------------------------
+
 
 def load_benchmark_result(path) -> dict:
     """Load a benchmark JSON file produced by BenchmarkRunner.save()."""
@@ -66,9 +67,7 @@ def extract_metrics(result: dict, variant: str) -> dict:
     variants_data = result.get("results", {})
     if variant not in variants_data:
         available = list(variants_data.keys())
-        raise KeyError(
-            f"Variant {variant!r} not found in benchmark. Available: {available}"
-        )
+        raise KeyError(f"Variant {variant!r} not found in benchmark. Available: {available}")
     agg = variants_data[variant].get("aggregate", {})
     return dict(agg)
 
@@ -103,14 +102,16 @@ def compare_metrics(
         if metric not in baseline:
             continue
         if metric not in current:
-            findings.append({
-                "metric": metric,
-                "baseline": baseline[metric],
-                "current": None,
-                "delta": None,
-                "status": "WARN",
-                "message": f"{metric} missing from current run",
-            })
+            findings.append(
+                {
+                    "metric": metric,
+                    "baseline": baseline[metric],
+                    "current": None,
+                    "delta": None,
+                    "status": "WARN",
+                    "message": f"{metric} missing from current run",
+                }
+            )
             continue
 
         b_val = float(baseline[metric])
@@ -130,18 +131,19 @@ def compare_metrics(
                 if rel_increase > spec["max_relative_increase"]:
                     status = spec["severity"]
                     message += (
-                        f"  ← relative increase {rel_increase:.1%} > "
-                        f"threshold {spec['max_relative_increase']:.0%}"
+                        f"  ← relative increase {rel_increase:.1%} > threshold {spec['max_relative_increase']:.0%}"
                     )
 
-        findings.append({
-            "metric": metric,
-            "baseline": b_val,
-            "current": c_val,
-            "delta": delta,
-            "status": status,
-            "message": message,
-        })
+        findings.append(
+            {
+                "metric": metric,
+                "baseline": b_val,
+                "current": c_val,
+                "delta": delta,
+                "status": status,
+                "message": message,
+            }
+        )
 
     return findings
 
@@ -224,7 +226,8 @@ def compare(
 
     if not quiet:
         report = format_report(
-            findings, overall,
+            findings,
+            overall,
             baseline_path=str(baseline_path),
             current_path=str(current_path),
             variant=variant,
@@ -261,21 +264,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Benchmark regression guard",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Exit codes:\n"
-            "  0 = no regressions\n"
-            "  1 = at least one WARN\n"
-            "  2 = at least one FAIL\n"
-        ),
+        epilog=("Exit codes:\n  0 = no regressions\n  1 = at least one WARN\n  2 = at least one FAIL\n"),
     )
-    parser.add_argument("--baseline", required=True, metavar="PATH",
-                        help="Baseline benchmark JSON (e.g. data/benchmark_v1_1_mmr_20260521.json)")
-    parser.add_argument("--current", required=True, metavar="PATH",
-                        help="Current benchmark JSON to evaluate")
-    parser.add_argument("--variant", default="full",
-                        help="Variant name to compare (default: full)")
-    parser.add_argument("--output", metavar="PATH", default=None,
-                        help="Save JSON regression report to this path")
+    parser.add_argument(
+        "--baseline",
+        required=True,
+        metavar="PATH",
+        help="Baseline benchmark JSON (e.g. data/benchmark_v1_1_mmr_20260521.json)",
+    )
+    parser.add_argument("--current", required=True, metavar="PATH", help="Current benchmark JSON to evaluate")
+    parser.add_argument("--variant", default="full", help="Variant name to compare (default: full)")
+    parser.add_argument("--output", metavar="PATH", default=None, help="Save JSON regression report to this path")
     args = parser.parse_args()
 
     try:

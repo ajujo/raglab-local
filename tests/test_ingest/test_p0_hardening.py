@@ -23,6 +23,7 @@ from rag_lab.exceptions import VersioningError
 # Strict fake vector store (declares supports_versioning -> fail-closed)
 # ---------------------------------------------------------------------------
 
+
 class StrictFakeVS:
     supports_versioning = True
 
@@ -70,9 +71,15 @@ class StrictFakeVS:
 
 def _chunk(cid, doc_id, text=None):
     return {
-        "chunk_id": cid, "doc_id": doc_id, "text": text or f"text {cid}",
-        "heading_path": "H", "tipo": "texto", "posicion_relativa": 0.0,
-        "n_tokens": 3, "line_start": 0, "line_end": 1,
+        "chunk_id": cid,
+        "doc_id": doc_id,
+        "text": text or f"text {cid}",
+        "heading_path": "H",
+        "tipo": "texto",
+        "posicion_relativa": 0.0,
+        "n_tokens": 3,
+        "line_start": 0,
+        "line_end": 1,
     }
 
 
@@ -87,6 +94,7 @@ def ds(tmp_path):
 # ---------------------------------------------------------------------------
 # SOL-01 — vector failures must not be swallowed
 # ---------------------------------------------------------------------------
+
 
 def test_begin_aborts_when_snapshot_fails(ds):
     vs = StrictFakeVS()
@@ -128,6 +136,7 @@ def test_rollback_restore_failure_left_pending(ds):
 # SOL-03 / SOL-05 — journal before writes; completed rollback supersedes commit
 # ---------------------------------------------------------------------------
 
+
 def test_writing_operation_journaled_before_commit(ds):
     vs = StrictFakeVS()
     vs._add("d", "old")
@@ -163,6 +172,7 @@ def test_completed_rollback_supersedes_pending_commit(ds):
 # SOL-06 — legacy ownership is deterministic and excludes the running attempt
 # ---------------------------------------------------------------------------
 
+
 def test_latest_committed_run_excludes_in_progress(ds):
     store = IngestRunStore(ds._conn)
     store.create("r_old", "d", None)
@@ -173,6 +183,7 @@ def test_latest_committed_run_excludes_in_progress(ds):
 
 def test_begin_does_not_capture_running_attempt_as_previous(ds):
     from rag_lab.ingest import versioning as v
+
     vs = StrictFakeVS()
     # Existing committed version from a legacy run.
     ds.add([_chunk("old", "d")])
@@ -190,8 +201,10 @@ def test_begin_does_not_capture_running_attempt_as_previous(ds):
 # SOL-08 — manifest must keep distinct explicit identities
 # ---------------------------------------------------------------------------
 
+
 def test_manifest_records_multiple_explicit_ids(tmp_path, monkeypatch):
     from rag_lab.ingest import manifest as m
+
     monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
     a = tmp_path / "fileA.md"
     a.write_text("# A\n")
@@ -199,11 +212,7 @@ def test_manifest_records_multiple_explicit_ids(tmp_path, monkeypatch):
     b.write_text("# B\n")
     m.create_manifest(a, force=True, doc_id="id-a")
     m.create_manifest(b, force=True, doc_id="id-b")
-    entries = [
-        json.loads(line)
-        for line in (tmp_path / "ingested.jsonl").read_text().splitlines()
-        if line.strip()
-    ]
+    entries = [json.loads(line) for line in (tmp_path / "ingested.jsonl").read_text().splitlines() if line.strip()]
     ids = {e["doc_id"] for e in entries}
     assert ids == {"id-a", "id-b"}
 
@@ -212,11 +221,10 @@ def test_manifest_records_multiple_explicit_ids(tmp_path, monkeypatch):
 # SOL-09 + SOL-07 — resolved identity in control table; cross-batch collision
 # ---------------------------------------------------------------------------
 
+
 def _fake_encode(chunk_dicts, batch_size=8, device="cpu"):
     n = len(chunk_dicts)
-    return np.random.RandomState(0).rand(n, 1024).astype(np.float32), {
-        c["chunk_id"]: {} for c in chunk_dicts
-    }
+    return np.random.RandomState(0).rand(n, 1024).astype(np.float32), {c["chunk_id"]: {} for c in chunk_dicts}
 
 
 @pytest.fixture
@@ -242,6 +250,7 @@ def _front(tag, doc_id):
 
 def test_resolved_identity_recorded_and_cross_batch_collision(batch_env):
     from rag_lab.cli_ingest import _run_batch_ingest
+
     ds, vs, tmp = batch_env["ds"], batch_env["vs"], batch_env["tmp"]
     (tmp / "a").mkdir()
     (tmp / "b").mkdir()
@@ -251,18 +260,26 @@ def test_resolved_identity_recorded_and_cross_batch_collision(batch_env):
     p2.write_text(_front("Dos", "shared-id"))
 
     s1 = _run_batch_ingest(
-        paths=[p1], doc_store=ds, vector_store=vs, force=False, device="cpu", strict=False,
+        paths=[p1],
+        doc_store=ds,
+        vector_store=vs,
+        force=False,
+        device="cpu",
+        strict=False,
     )
     assert s1["committed"] == 1
     # SOL-09: the control table records the resolved frontmatter id.
-    row = ds._conn.execute(
-        "SELECT doc_id FROM ingest_documents ORDER BY id DESC LIMIT 1"
-    ).fetchone()
+    row = ds._conn.execute("SELECT doc_id FROM ingest_documents ORDER BY id DESC LIMIT 1").fetchone()
     assert row[0] == "shared-id"
 
     # SOL-07: a second batch from a different path claiming the same id is refused.
     s2 = _run_batch_ingest(
-        paths=[p2], doc_store=ds, vector_store=vs, force=False, device="cpu", strict=False,
+        paths=[p2],
+        doc_store=ds,
+        vector_store=vs,
+        force=False,
+        device="cpu",
+        strict=False,
     )
     assert s2["committed"] == 0
     assert s2["failed"] == 1
@@ -273,6 +290,7 @@ def test_resolved_identity_recorded_and_cross_batch_collision(batch_env):
 # ---------------------------------------------------------------------------
 # SOL-12 — filter must not fail open when DocStore is lazily unopened
 # ---------------------------------------------------------------------------
+
 
 def test_filter_fails_closed_when_docstore_unopened(tmp_path):
     db = tmp_path / "f.sqlite"
@@ -286,8 +304,10 @@ def test_filter_fails_closed_when_docstore_unopened(tmp_path):
     vs = VectorStore(storage_path=tmp_path / "chroma")
     vs.initialize()
     vs.add(
-        ids=["d1"], embeddings=np.ones((1, 1024), dtype=np.float32),
-        documents=["alpha"], metadatas=[{"doc_id": "D", "heading_path": "H"}],
+        ids=["d1"],
+        embeddings=np.ones((1, 1024), dtype=np.float32),
+        documents=["alpha"],
+        metadatas=[{"doc_id": "D", "heading_path": "H"}],
     )
     ds.close()  # unopened instance passed to hybrid_search
 
@@ -296,8 +316,13 @@ def test_filter_fails_closed_when_docstore_unopened(tmp_path):
     from rag_lab.retrieval.filters import FilterSpec
 
     out = hybrid_search(
-        "alpha", vs, lazy_ds, fts, query_dense=np.ones(1024, dtype=np.float32),
-        top_k=10, diversity_mode="off",
+        "alpha",
+        vs,
+        lazy_ds,
+        fts,
+        query_dense=np.ones(1024, dtype=np.float32),
+        top_k=10,
+        diversity_mode="off",
         filter_spec=FilterSpec(source_id="missing", status=None),
     )
     assert out == []
@@ -308,13 +333,15 @@ def test_filter_fails_closed_when_docstore_unopened(tmp_path):
 # SOL-10 — conservative estimator for pathological (non-text) inputs
 # ---------------------------------------------------------------------------
 
+
 def test_estimate_tokens_conservative_for_emoji(monkeypatch):
     import rag_lab.utils.tokenizer as tok_mod
 
-    emoji = "\U0001F9EC" * 5000
+    emoji = "\U0001f9ec" * 5000
     tok_mod.reset_tokenizer_cache()
     try:
         if tok_mod._load_tokenizer() is None:
+
             class _CollapsingTokenizer:
                 def encode(self, text: str, add_special_tokens: bool = False):
                     return [3] * 10
@@ -334,6 +361,7 @@ def test_estimate_tokens_conservative_for_emoji(monkeypatch):
 # SOL-11 — callers must use only the chunks actually sent to the model
 # ---------------------------------------------------------------------------
 
+
 def test_cli_uses_only_used_chunks(monkeypatch):
     from unittest.mock import Mock
     import rag_lab.cli as cli
@@ -345,16 +373,22 @@ def test_cli_uses_only_used_chunks(monkeypatch):
     monkeypatch.setattr(cli, "DocStore", lambda: Mock())
     monkeypatch.setattr(cli, "setup_logging", lambda *a, **k: None)
     monkeypatch.setattr(qe, "encode_chunks", lambda *a, **k: ([[0.0]], {"x": {1: 1.0}}))
-    monkeypatch.setattr(qe, "hybrid_search", lambda *a, **k: [
-        {"chunk_id": "keep", "doc_id": "d", "text": "a", "score": 1.0},
-        {"chunk_id": "drop", "doc_id": "d", "text": "b", "score": 0.5},
-    ])
+    monkeypatch.setattr(
+        qe,
+        "hybrid_search",
+        lambda *a, **k: [
+            {"chunk_id": "keep", "doc_id": "d", "text": "a", "score": 1.0},
+            {"chunk_id": "drop", "doc_id": "d", "text": "b", "score": 0.5},
+        ],
+    )
     monkeypatch.setattr(qe, "rerank", lambda q, rows, **k: rows)
     plan = PromptPlan(
-        system="s", user="u",
+        system="s",
+        user="u",
         used_chunks=[{"chunk_id": "keep", "doc_id": "d", "text": "a", "score": 1.0}],
         dropped_chunks=[{"chunk_id": "drop", "doc_id": "d", "text": "b", "score": 0.5}],
-        prompt_tokens=10, output_tokens=10,
+        prompt_tokens=10,
+        output_tokens=10,
     )
     monkeypatch.setattr(qe, "build_prompt_plan", lambda q, rows: plan)
     monkeypatch.setattr(qe, "generate_response", lambda *a, **k: "resp")
@@ -375,9 +409,16 @@ def test_cli_uses_only_used_chunks(monkeypatch):
     monkeypatch.setattr(cli, "_print_feedback_hints", lambda *a, **k: None)
 
     cli.query(
-        "q", hyde=False, rewrite=False, fast=False, top_k=5,
-        no_feedback=True, profile=False, no_cache=True,
-        cpu_embedding=True, cpu_reranker=True,
+        "q",
+        hyde=False,
+        rewrite=False,
+        fast=False,
+        top_k=5,
+        no_feedback=True,
+        profile=False,
+        no_cache=True,
+        cpu_embedding=True,
+        cpu_reranker=True,
     )
     assert captured["ids"] == ["keep"]
 
@@ -385,6 +426,7 @@ def test_cli_uses_only_used_chunks(monkeypatch):
 # ---------------------------------------------------------------------------
 # R2-01 — a failed recovery must block a new begin and keep the pre-image
 # ---------------------------------------------------------------------------
+
 
 def test_failed_recovery_blocks_new_begin_and_preserves_preimage(ds):
     vs = StrictFakeVS()
@@ -397,32 +439,28 @@ def test_failed_recovery_blocks_new_begin_and_preserves_preimage(ds):
     with pytest.raises(VersioningError):
         versioning.rollback_replace(handle, ds._conn, vs)
 
-    snap_before = ds._conn.execute(
-        "SELECT COUNT(*) FROM version_snapshot_vectors WHERE doc_id='d'"
-    ).fetchone()[0]
+    snap_before = ds._conn.execute("SELECT COUNT(*) FROM version_snapshot_vectors WHERE doc_id='d'").fetchone()[0]
     assert snap_before == 1
 
     # A new begin must fail closed instead of overwriting the only pre-image.
     with pytest.raises(VersioningError):
         versioning.begin_replace("d", ds._conn, vs)
-    assert ds._conn.execute(
-        "SELECT COUNT(*) FROM version_snapshot_vectors WHERE doc_id='d'"
-    ).fetchone()[0] == 1
+    assert ds._conn.execute("SELECT COUNT(*) FROM version_snapshot_vectors WHERE doc_id='d'").fetchone()[0] == 1
     # SQL still exposes the previous version.
-    assert {
-        r[0] for r in ds._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id='d'")
-    } == {"old"}
+    assert {r[0] for r in ds._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id='d'")} == {"old"}
 
 
 # ---------------------------------------------------------------------------
 # R2-04 — recovery finishes the control rows and is generation-idempotent
 # ---------------------------------------------------------------------------
 
+
 def test_recovery_finishes_run_and_document_row(ds):
     ds.add([_chunk("old", "d")])
     ds._conn.execute(
         "INSERT OR REPLACE INTO document_versions(doc_id, active_run_id, generation, chunk_ids) "
-        "VALUES ('d','run_old',1,?)", (json.dumps(["old"]),),
+        "VALUES ('d','run_old',1,?)",
+        (json.dumps(["old"]),),
     )
     ds._conn.execute(
         "INSERT INTO ingest_runs(run_id, doc_id, started_at, status) "
@@ -432,40 +470,38 @@ def test_recovery_finishes_run_and_document_row(ds):
         "INSERT INTO ingest_documents(batch_id, run_id, doc_id, path, status) "
         "VALUES ('b1','run_new','d','/x/d.md','WRITING')"
     )
+    ds._conn.execute("INSERT OR REPLACE INTO version_snapshot_chunks(chunk_id, doc_id, text) VALUES ('old','d','old')")
     ds._conn.execute(
-        "INSERT OR REPLACE INTO version_snapshot_chunks(chunk_id, doc_id, text) VALUES ('old','d','old')"
-    )
-    ds._conn.execute(
-        "INSERT INTO version_ops(doc_id, op, run_id, state, payload_json) "
-        "VALUES ('d','REPLACE','run_new','WRITING',?)",
+        "INSERT INTO version_ops(doc_id, op, run_id, state, payload_json) VALUES ('d','REPLACE','run_new','WRITING',?)",
         (json.dumps({"old_run": "run_old", "old_ids": ["old"], "attempt_run": "run_new"}),),
     )
     ds._conn.commit()
 
     versioning.recover_pending_ops(ds._conn, None)
-    assert ds._conn.execute(
-        "SELECT status FROM ingest_runs WHERE run_id='run_new'"
-    ).fetchone()[0] == "ROLLED_BACK"
-    assert ds._conn.execute(
-        "SELECT status FROM ingest_documents WHERE run_id='run_new'"
-    ).fetchone()[0] == "ROLLED_BACK"
+    assert ds._conn.execute("SELECT status FROM ingest_runs WHERE run_id='run_new'").fetchone()[0] == "ROLLED_BACK"
+    assert ds._conn.execute("SELECT status FROM ingest_documents WHERE run_id='run_new'").fetchone()[0] == "ROLLED_BACK"
 
 
 def test_replayed_commit_preserves_generation(ds):
     vs = StrictFakeVS()
     ds.add([_chunk("a", "d")])
     ds._conn.execute(
-        "INSERT OR REPLACE INTO document_versions(doc_id, active_run_id, generation, chunk_ids) "
-        "VALUES ('d','r0',1,?)", (json.dumps(["a"]),),
+        "INSERT OR REPLACE INTO document_versions(doc_id, active_run_id, generation, chunk_ids) VALUES ('d','r0',1,?)",
+        (json.dumps(["a"]),),
     )
     ds._conn.commit()
     payload = {
-        "phase": "commit", "old_run": "r0", "old_ids": ["a"],
-        "new_run": "r1", "new_ids": ["b"], "obsolete": [], "generation": 2,
+        "phase": "commit",
+        "old_run": "r0",
+        "old_ids": ["a"],
+        "new_run": "r1",
+        "new_ids": ["b"],
+        "obsolete": [],
+        "generation": 2,
     }
     op = ds._conn.execute(
-        "INSERT INTO version_ops(doc_id, op, run_id, state, payload_json) "
-        "VALUES ('d','COMMIT','r1','COMMITTING',?)", (json.dumps(payload),)
+        "INSERT INTO version_ops(doc_id, op, run_id, state, payload_json) VALUES ('d','COMMIT','r1','COMMITTING',?)",
+        (json.dumps(payload),),
     ).lastrowid
     ds._conn.commit()
 
@@ -483,8 +519,10 @@ def test_replayed_commit_preserves_generation(ds):
 # R2-02 — same content from a different path is the same document (allowed)
 # ---------------------------------------------------------------------------
 
+
 def test_same_content_other_path_is_allowed(batch_env):
     from rag_lab.cli_ingest import _run_batch_ingest
+
     ds, vs, tmp = batch_env["ds"], batch_env["vs"], batch_env["tmp"]
     (tmp / "a").mkdir()
     (tmp / "b").mkdir()
@@ -494,21 +532,30 @@ def test_same_content_other_path_is_allowed(batch_env):
     p2 = tmp / "b" / "guia.md"
     p2.write_text(content)  # identical content
 
-    assert _run_batch_ingest(
-        paths=[p1], doc_store=ds, vector_store=vs, force=False, device="cpu", strict=False,
-    )["committed"] == 1
+    assert (
+        _run_batch_ingest(
+            paths=[p1],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
+        )["committed"]
+        == 1
+    )
     # P0-C: identical content from another path is a NO-OP with no documental
     # write and no generation bump, even with force=True.
-    gen_before = ds._conn.execute(
-        "SELECT generation FROM document_versions WHERE doc_id='shared-id'"
-    ).fetchone()[0]
+    gen_before = ds._conn.execute("SELECT generation FROM document_versions WHERE doc_id='shared-id'").fetchone()[0]
     s2 = _run_batch_ingest(
-        paths=[p2], doc_store=ds, vector_store=vs, force=True, device="cpu", strict=False,
+        paths=[p2],
+        doc_store=ds,
+        vector_store=vs,
+        force=True,
+        device="cpu",
+        strict=False,
     )
     assert s2["committed"] == 0
     assert s2["skipped"] == 1
     assert s2["failed"] == 0
-    gen_after = ds._conn.execute(
-        "SELECT generation FROM document_versions WHERE doc_id='shared-id'"
-    ).fetchone()[0]
+    gen_after = ds._conn.execute("SELECT generation FROM document_versions WHERE doc_id='shared-id'").fetchone()[0]
     assert gen_after == gen_before

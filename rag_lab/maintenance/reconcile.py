@@ -74,9 +74,7 @@ def reconcile(
     collection = vector_store._collection
 
     # --- DocStore IDs (source of truth) ---
-    docstore_ids = set(
-        row[0] for row in conn.execute("SELECT chunk_id FROM chunks").fetchall()
-    )
+    docstore_ids = set(row[0] for row in conn.execute("SELECT chunk_id FROM chunks").fetchall())
 
     # --- ChromaDB IDs ---
     try:
@@ -96,9 +94,7 @@ def reconcile(
 
     # --- FTS5 duplicate chunk_ids (INSERT OR REPLACE bug — fixed in v1.16.1) ---
     try:
-        fts_dup_rows = conn.execute(
-            "SELECT chunk_id FROM chunks_fts GROUP BY chunk_id HAVING COUNT(*) > 1"
-        ).fetchall()
+        fts_dup_rows = conn.execute("SELECT chunk_id FROM chunks_fts GROUP BY chunk_id HAVING COUNT(*) > 1").fetchall()
         fts_duplicate_chunk_ids = [r[0] for r in fts_dup_rows]
     except Exception:
         fts_duplicate_chunk_ids = []
@@ -115,17 +111,13 @@ def reconcile(
 
     # --- Sparse BLOB coverage ---
     try:
-        sparse_count = conn.execute(
-            "SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NOT NULL"
-        ).fetchone()[0]
+        sparse_count = conn.execute("SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NOT NULL").fetchone()[0]
     except Exception:
         sparse_count = 0
 
     # --- Duplicate chunk_ids (PK constraint should prevent these; belt-and-suspenders) ---
     try:
-        dupe_rows = conn.execute(
-            "SELECT chunk_id FROM chunks GROUP BY chunk_id HAVING COUNT(*) > 1"
-        ).fetchall()
+        dupe_rows = conn.execute("SELECT chunk_id FROM chunks GROUP BY chunk_id HAVING COUNT(*) > 1").fetchall()
         duplicate_chunk_ids = [r[0] for r in dupe_rows]
     except Exception:
         duplicate_chunk_ids = []
@@ -139,8 +131,7 @@ def reconcile(
             (EMBEDDING_MODEL_VERSION,),
         ).fetchall()
         model_version_mismatches = [
-            {"chunk_id": r[0], "stored_version": r[1], "config_version": EMBEDDING_MODEL_VERSION}
-            for r in rows
+            {"chunk_id": r[0], "stored_version": r[1], "config_version": EMBEDDING_MODEL_VERSION} for r in rows
         ]
     except Exception:
         model_version_mismatches = []
@@ -153,10 +144,7 @@ def reconcile(
             "AND embedding_dim != ?",
             (EMBEDDING_DIM,),
         ).fetchall()
-        embedding_dim_mismatches = [
-            {"chunk_id": r[0], "stored_dim": r[1], "config_dim": EMBEDDING_DIM}
-            for r in rows
-        ]
+        embedding_dim_mismatches = [{"chunk_id": r[0], "stored_dim": r[1], "config_dim": EMBEDDING_DIM} for r in rows]
     except Exception:
         embedding_dim_mismatches = []
 
@@ -169,8 +157,7 @@ def reconcile(
             (SPARSE_FORMAT_VERSION,),
         ).fetchall()
         sparse_format_version_mismatches = [
-            {"chunk_id": r[0], "stored_version": r[1], "config_version": SPARSE_FORMAT_VERSION}
-            for r in rows
+            {"chunk_id": r[0], "stored_version": r[1], "config_version": SPARSE_FORMAT_VERSION} for r in rows
         ]
     except Exception:
         sparse_format_version_mismatches = []
@@ -182,8 +169,7 @@ def reconcile(
     # Documents with no chunks (orphaned document rows)
     try:
         rows = conn.execute(
-            "SELECT doc_id FROM documents "
-            "WHERE doc_id NOT IN (SELECT DISTINCT doc_id FROM chunks)"
+            "SELECT doc_id FROM documents WHERE doc_id NOT IN (SELECT DISTINCT doc_id FROM chunks)"
         ).fetchall()
         orphaned_documents = [r[0] for r in rows]
     except Exception:
@@ -192,8 +178,7 @@ def reconcile(
     # Chunks whose doc_id has no matching documents row (only matters if migration ran)
     try:
         rows = conn.execute(
-            "SELECT DISTINCT doc_id FROM chunks "
-            "WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
+            "SELECT DISTINCT doc_id FROM chunks WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
         ).fetchall()
         chunks_without_document = [r[0] for r in rows]
     except Exception:
@@ -202,8 +187,7 @@ def reconcile(
     # document_tags pointing to a doc_id not in documents
     try:
         rows = conn.execute(
-            "SELECT DISTINCT doc_id FROM document_tags "
-            "WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
+            "SELECT DISTINCT doc_id FROM document_tags WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
         ).fetchall()
         orphaned_document_tags = [r[0] for r in rows]
     except Exception:
@@ -215,19 +199,14 @@ def reconcile(
     docs_missing_derived_tags: list = []
     try:
         _prefixes = {
-            "domain":      "domain:",
+            "domain": "domain:",
             "source_type": "source_type:",
-            "language":    "lang:",
-            "version":     "version:",
+            "language": "lang:",
+            "version": "version:",
         }
-        existing_cols = {
-            row[1]
-            for row in conn.execute("PRAGMA table_info(documents)").fetchall()
-        }
+        existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)").fetchall()}
         if all(col in existing_cols for col in _prefixes):
-            rows = conn.execute(
-                "SELECT doc_id, domain, source_type, language, version FROM documents"
-            ).fetchall()
+            rows = conn.execute("SELECT doc_id, domain, source_type, language, version FROM documents").fetchall()
             for row in rows:
                 _doc_id, _domain, _source_type, _lang, _ver = row
                 _existing_tags = {
@@ -263,22 +242,16 @@ def reconcile(
             "WHERE status = 'IN_PROGRESS' "
             "AND started_at < datetime('now', '-30 minutes')"
         ).fetchall()
-        stale_ingest_runs = [
-            {"run_id": r[0], "doc_id": r[1], "started_at": r[2]} for r in rows
-        ]
+        stale_ingest_runs = [{"run_id": r[0], "doc_id": r[1], "started_at": r[2]} for r in rows]
     except Exception:
         stale_ingest_runs = []
 
     # FAILED runs not yet rolled back
     try:
         rows = conn.execute(
-            "SELECT run_id, doc_id, started_at, error_message FROM ingest_runs "
-            "WHERE status = 'FAILED'"
+            "SELECT run_id, doc_id, started_at, error_message FROM ingest_runs WHERE status = 'FAILED'"
         ).fetchall()
-        failed_ingest_runs = [
-            {"run_id": r[0], "doc_id": r[1], "started_at": r[2], "error_message": r[3]}
-            for r in rows
-        ]
+        failed_ingest_runs = [{"run_id": r[0], "doc_id": r[1], "started_at": r[2], "error_message": r[3]} for r in rows]
     except Exception:
         failed_ingest_runs = []
 
@@ -329,19 +302,13 @@ def reconcile(
             f"SELECT chunk_id, doc_id, text FROM chunks WHERE chunk_id IN ({placeholders})",
             affected,
         ).fetchall()
-        conn.execute(
-            f"DELETE FROM chunks_fts WHERE chunk_id IN ({placeholders})", affected
-        )
+        conn.execute(f"DELETE FROM chunks_fts WHERE chunk_id IN ({placeholders})", affected)
         for row in rows:
-            conn.execute(
-                "INSERT INTO chunks_fts(chunk_id, doc_id, text) VALUES (?, ?, ?)", row
-            )
+            conn.execute("INSERT INTO chunks_fts(chunk_id, doc_id, text) VALUES (?, ?, ?)", row)
         conn.commit()
         result["fts_repaired"] = True
         result["fts_duplicate_chunk_ids"] = []
-        result["fts_count"] = conn.execute(
-            "SELECT COUNT(*) FROM chunks_fts"
-        ).fetchone()[0]
+        result["fts_count"] = conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0]
         if not quiet:
             sep = "─" * 50
             print(f"  ✓ Removed {len(affected)} FTS5 duplicate chunk_id(s)")
@@ -349,6 +316,7 @@ def reconcile(
 
     if repair_metadata and missing_meta_count > 0:
         from rag_lab.config import EMBEDDING_MODEL as _EMBEDDING_MODEL
+
         # Back-fill embedding_model_name / embedding_model_version for chunks that
         # have a valid embedding_dim and sparse_tokens but no model metadata.
         # Safe without re-embedding: pre-v2 chunks were fully processed with the
@@ -420,8 +388,10 @@ def _print_report(result: dict, docstore_count: int) -> None:
     if result.get("orphaned_documents"):
         print(f"  ⚠ {len(result['orphaned_documents'])} documents with no chunks")
     if result.get("chunks_without_document"):
-        print(f"  ℹ {len(result['chunks_without_document'])} doc_ids in chunks missing from documents table"
-              " — run: python -m rag_lab.maintenance.migrate_to_v3")
+        print(
+            f"  ℹ {len(result['chunks_without_document'])} doc_ids in chunks missing from documents table"
+            " — run: python -m rag_lab.maintenance.migrate_to_v3"
+        )
     if result.get("orphaned_document_tags"):
         print(f"  ⚠ {len(result['orphaned_document_tags'])} document_tags pointing to non-existent documents")
     if result.get("docs_missing_derived_tags"):
@@ -453,7 +423,9 @@ def _print_report(result: dict, docstore_count: int) -> None:
         print(f"  ℹ {missing} chunks not in FTS5 — run: python -m rag_lab.maintenance.migrate_to_v2")
     elif result["fts_count"] > docstore_count and not result.get("fts_duplicate_chunk_ids"):
         extra = result["fts_count"] - docstore_count
-        print(f"  ⚠ FTS5 has {extra} extra row(s) vs DocStore — run: python -m rag_lab.maintenance.reconcile --repair-fts")
+        print(
+            f"  ⚠ FTS5 has {extra} extra row(s) vs DocStore — run: python -m rag_lab.maintenance.reconcile --repair-fts"
+        )
 
     print(f"{sep}\n")
 
@@ -487,25 +459,23 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="Reconcile RAG-Lab stores",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Exit codes:\n"
-            "  0 = consistent\n"
-            "  1 = issues detected\n"
-        ),
+        epilog=("Exit codes:\n  0 = consistent\n  1 = issues detected\n"),
     )
-    parser.add_argument("--fix", action="store_true",
-                        help="Alias for --repair (backward compat)")
-    parser.add_argument("--repair", action="store_true",
-                        help="Remove orphaned entries from ChromaDB")
-    parser.add_argument("--repair-fts", action="store_true",
-                        help="Remove FTS5 duplicate rows (chunk_ids with >1 row in chunks_fts)")
-    parser.add_argument("--repair-metadata", action="store_true",
-                        help="Back-fill NULL embedding_model_name/version for pre-v2 chunks "
-                             "(safe: does not re-embed; only annotates existing embeddings)")
-    parser.add_argument("--check", action="store_true",
-                        help="CI mode: exit 0 if consistent, 1 if issues (default behaviour)")
-    parser.add_argument("--report-json", metavar="PATH", default=None,
-                        help="Save JSON report to this path")
+    parser.add_argument("--fix", action="store_true", help="Alias for --repair (backward compat)")
+    parser.add_argument("--repair", action="store_true", help="Remove orphaned entries from ChromaDB")
+    parser.add_argument(
+        "--repair-fts", action="store_true", help="Remove FTS5 duplicate rows (chunk_ids with >1 row in chunks_fts)"
+    )
+    parser.add_argument(
+        "--repair-metadata",
+        action="store_true",
+        help="Back-fill NULL embedding_model_name/version for pre-v2 chunks "
+        "(safe: does not re-embed; only annotates existing embeddings)",
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="CI mode: exit 0 if consistent, 1 if issues (default behaviour)"
+    )
+    parser.add_argument("--report-json", metavar="PATH", default=None, help="Save JSON report to this path")
     args = parser.parse_args(argv)
 
     result = reconcile(

@@ -100,7 +100,7 @@ class TestWeightedRRF:
         rank_large_low = next(i for i, r in enumerate(result_low) if r["id"] == "large_0")
 
         assert rank_large_high < rank_small_high  # high sparse_w: large_0 beats small_0
-        assert rank_small_low < rank_large_low    # low sparse_w: small_0 beats large_0
+        assert rank_small_low < rank_large_low  # low sparse_w: small_0 beats large_0
 
     def test_lower_rrf_k_is_more_discriminative(self):
         # With k=0, rank differences are magnified; score spread should be larger

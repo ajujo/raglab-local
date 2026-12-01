@@ -12,23 +12,43 @@ def populated_db(tmp_path):
     db_path = tmp_path / "test.sqlite"
     ds = DocStore(db_path=db_path)
     ds.initialize()
-    ds.add([
-        {
-            "chunk_id": "c1", "doc_id": "doc_a", "text": "SDMX is a standard for data exchange.",
-            "heading_path": "Intro", "tipo": "texto", "posicion_relativa": 0.1,
-            "n_tokens": 10, "line_start": 1, "line_end": 5,
-        },
-        {
-            "chunk_id": "c2", "doc_id": "doc_a", "text": "Metadata structure definitions in SDMX.",
-            "heading_path": "Metadata", "tipo": "texto", "posicion_relativa": 0.3,
-            "n_tokens": 8, "line_start": 6, "line_end": 10,
-        },
-        {
-            "chunk_id": "c3", "doc_id": "doc_b", "text": "The glossary defines key terms.",
-            "heading_path": "Glossary", "tipo": "texto", "posicion_relativa": 0.5,
-            "n_tokens": 7, "line_start": 1, "line_end": 3,
-        },
-    ])
+    ds.add(
+        [
+            {
+                "chunk_id": "c1",
+                "doc_id": "doc_a",
+                "text": "SDMX is a standard for data exchange.",
+                "heading_path": "Intro",
+                "tipo": "texto",
+                "posicion_relativa": 0.1,
+                "n_tokens": 10,
+                "line_start": 1,
+                "line_end": 5,
+            },
+            {
+                "chunk_id": "c2",
+                "doc_id": "doc_a",
+                "text": "Metadata structure definitions in SDMX.",
+                "heading_path": "Metadata",
+                "tipo": "texto",
+                "posicion_relativa": 0.3,
+                "n_tokens": 8,
+                "line_start": 6,
+                "line_end": 10,
+            },
+            {
+                "chunk_id": "c3",
+                "doc_id": "doc_b",
+                "text": "The glossary defines key terms.",
+                "heading_path": "Glossary",
+                "tipo": "texto",
+                "posicion_relativa": 0.5,
+                "n_tokens": 7,
+                "line_start": 1,
+                "line_end": 3,
+            },
+        ]
+    )
     ds.close()
     return db_path
 
@@ -76,9 +96,7 @@ class TestFTSStoreQuery:
         assert escaped
         # Every token must be wrapped in double quotes
         for token in escaped.split():
-            assert token.startswith('"') and token.endswith('"'), (
-                f"Token not quoted: {token}"
-            )
+            assert token.startswith('"') and token.endswith('"'), f"Token not quoted: {token}"
 
     def test_result_has_id_and_score_keys(self, populated_db):
         fts = FTSStore(db_path=populated_db)

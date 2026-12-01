@@ -101,15 +101,15 @@ def build_ragas_dataset(rows: list[dict], answer_field: str = "answer_for_eval")
 
     data = {
         "question": [r["question"] for r in rows],
-        "answer":   answers,
+        "answer": answers,
         "contexts": [r["contexts"] for r in rows],
     }
     return Dataset.from_dict(data)
 
 
 METRIC_MAP = {
-    "faithfulness":      lambda: __import__("ragas.metrics", fromlist=["faithfulness"]).faithfulness,
-    "answer_relevancy":  lambda: __import__("ragas.metrics", fromlist=["answer_relevancy"]).answer_relevancy,
+    "faithfulness": lambda: __import__("ragas.metrics", fromlist=["faithfulness"]).faithfulness,
+    "answer_relevancy": lambda: __import__("ragas.metrics", fromlist=["answer_relevancy"]).answer_relevancy,
 }
 
 
@@ -159,7 +159,7 @@ def main() -> None:
     if not ok_rows:
         sys.exit("ERROR: No valid rows in input (all have errors).")
 
-    print(f"Loaded {len(rows)} rows ({len(ok_rows)} valid, {len(rows)-len(ok_rows)} errors skipped)")
+    print(f"Loaded {len(rows)} rows ({len(ok_rows)} valid, {len(rows) - len(ok_rows)} errors skipped)")
 
     # Parse requested metrics
     metric_names = [m.strip() for m in args.metrics.split(",")]
@@ -196,6 +196,7 @@ def main() -> None:
         if yaml_path.exists():
             try:
                 from rag_lab.evaluation.ragas_applicability import load_applicability_map
+
                 applicability_map = load_applicability_map(yaml_path)
                 n_not_applicable = sum(1 for e in applicability_map.values() if not e.applicable)
                 print(f"Applicability map: {len(applicability_map)} queries, {n_not_applicable} not applicable")
@@ -220,6 +221,7 @@ def main() -> None:
 
     # Extract per-query scores via result.to_pandas()
     import pandas as pd
+
     df = result.to_pandas()
 
     per_query: list[dict] = []
@@ -243,12 +245,16 @@ def main() -> None:
             build_applicability_report,
             compute_no_answer_correctness,
         )
+
         applicability_report = build_applicability_report(per_query, applicability_map, metric_names)
         # no_answer_correctness uses the original ok_rows (need trust_score + answer)
         ok_rows_by_id = {r.get("query_id", f"row_{i}"): r for i, r in enumerate(ok_rows)}
         rows_with_answers = [
-            {**pq, "answer": ok_rows_by_id.get(pq["query_id"], {}).get("answer", ""),
-             "trust_score": ok_rows_by_id.get(pq["query_id"], {}).get("trust_score")}
+            {
+                **pq,
+                "answer": ok_rows_by_id.get(pq["query_id"], {}).get("answer", ""),
+                "trust_score": ok_rows_by_id.get(pq["query_id"], {}).get("trust_score"),
+            }
             for pq in per_query
         ]
         no_answer_report = compute_no_answer_correctness(rows_with_answers, applicability_map)
@@ -316,7 +322,6 @@ def main() -> None:
         print("=" * 60)
     elif no_answer_report is not None:
         print("\n  no_answer_correctness: no negative queries in this input (run --suite negative to evaluate)")
-
 
     # ── JSON output ─────────────────────────────────────────────────────────
     if args.output:

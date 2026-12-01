@@ -21,9 +21,7 @@ class EvalSample:
     @classmethod
     def from_yaml_entry(cls, entry: dict) -> "EvalSample":
         doc_relevance: dict[str, int] = entry.get("doc_relevance") or {}
-        expected_doc_ids = [
-            doc_id for doc_id, grade in doc_relevance.items() if grade >= 2
-        ]
+        expected_doc_ids = [doc_id for doc_id, grade in doc_relevance.items() if grade >= 2]
         return cls(
             query_id=entry["id"],
             question=entry.get("text", entry.get("query", "")),

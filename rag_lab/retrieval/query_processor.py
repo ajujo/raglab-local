@@ -73,13 +73,15 @@ def process_query(
     if use_hyde:
         hypothetical = _generate_hypothetical_answer(query)
         if hypothetical and hypothetical != query:
-            queries.append({
-                "text": hypothetical,
-                "type": "hyde",
-                "use_for_dense": HYDE_USE_FOR_DENSE,
-                "use_for_bm25": HYDE_USE_FOR_BM25,
-                "use_for_sparse": HYDE_USE_FOR_SPARSE,
-            })
+            queries.append(
+                {
+                    "text": hypothetical,
+                    "type": "hyde",
+                    "use_for_dense": HYDE_USE_FOR_DENSE,
+                    "use_for_bm25": HYDE_USE_FOR_BM25,
+                    "use_for_sparse": HYDE_USE_FOR_SPARSE,
+                }
+            )
 
     # Step 3: Query expansion variants (disabled by default — see A/B results in v1.11)
     if QUERY_VARIANT_STOPWORD_ENABLED:
@@ -144,8 +146,9 @@ def _generate_hypothetical_answer(query: str) -> str:
         if hypothetical:
             n_tokens = _count_tokens(hypothetical)
             logger.info(
-                "HyDE: hypothesis generated (%d tokens) for query: \"%s...\"",
-                n_tokens, query[:60],
+                'HyDE: hypothesis generated (%d tokens) for query: "%s..."',
+                n_tokens,
+                query[:60],
             )
             return hypothetical
         else:
@@ -157,19 +160,75 @@ def _generate_hypothetical_answer(query: str) -> str:
         return query
 
 
-_STOP_WORDS = frozenset({
-    # English
-    "what", "is", "the", "of", "in", "on", "about", "how", "which",
-    "are", "was", "were", "do", "does", "did", "a", "an", "and", "or",
-    "to", "for", "with", "by", "from", "at", "that", "this", "it",
-    # Spanish
-    "qué", "cuál", "cuáles", "cómo", "dónde", "cuando", "cuándo",
-    "quién", "quiénes", "por", "para", "una", "uno", "un", "los",
-    "las", "del", "con", "que", "se", "en", "el", "la", "es", "son",
-    "de", "al", "como", "este", "esta", "estos", "estas",
-    # Punctuation-like
-    "¿", "?",
-})
+_STOP_WORDS = frozenset(
+    {
+        # English
+        "what",
+        "is",
+        "the",
+        "of",
+        "in",
+        "on",
+        "about",
+        "how",
+        "which",
+        "are",
+        "was",
+        "were",
+        "do",
+        "does",
+        "did",
+        "a",
+        "an",
+        "and",
+        "or",
+        "to",
+        "for",
+        "with",
+        "by",
+        "from",
+        "at",
+        "that",
+        "this",
+        "it",
+        # Spanish
+        "qué",
+        "cuál",
+        "cuáles",
+        "cómo",
+        "dónde",
+        "cuando",
+        "cuándo",
+        "quién",
+        "quiénes",
+        "por",
+        "para",
+        "una",
+        "uno",
+        "un",
+        "los",
+        "las",
+        "del",
+        "con",
+        "que",
+        "se",
+        "en",
+        "el",
+        "la",
+        "es",
+        "son",
+        "de",
+        "al",
+        "como",
+        "este",
+        "esta",
+        "estos",
+        "estas",
+        # Punctuation-like
+        "¿",
+        "?",
+    }
+)
 
 
 def _filtered_terms(query: str) -> list[str]:
@@ -199,7 +258,7 @@ def _generate_last_terms_variant(query: str) -> str:
     filtered = _filtered_terms(query)
     if not filtered:
         return query
-    return " ".join(filtered[max(0, len(filtered) - 5):])
+    return " ".join(filtered[max(0, len(filtered) - 5) :])
 
 
 def _generate_query_variant(query: str, variant_idx: int) -> str:

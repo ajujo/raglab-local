@@ -26,12 +26,15 @@ console = Console()
 def eval_run(
     suite: str = typer.Option(EVAL_DEFAULT_SUITE, "--suite", help="Query suite to evaluate."),
     output: str = typer.Option(
-        None, "--output", "-o",
+        None,
+        "--output",
+        "-o",
         help="Output JSONL path. Defaults to data/eval_runs/<suite>_<timestamp>.jsonl",
     ),
     limit: int = typer.Option(None, "--limit", "-n", help="Evaluate only the first N queries."),
     queries: str = typer.Option(
-        None, "--queries",
+        None,
+        "--queries",
         help="Comma-separated query IDs to evaluate (e.g. q001,q002).",
     ),
     no_cache: bool = typer.Option(True, "--no-cache/--cache", help="Bypass query cache (default: on)."),
@@ -95,9 +98,7 @@ def eval_run(
     with open(out_path, encoding="utf-8") as fh:
         lines = [json.loads(line) for line in fh if line.strip()]
     n_errors = sum(1 for item in lines if item.get("error"))
-    avg_score = (
-        sum(item["trust_score"] for item in lines if not item.get("error")) / max(1, len(lines) - n_errors)
-    )
+    avg_score = sum(item["trust_score"] for item in lines if not item.get("error")) / max(1, len(lines) - n_errors)
     avg_latency = sum(item["latency_ms"] for item in lines) // max(1, len(lines))
 
     console.print(f"\n[bold green]Done.[/bold green] {len(lines)} results written.")
@@ -137,7 +138,7 @@ def eval_list(
                 lines = [json.loads(line) for line in fh if line.strip()]
             n_errs = sum(1 for item in lines if item.get("error"))
             scores = [item["trust_score"] for item in lines if not item.get("error")]
-            avg_s = f"{sum(scores)/len(scores):.3f}" if scores else "—"
+            avg_s = f"{sum(scores) / len(scores):.3f}" if scores else "—"
         except Exception:
             lines, n_errs, avg_s = [], "?", "?"
 

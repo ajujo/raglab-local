@@ -56,27 +56,29 @@ class _CliHarness:
     def _search(self, *args, query_dense=None, **kwargs):
         self.counts["search"] += 1
         mode = query_dense[0]
-        return [{
-            "chunk_id": f"{mode}-search",
-            "text": "context",
-            "doc_id": "doc",
-            "heading_path": "Section",
-            "line_start": 1,
-            "line_end": 2,
-        }]
+        return [
+            {
+                "chunk_id": f"{mode}-search",
+                "text": "context",
+                "doc_id": "doc",
+                "heading_path": "Section",
+                "line_start": 1,
+                "line_end": 2,
+            }
+        ]
 
     def _rerank(self, question, chunks, **kwargs):
         self.counts["rerank"] += 1
-        return [
-            dict(c, chunk_id=c["chunk_id"] + "-reranked", rerank_score=0.9)
-            for c in chunks
-        ]
+        return [dict(c, chunk_id=c["chunk_id"] + "-reranked", rerank_score=0.9) for c in chunks]
 
     def _plan(self, question, chunks):
         self.observed.append([c["chunk_id"] for c in chunks])
         return SimpleNamespace(
-            used_chunks=chunks, system="", user="",
-            prompt_tokens=1, output_tokens=10,
+            used_chunks=chunks,
+            system="",
+            user="",
+            prompt_tokens=1,
+            output_tokens=10,
         )
 
     def __enter__(self):
@@ -113,8 +115,7 @@ class _CliHarness:
         before = dict(self.counts)
         result = CliRunner().invoke(
             cli.app,
-            ["query", QUESTION, "--no-feedback", "--cpu-embedding",
-             "--cpu-reranker", *extra],
+            ["query", QUESTION, "--no-feedback", "--cpu-embedding", "--cpu-reranker", *extra],
         )
         assert result.exit_code == 0, (result.output, result.exception)
         delta = {k: self.counts[k] - before[k] for k in self.counts}
@@ -125,6 +126,7 @@ class _CliHarness:
 # ---------------------------------------------------------------------------
 # CLI modes
 # ---------------------------------------------------------------------------
+
 
 def test_cli_cache_separates_fast_hyde_rewrite(tmp_path):
     with _CliHarness(tmp_path) as env:
@@ -168,8 +170,10 @@ def test_cli_cache_separates_fast_hyde_rewrite(tmp_path):
 
 def test_no_cache_skips_cache_reads_and_writes(tmp_path):
     with _CliHarness(tmp_path) as env:
-        with patch.object(env.cache, "get", wraps=env.cache.get) as get_spy, \
-             patch.object(env.cache, "set", wraps=env.cache.set) as set_spy:
+        with (
+            patch.object(env.cache, "get", wraps=env.cache.get) as get_spy,
+            patch.object(env.cache, "set", wraps=env.cache.set) as set_spy,
+        ):
             _, delta, hit, ids = env.run(["--no-cache"])
         assert hit is False
         assert delta["search"] > 0
@@ -180,12 +184,15 @@ def test_no_cache_skips_cache_reads_and_writes(tmp_path):
 
 def test_fingerprint_error_bypasses_cache(tmp_path):
     with _CliHarness(tmp_path) as env:
-        with patch.object(env.cache, "get", wraps=env.cache.get) as get_spy, \
-             patch.object(env.cache, "set", wraps=env.cache.set) as set_spy, \
-             patch.object(
-                 qc, "get_corpus_fingerprint",
-                 side_effect=RuntimeError("state unreadable"),
-             ):
+        with (
+            patch.object(env.cache, "get", wraps=env.cache.get) as get_spy,
+            patch.object(env.cache, "set", wraps=env.cache.set) as set_spy,
+            patch.object(
+                qc,
+                "get_corpus_fingerprint",
+                side_effect=RuntimeError("state unreadable"),
+            ),
+        ):
             result, delta, hit, ids = env.run([])
 
         # The query still answers/executes retrieval; it never serves a frozen hit.
@@ -201,8 +208,10 @@ def test_fingerprint_error_bypasses_cache(tmp_path):
 # Effective expansion / reranking / identity
 # ---------------------------------------------------------------------------
 
+
 def test_cache_separates_expansion_and_reranking():
     import importlib
+
     hs = importlib.import_module("rag_lab.retrieval.hybrid_search")
     qp = importlib.import_module("rag_lab.retrieval.query_processor")
     rr = importlib.import_module("rag_lab.retrieval.reranker")
@@ -223,8 +232,7 @@ def test_cache_separates_expansion_and_reranking():
         assert make_cache_key("q") != base
 
     # Explicit effective request parameters.
-    assert make_cache_key("q", fast=False, reranking=True) != \
-        make_cache_key("q", fast=True, reranking=False)
+    assert make_cache_key("q", fast=False, reranking=True) != make_cache_key("q", fast=True, reranking=False)
     assert make_cache_key("q", hyde_enabled=True) != make_cache_key("q", hyde_enabled=False)
     assert make_cache_key("q", rewrite=True) != make_cache_key("q", rewrite=False)
     assert make_cache_key("q", filters=None) != make_cache_key("q", filters={})
@@ -232,12 +240,11 @@ def test_cache_separates_expansion_and_reranking():
     assert make_cache_key("q", mmr_lambda=0.5) != make_cache_key("q", mmr_lambda=0.8)
 
     # Model identities are signed without loading weights.
-    assert make_cache_key("q", embedding_model_version="2024-09") != \
-        make_cache_key("q", embedding_model_version="2025-01")
-    assert make_cache_key("q", embedding_model="model-a") != \
-        make_cache_key("q", embedding_model="model-b")
-    assert make_cache_key("q", reranker_model="reranker-a") != \
-        make_cache_key("q", reranker_model="reranker-b")
+    assert make_cache_key("q", embedding_model_version="2024-09") != make_cache_key(
+        "q", embedding_model_version="2025-01"
+    )
+    assert make_cache_key("q", embedding_model="model-a") != make_cache_key("q", embedding_model="model-b")
+    assert make_cache_key("q", reranker_model="reranker-a") != make_cache_key("q", reranker_model="reranker-b")
 
     # Same effective request remains stable.
     assert make_cache_key("q") == base
@@ -251,6 +258,7 @@ def test_missing_effective_axes():
     entry would mean, so each must change the key on its own.
     """
     import importlib
+
     qp = importlib.import_module("rag_lab.retrieval.query_processor")
     lc = importlib.import_module("rag_lab.generation.llm_client")
     enc = importlib.import_module("rag_lab.embedding.encoder")
@@ -296,6 +304,7 @@ def test_hyde_budget_change_must_miss(tmp_path):
     budget. 300 -> 77 must be a miss; an identical request is still a hit.
     """
     import importlib
+
     qp = importlib.import_module("rag_lab.retrieval.query_processor")
 
     def real_process(question, use_hyde=False, use_rewriting=False):
@@ -305,9 +314,11 @@ def test_hyde_budget_change_must_miss(tmp_path):
         return f"generated-{kwargs.get('max_tokens')}-{kwargs.get('temperature')}"
 
     with _CliHarness(tmp_path) as env:
-        with patch.object(qe, "process_query", side_effect=real_process), \
-             patch.object(qp, "generate_response", side_effect=fake_llm), \
-             patch.object(qp, "_count_tokens", return_value=10):
+        with (
+            patch.object(qe, "process_query", side_effect=real_process),
+            patch.object(qp, "generate_response", side_effect=fake_llm),
+            patch.object(qp, "_count_tokens", return_value=10),
+        ):
             _, delta, hit, ids = env.run(["--hyde"])
             assert hit is False and delta["search"] > 0
             assert any("generated-300" in i for i in ids), ids
@@ -334,6 +345,7 @@ def test_window_change_must_miss_with_real_client_budget(tmp_path):
     no servir la expansión antigua.
     """
     import importlib
+
     qp = importlib.import_module("rag_lab.retrieval.query_processor")
     lc = importlib.import_module("rag_lab.generation.llm_client")
 
@@ -354,19 +366,19 @@ def test_window_change_must_miss_with_real_client_budget(tmp_path):
             usage=None,
         )
 
-    client = SimpleNamespace(
-        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
-    )
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
 
     def real_process(question, use_hyde=False, use_rewriting=False):
         return qp.process_query(question, use_hyde=use_hyde, use_rewriting=use_rewriting)
 
-    with _CliHarness(tmp_path) as env, \
-         patch.object(qe, "process_query", side_effect=real_process), \
-         patch.object(qp, "generate_response", lc.generate_response), \
-         patch.object(lc, "_get_client", return_value=client), \
-         patch.object(lc, "estimate_prompt_tokens", return_value=3350), \
-         patch.object(qp, "_count_tokens", return_value=10):
+    with (
+        _CliHarness(tmp_path) as env,
+        patch.object(qe, "process_query", side_effect=real_process),
+        patch.object(qp, "generate_response", lc.generate_response),
+        patch.object(lc, "_get_client", return_value=client),
+        patch.object(lc, "estimate_prompt_tokens", return_value=3350),
+        patch.object(qp, "_count_tokens", return_value=10),
+    ):
         _, delta, hit, ids = env.run(["--hyde"])
         assert hit is False and delta["search"] > 0
         assert any("generated-budget-" in i for i in ids), ids
@@ -392,6 +404,7 @@ def test_window_change_must_miss_with_real_client_budget(tmp_path):
 # Benchmark variants / namespaces
 # ---------------------------------------------------------------------------
 
+
 def _bench_harness(tmp_path: Path, doc_cap: int, mmr_lambda: float):
     ds = DocStore(db_path=tmp_path / "docstore.sqlite")
     ds.initialize()
@@ -402,9 +415,12 @@ def _bench_harness(tmp_path: Path, doc_cap: int, mmr_lambda: float):
         return [dict(chunk_id=name, text=name, doc_id=name)], {"latency_ms": 1.0}
 
     runner = BenchmarkRunner(
-        top_k=10, rrf_k=20,
-        embedding_device="cpu", rerank_device="cpu",
-        doc_cap=doc_cap, mmr_lambda=mmr_lambda,
+        top_k=10,
+        rrf_k=20,
+        embedding_device="cpu",
+        rerank_device="cpu",
+        doc_cap=doc_cap,
+        mmr_lambda=mmr_lambda,
     )
     runner._stores_initialized = True
     runner.doc_store = ds
@@ -418,19 +434,26 @@ def _bench_harness(tmp_path: Path, doc_cap: int, mmr_lambda: float):
 @pytest.mark.parametrize("doc_cap,mmr_lambda", [(3, 0.6), (5, 0.8)])
 def test_benchmark_cache_separates_variants_and_cli(tmp_path, doc_cap, mmr_lambda):
     runner, ds, calls, fake_variant = _bench_harness(tmp_path, doc_cap, mmr_lambda)
-    queries = [{
-        "id": "q1",
-        "text": "What is SDMX?",
-        "doc_relevance": {"dense": 1, "full": 1},
-    }]
+    queries = [
+        {
+            "id": "q1",
+            "text": "What is SDMX?",
+            "doc_relevance": {"dense": 1, "full": 1},
+        }
+    ]
     cache_path = tmp_path / f"cache-{doc_cap}-{mmr_lambda}.sqlite"
 
     def run(runner_obj, variants, path):
         calls.clear()
-        with patch.object(cfg, "QUERY_CACHE_PATH", path), \
-             patch("rag_lab.benchmark.runner.run_variant", side_effect=fake_variant):
+        with (
+            patch.object(cfg, "QUERY_CACHE_PATH", path),
+            patch("rag_lab.benchmark.runner.run_variant", side_effect=fake_variant),
+        ):
             return runner_obj.run(
-                queries, variants=variants, warmup=False, use_cache=True,
+                queries,
+                variants=variants,
+                warmup=False,
+                use_cache=True,
             )
 
     # dense then full: full must execute, not inherit dense's entry.
@@ -457,17 +480,22 @@ def test_benchmark_cache_separates_variants_and_cli(tmp_path, doc_cap, mmr_lambd
 
     # A different effective doc_cap/lambda cannot reuse the old entries.
     runner2, ds2, calls2, fake_variant2 = _bench_harness(
-        tmp_path, doc_cap + 1, mmr_lambda + 0.1,
+        tmp_path,
+        doc_cap + 1,
+        mmr_lambda + 0.1,
     )
-    with patch.object(cfg, "QUERY_CACHE_PATH", reverse_path), \
-         patch("rag_lab.benchmark.runner.run_variant", side_effect=fake_variant2):
+    with (
+        patch.object(cfg, "QUERY_CACHE_PATH", reverse_path),
+        patch("rag_lab.benchmark.runner.run_variant", side_effect=fake_variant2),
+    ):
         runner2.run(queries, variants=["dense", "full"], warmup=False, use_cache=True)
     assert calls2 == ["dense", "full"]
     ds2.close()
 
     # CLI and benchmark never share a namespace even for the same variant/query.
-    assert make_cache_key("q", namespace="cli", variant="full") != \
-        make_cache_key("q", namespace="benchmark", variant="full")
+    assert make_cache_key("q", namespace="cli", variant="full") != make_cache_key(
+        "q", namespace="benchmark", variant="full"
+    )
     ds.close()
 
 
@@ -475,13 +503,12 @@ def test_benchmark_cache_separates_variants_and_cli(tmp_path, doc_cap, mmr_lambd
 # Corpus publication / fingerprint failure
 # ---------------------------------------------------------------------------
 
+
 def test_same_count_committed_run_invalidates_cache(tmp_path):
     db_path = tmp_path / "docstore.sqlite"
     ds = DocStore(db_path=db_path)
     ds.initialize()
-    ds._conn.execute(
-        "INSERT INTO chunks (chunk_id, doc_id, text) VALUES ('c1', 'd1', 'old')"
-    )
+    ds._conn.execute("INSERT INTO chunks (chunk_id, doc_id, text) VALUES ('c1', 'd1', 'old')")
     ds._conn.execute(
         "INSERT INTO ingest_runs (run_id, doc_id, started_at, status) "
         "VALUES ('ffffffffffff', 'd1', '2026-01-01T00:00:00', 'COMMITTED')"

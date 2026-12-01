@@ -117,10 +117,8 @@ def _make_mock_vs():
         # Mirror VectorStore.get_by_doc_id: filter by the ``doc_id`` metadata.
         # Returning every stored vector would fake orphan vectors for every
         # document, which the ownership contract correctly rejects.
-        pairs = [(cid, text) for cid, (did, text) in vs._docs.items()
-                 if did == str(doc_id)]
-        return {"ids": [p[0] for p in pairs], "embeddings": None,
-                "documents": [p[1] for p in pairs], "metadatas": []}
+        pairs = [(cid, text) for cid, (did, text) in vs._docs.items() if did == str(doc_id)]
+        return {"ids": [p[0] for p in pairs], "embeddings": None, "documents": [p[1] for p in pairs], "metadatas": []}
 
     vs.add.side_effect = _add
     vs.delete_by_doc_id.side_effect = _delete
@@ -145,9 +143,11 @@ _patch_manifest = patch("rag_lab.ingest.manifest.create_manifest")
 # _collect_paths
 # ---------------------------------------------------------------------------
 
+
 class TestCollectPaths:
     def test_none_returns_config_sources(self):
         from rag_lab.config import SOURCES
+
         result = _collect_paths(None)
         assert result == list(SOURCES)
 
@@ -180,6 +180,7 @@ class TestCollectPaths:
 # _manifest_has_hash
 # ---------------------------------------------------------------------------
 
+
 class TestManifestHasHash:
     def test_returns_false_when_manifest_absent(self, tmp_path):
         p = tmp_path / "doc.md"
@@ -189,18 +190,14 @@ class TestManifestHasHash:
 
     def test_returns_true_for_matching_entry(self, tmp_path):
         manifest = tmp_path / "ingested.jsonl"
-        manifest.write_text(
-            json.dumps({"doc_id": "doc", "hash": "aabbcc"}) + "\n"
-        )
+        manifest.write_text(json.dumps({"doc_id": "doc", "hash": "aabbcc"}) + "\n")
         p = tmp_path / "doc.md"
         with patch("rag_lab.config.DATA_DIR", tmp_path):
             assert _manifest_has_hash(p, "aabbcc") is True
 
     def test_returns_false_for_different_hash(self, tmp_path):
         manifest = tmp_path / "ingested.jsonl"
-        manifest.write_text(
-            json.dumps({"doc_id": "doc", "hash": "aabbcc"}) + "\n"
-        )
+        manifest.write_text(json.dumps({"doc_id": "doc", "hash": "aabbcc"}) + "\n")
         p = tmp_path / "doc.md"
         with patch("rag_lab.config.DATA_DIR", tmp_path):
             assert _manifest_has_hash(p, "xxyyzz") is False
@@ -216,6 +213,7 @@ class TestManifestHasHash:
 # ---------------------------------------------------------------------------
 # _prepare_no_db
 # ---------------------------------------------------------------------------
+
 
 class TestPrepareNoDb:
     def test_valid_markdown_returns_ok_result(self, tmp_path):
@@ -270,6 +268,7 @@ class TestPrepareNoDb:
 # _run_batch_ingest: happy path
 # ---------------------------------------------------------------------------
 
+
 class TestBatchIngestHappyPath:
     @_patch_manifest
     @_patch_encode
@@ -277,8 +276,12 @@ class TestBatchIngestHappyPath:
         p = _make_md(tmp_path, "alpha")
         vs = _make_mock_vs()
         summary = _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         assert summary["committed"] == 1
         assert summary["skipped"] == 0
@@ -295,8 +298,12 @@ class TestBatchIngestHappyPath:
         vs = _make_mock_vs()
 
         summary = _run_batch_ingest(
-            paths=paths, doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=paths,
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         assert summary["committed"] == 3
         assert summary["skipped"] == 0
@@ -308,8 +315,12 @@ class TestBatchIngestHappyPath:
         p = _make_md(tmp_path, "stored_doc")
         vs = _make_mock_vs()
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         assert ds.count_chunks("stored_doc") > 0
 
@@ -319,8 +330,12 @@ class TestBatchIngestHappyPath:
         p = _make_md(tmp_path, "row_doc")
         vs = _make_mock_vs()
         summary = _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         batch_id = summary["batch_id"]
         idc = IngestDocumentStore(ds._conn)
@@ -335,8 +350,12 @@ class TestBatchIngestHappyPath:
         p = _make_md(tmp_path, "batch_doc")
         vs = _make_mock_vs()
         summary = _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         bs = IngestBatchStore(ds._conn)
         batch = bs.get(summary["batch_id"])
@@ -348,6 +367,7 @@ class TestBatchIngestHappyPath:
 # SKIPPED detection
 # ---------------------------------------------------------------------------
 
+
 class TestSkippedDetection:
     @_patch_manifest
     @_patch_encode
@@ -357,8 +377,12 @@ class TestSkippedDetection:
 
         # First ingest
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         chunks_after_first = ds.count_chunks("skip_doc")
 
@@ -366,8 +390,12 @@ class TestSkippedDetection:
         # persistent store (P0-C verifies SQL/FTS/Chroma coherence).
         added_before = len(vs._added_ids)
         summary2 = _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         assert summary2["skipped"] == 1
         assert summary2["committed"] == 0
@@ -381,13 +409,21 @@ class TestSkippedDetection:
         p = _make_md(tmp_path, "force_doc")
         vs1 = _make_mock_vs()
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs1,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs1,
+            force=False,
+            device="cpu",
+            strict=False,
         )
 
         summary2 = _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs1,
-            force=True, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs1,
+            force=True,
+            device="cpu",
+            strict=False,
         )
         assert summary2["committed"] == 1
         assert summary2["skipped"] == 0
@@ -398,24 +434,30 @@ class TestSkippedDetection:
         p = _make_md(tmp_path, "mod_doc", content=_VALID_MD_A)
         vs1 = _make_mock_vs()
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs1,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs1,
+            force=False,
+            device="cpu",
+            strict=False,
         )
 
         # Modify the file — content hash changes
         p.write_text(_VALID_MD_A + "\n\n## Section Three\n\nNew content added here.", encoding="utf-8")
         summary2 = _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs1,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs1,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         assert summary2["committed"] == 1
         assert summary2["skipped"] == 0
 
     @patch("rag_lab.cli_ingest._manifest_has_hash", return_value=True)
     @_patch_encode
-    def test_manifest_alone_does_not_skip(
-        self, mock_enc, mock_manifest_hash, ds, tmp_path, monkeypatch
-    ):
+    def test_manifest_alone_does_not_skip(self, mock_enc, mock_manifest_hash, ds, tmp_path, monkeypatch):
         """P0-C: the advisory manifest alone never authorizes a skip.
 
         Without persisted confirmed evidence the document is created.  This is
@@ -426,8 +468,12 @@ class TestSkippedDetection:
         p = _make_md(tmp_path, "manifest_doc")
         vs = _make_mock_vs()
         summary = _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         assert summary["committed"] == 1
         assert summary["skipped"] == 0
@@ -436,6 +482,7 @@ class TestSkippedDetection:
 # ---------------------------------------------------------------------------
 # Validation failure
 # ---------------------------------------------------------------------------
+
 
 class TestValidationFailure:
     @_patch_encode
@@ -447,13 +494,22 @@ class TestValidationFailure:
         vs = _make_mock_vs()
         with patch("rag_lab.ingest.preparation.prepare_document") as mock_prep:
             from rag_lab.cli_ingest import _PrepResult
+
             mock_prep.return_value = _PrepResult(
-                source_path=p, doc_id="bad_doc", content_hash="abc",
-                validation_summary="1 ERROR", ok=False, error="validation failed: 1 ERROR",
+                source_path=p,
+                doc_id="bad_doc",
+                content_hash="abc",
+                validation_summary="1 ERROR",
+                ok=False,
+                error="validation failed: 1 ERROR",
             )
             summary = _run_batch_ingest(
-                paths=[p], doc_store=ds, vector_store=vs,
-                force=False, device="cpu", strict=False,
+                paths=[p],
+                doc_store=ds,
+                vector_store=vs,
+                force=False,
+                device="cpu",
+                strict=False,
             )
 
         assert summary["failed"] == 1
@@ -470,14 +526,22 @@ class TestValidationFailure:
 
         with patch("rag_lab.ingest.preparation.prepare_document") as mock_prep:
             from rag_lab.cli_ingest import _PrepResult
+
             mock_prep.return_value = _PrepResult(
-                source_path=p, doc_id="bad2", content_hash="",
-                ok=False, error="validation failed",
+                source_path=p,
+                doc_id="bad2",
+                content_hash="",
+                ok=False,
+                error="validation failed",
             )
             with patch("rag_lab.ingest.transaction.IngestTransaction.__enter__") as mock_enter:
                 _run_batch_ingest(
-                    paths=[p], doc_store=ds, vector_store=vs,
-                    force=False, device="cpu", strict=False,
+                    paths=[p],
+                    doc_store=ds,
+                    vector_store=vs,
+                    force=False,
+                    device="cpu",
+                    strict=False,
                 )
                 mock_enter.assert_not_called()
 
@@ -485,6 +549,7 @@ class TestValidationFailure:
 # ---------------------------------------------------------------------------
 # Write failure → rollback
 # ---------------------------------------------------------------------------
+
 
 class TestWriteFailureRollback:
     @_patch_manifest
@@ -501,8 +566,12 @@ class TestWriteFailureRollback:
             mock_vs_cls.return_value = inner_vs
 
             summary = _run_batch_ingest(
-                paths=[p], doc_store=ds, vector_store=vs,
-                force=False, device="cpu", strict=False,
+                paths=[p],
+                doc_store=ds,
+                vector_store=vs,
+                force=False,
+                device="cpu",
+                strict=False,
             )
 
         assert summary["failed"] == 1
@@ -532,8 +601,12 @@ class TestWriteFailureRollback:
             mock_vs_cls.return_value = inner_vs
 
             summary = _run_batch_ingest(
-                paths=[p_ok, p_bad], doc_store=ds, vector_store=vs,
-                force=False, device="cpu", strict=False,
+                paths=[p_ok, p_bad],
+                doc_store=ds,
+                vector_store=vs,
+                force=False,
+                device="cpu",
+                strict=False,
             )
 
         bs = IngestBatchStore(ds._conn)
@@ -545,12 +618,11 @@ class TestWriteFailureRollback:
 # Doc isolation: failure in doc N does not corrupt doc N-1
 # ---------------------------------------------------------------------------
 
+
 class TestDocIsolation:
     @_patch_manifest
     @_patch_encode
-    def test_doc2_fails_doc1_committed_doc2_clean(
-        self, mock_enc, mock_manifest, ds, tmp_path
-    ):
+    def test_doc2_fails_doc1_committed_doc2_clean(self, mock_enc, mock_manifest, ds, tmp_path):
         p1 = _make_md(tmp_path, "doc_one", content=_VALID_MD_A)
         p2 = _make_md(tmp_path, "doc_two", content=_VALID_MD_B)
         p3 = _make_md(tmp_path, "doc_three", content=_VALID_MD_A + "\n\n## C\n\nContent c.")
@@ -571,8 +643,12 @@ class TestDocIsolation:
             mock_vs_cls.return_value = inner_vs
 
             summary = _run_batch_ingest(
-                paths=[p1, p2, p3], doc_store=ds, vector_store=vs,
-                force=False, device="cpu", strict=False,
+                paths=[p1, p2, p3],
+                doc_store=ds,
+                vector_store=vs,
+                force=False,
+                device="cpu",
+                strict=False,
             )
 
         # doc_one and doc_three committed; doc_two rolled back
@@ -600,19 +676,22 @@ class TestDocIsolation:
             mock_vs_cls.return_value = inner_vs
 
             _run_batch_ingest(
-                paths=[p], doc_store=ds, vector_store=vs,
-                force=False, device="cpu", strict=False,
+                paths=[p],
+                doc_store=ds,
+                vector_store=vs,
+                force=False,
+                device="cpu",
+                strict=False,
             )
 
-        count = ds._conn.execute(
-            "SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", ("fts_fail_doc",)
-        ).fetchone()[0]
+        count = ds._conn.execute("SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", ("fts_fail_doc",)).fetchone()[0]
         assert count == 0
 
 
 # ---------------------------------------------------------------------------
 # Resume
 # ---------------------------------------------------------------------------
+
 
 class TestResume:
     @_patch_manifest
@@ -636,8 +715,12 @@ class TestResume:
 
         vs = _make_mock_vs()
         summary = _run_batch_ingest(
-            paths=[p1, p2], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p1, p2],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
             resume_batch_id=batch_id,
         )
 
@@ -649,9 +732,7 @@ class TestResume:
 
     @_patch_manifest
     @_patch_encode
-    def test_resume_increments_retry_count_for_failed(
-        self, mock_enc, mock_manifest, ds, tmp_path
-    ):
+    def test_resume_increments_retry_count_for_failed(self, mock_enc, mock_manifest, ds, tmp_path):
         p = _make_md(tmp_path, "retry_count_doc")
         bs = IngestBatchStore(ds._conn)
         idc = IngestDocumentStore(ds._conn)
@@ -664,8 +745,12 @@ class TestResume:
 
         vs = _make_mock_vs()
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
             resume_batch_id=batch_id,
         )
 
@@ -681,8 +766,12 @@ class TestResume:
 
         # First full ingest
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs1,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs1,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         chunks_after_first = ds.count_chunks("no_dup_doc")
         assert chunks_after_first > 0
@@ -690,8 +779,12 @@ class TestResume:
         # Second ingest with force=True — same chunk_ids → INSERT OR REPLACE
         vs2 = _make_mock_vs()
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs2,
-            force=True, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs2,
+            force=True,
+            device="cpu",
+            strict=False,
         )
         # Same chunk count — no duplication
         assert ds.count_chunks("no_dup_doc") == chunks_after_first
@@ -701,16 +794,14 @@ class TestResume:
 # Workers > 1
 # ---------------------------------------------------------------------------
 
+
 class TestParallelWorkers:
     @_patch_manifest
     @_patch_encode
-    def test_workers_2_produces_same_result_as_1(
-        self, mock_enc, mock_manifest, tmp_path
-    ):
+    def test_workers_2_produces_same_result_as_1(self, mock_enc, mock_manifest, tmp_path):
         """Multiple workers produce the same committed output as serial mode."""
         paths = [
-            _make_md(tmp_path, f"par_doc_{i}",
-                     content=_VALID_MD_A + f"\n\n## Unique {i}\n\nContent {i}.")
+            _make_md(tmp_path, f"par_doc_{i}", content=_VALID_MD_A + f"\n\n## Unique {i}\n\nContent {i}.")
             for i in range(4)
         ]
 
@@ -719,8 +810,13 @@ class TestParallelWorkers:
         db1.initialize()
         vs1 = _make_mock_vs()
         s1 = _run_batch_ingest(
-            paths=paths, doc_store=db1, vector_store=vs1,
-            force=False, device="cpu", strict=False, workers=1,
+            paths=paths,
+            doc_store=db1,
+            vector_store=vs1,
+            force=False,
+            device="cpu",
+            strict=False,
+            workers=1,
         )
         chunks1 = db1.count()
         db1.close()
@@ -730,8 +826,13 @@ class TestParallelWorkers:
         db2.initialize()
         vs2 = _make_mock_vs()
         s2 = _run_batch_ingest(
-            paths=paths, doc_store=db2, vector_store=vs2,
-            force=False, device="cpu", strict=False, workers=2,
+            paths=paths,
+            doc_store=db2,
+            vector_store=vs2,
+            force=False,
+            device="cpu",
+            strict=False,
+            workers=2,
         )
         chunks2 = db2.count()
         db2.close()
@@ -741,14 +842,10 @@ class TestParallelWorkers:
 
     @_patch_manifest
     @_patch_encode
-    def test_workers_only_main_thread_writes_db(
-        self, mock_enc, mock_manifest, ds, tmp_path
-    ):
+    def test_workers_only_main_thread_writes_db(self, mock_enc, mock_manifest, ds, tmp_path):
         """Verify single-writer guarantee: worker threads must not call ds.add."""
         paths = [
-            _make_md(tmp_path, f"sw_doc_{i}",
-                     content=_VALID_MD_A + f"\n\n## S{i}\n\nContent {i}.")
-            for i in range(3)
+            _make_md(tmp_path, f"sw_doc_{i}", content=_VALID_MD_A + f"\n\n## S{i}\n\nContent {i}.") for i in range(3)
         ]
         write_threads: list = []
         original_add = ds.add
@@ -761,65 +858,80 @@ class TestParallelWorkers:
         vs = _make_mock_vs()
 
         _run_batch_ingest(
-            paths=paths, doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False, workers=2,
+            paths=paths,
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
+            workers=2,
         )
 
         # Every write must have come from the test thread (not an ingest-prep worker)
         for name in write_threads:
-            assert "ingest-prep" not in name, (
-                f"Worker thread {name!r} wrote to DocStore — single-writer violated"
-            )
+            assert "ingest-prep" not in name, f"Worker thread {name!r} wrote to DocStore — single-writer violated"
 
 
 # ---------------------------------------------------------------------------
 # Cache fingerprint
 # ---------------------------------------------------------------------------
 
+
 class TestCacheFingerprint:
     @_patch_manifest
     @_patch_encode
     def test_fingerprint_changes_after_commit(self, mock_enc, mock_manifest, ds, tmp_path):
         from rag_lab.cache.query_cache import get_corpus_fingerprint
+
         fp_before = get_corpus_fingerprint(ds._conn)
         p = _make_md(tmp_path, "fp_doc")
         vs = _make_mock_vs()
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         fp_after = get_corpus_fingerprint(ds._conn)
         assert fp_before != fp_after
 
     @_patch_manifest
     @_patch_encode
-    def test_fingerprint_unchanged_when_all_skipped(
-        self, mock_enc, mock_manifest, ds, tmp_path
-    ):
+    def test_fingerprint_unchanged_when_all_skipped(self, mock_enc, mock_manifest, ds, tmp_path):
         from rag_lab.cache.query_cache import get_corpus_fingerprint
+
         p = _make_md(tmp_path, "fp_skip_doc")
         vs = _make_mock_vs()
         # First ingest
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         fp_after_first = get_corpus_fingerprint(ds._conn)
 
         # Re-ingest same file → SKIPPED
         vs2 = _make_mock_vs()
         _run_batch_ingest(
-            paths=[p], doc_store=ds, vector_store=vs2,
-            force=False, device="cpu", strict=False,
+            paths=[p],
+            doc_store=ds,
+            vector_store=vs2,
+            force=False,
+            device="cpu",
+            strict=False,
         )
         fp_after_second = get_corpus_fingerprint(ds._conn)
         assert fp_after_first == fp_after_second
 
     @_patch_encode
-    def test_fingerprint_unchanged_on_validation_failure(
-        self, mock_enc, ds, tmp_path
-    ):
+    def test_fingerprint_unchanged_on_validation_failure(self, mock_enc, ds, tmp_path):
         from rag_lab.cache.query_cache import get_corpus_fingerprint
+
         p = tmp_path / "fp_fail.md"
         p.write_text("x", encoding="utf-8")
         vs = _make_mock_vs()
@@ -828,13 +940,21 @@ class TestCacheFingerprint:
 
         with patch("rag_lab.ingest.preparation.prepare_document") as mock_prep:
             from rag_lab.cli_ingest import _PrepResult
+
             mock_prep.return_value = _PrepResult(
-                source_path=p, doc_id="fp_fail", content_hash="",
-                ok=False, error="validation failed",
+                source_path=p,
+                doc_id="fp_fail",
+                content_hash="",
+                ok=False,
+                error="validation failed",
             )
             _run_batch_ingest(
-                paths=[p], doc_store=ds, vector_store=vs,
-                force=False, device="cpu", strict=False,
+                paths=[p],
+                doc_store=ds,
+                vector_store=vs,
+                force=False,
+                device="cpu",
+                strict=False,
             )
 
         fp_after = get_corpus_fingerprint(ds._conn)
@@ -844,6 +964,7 @@ class TestCacheFingerprint:
 # ---------------------------------------------------------------------------
 # IngestDocumentStore unit tests
 # ---------------------------------------------------------------------------
+
 
 class TestIngestDocumentStore:
     @pytest.fixture
@@ -921,6 +1042,7 @@ class TestIngestDocumentStore:
 # ---------------------------------------------------------------------------
 # IngestBatchStore unit tests
 # ---------------------------------------------------------------------------
+
 
 class TestIngestBatchStore:
     @pytest.fixture

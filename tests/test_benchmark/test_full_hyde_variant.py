@@ -24,6 +24,7 @@ from rag_lab.generation.llm_client import generate_response
 # Variant registry
 # ---------------------------------------------------------------------------
 
+
 class TestHydeVariantRegistry:
     def test_full_hyde_in_all_variant_names(self):
         assert "full_hyde" in ALL_VARIANT_NAMES
@@ -45,6 +46,7 @@ class TestHydeVariantRegistry:
 # ---------------------------------------------------------------------------
 # run_full_hyde behaviour
 # ---------------------------------------------------------------------------
+
 
 class TestRunFullHyde:
     def _make_stores(self):
@@ -69,17 +71,27 @@ class TestRunFullHyde:
         vs, ds, fts = self._make_stores()
         dummy_dense = self._dummy_dense()
 
-        with patch("rag_lab.retrieval.query_processor.generate_response",
-                   side_effect=LLMConnectionError("server down")):
-            with patch("rag_lab.benchmark.pipeline_variants.hybrid_search",
-                       return_value=([], {"candidate_pool_size": 0, "n_dense": 0,
-                                         "n_bm25": 0, "n_sparse": 0,
-                                         "sparse_used": False})) as mock_hs:
+        with patch(
+            "rag_lab.retrieval.query_processor.generate_response", side_effect=LLMConnectionError("server down")
+        ):
+            with patch(
+                "rag_lab.benchmark.pipeline_variants.hybrid_search",
+                return_value=(
+                    [],
+                    {"candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0, "sparse_used": False},
+                ),
+            ) as mock_hs:
                 run_variant(
-                    "full_hyde", "What is SDMX?",
-                    dummy_dense, self._dummy_sparse(),
-                    vs, ds, fts,
-                    top_k=5, rrf_k=20, rerank_device="cpu",
+                    "full_hyde",
+                    "What is SDMX?",
+                    dummy_dense,
+                    self._dummy_sparse(),
+                    vs,
+                    ds,
+                    fts,
+                    top_k=5,
+                    rrf_k=20,
+                    rerank_device="cpu",
                     embedding_device="cpu",
                 )
 
@@ -95,17 +107,27 @@ class TestRunFullHyde:
 
         vs, ds, fts = self._make_stores()
 
-        with patch("rag_lab.retrieval.query_processor.generate_response",
-                   side_effect=LLMConnectionError("server down")):
-            with patch("rag_lab.benchmark.pipeline_variants.hybrid_search",
-                       return_value=([], {"candidate_pool_size": 0, "n_dense": 0,
-                                         "n_bm25": 0, "n_sparse": 0,
-                                         "sparse_used": False})):
+        with patch(
+            "rag_lab.retrieval.query_processor.generate_response", side_effect=LLMConnectionError("server down")
+        ):
+            with patch(
+                "rag_lab.benchmark.pipeline_variants.hybrid_search",
+                return_value=(
+                    [],
+                    {"candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0, "sparse_used": False},
+                ),
+            ):
                 _, stats = run_variant(
-                    "full_hyde", "What is SDMX?",
-                    self._dummy_dense(), self._dummy_sparse(),
-                    vs, ds, fts,
-                    top_k=5, rrf_k=20, rerank_device="cpu",
+                    "full_hyde",
+                    "What is SDMX?",
+                    self._dummy_dense(),
+                    self._dummy_sparse(),
+                    vs,
+                    ds,
+                    fts,
+                    top_k=5,
+                    rrf_k=20,
+                    rerank_device="cpu",
                     embedding_device="cpu",
                 )
 
@@ -116,19 +138,31 @@ class TestRunFullHyde:
         """BM25 always receives the original query text, never the hypothetical."""
         vs, ds, fts = self._make_stores()
 
-        with patch("rag_lab.retrieval.query_processor.generate_response",
-                   return_value="SDMX is a standard for structured data exchange."):
-            with patch("rag_lab.benchmark.pipeline_variants.hybrid_search",
-                       return_value=([], {"candidate_pool_size": 0, "n_dense": 0,
-                                         "n_bm25": 0, "n_sparse": 0,
-                                         "sparse_used": False})) as mock_hs:
-                with patch("rag_lab.embedding.encoder.encode_chunks",
-                           return_value=(np.zeros((1, 1024), dtype=np.float32), {})):
+        with patch(
+            "rag_lab.retrieval.query_processor.generate_response",
+            return_value="SDMX is a standard for structured data exchange.",
+        ):
+            with patch(
+                "rag_lab.benchmark.pipeline_variants.hybrid_search",
+                return_value=(
+                    [],
+                    {"candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0, "sparse_used": False},
+                ),
+            ) as mock_hs:
+                with patch(
+                    "rag_lab.embedding.encoder.encode_chunks", return_value=(np.zeros((1, 1024), dtype=np.float32), {})
+                ):
                     run_variant(
-                        "full_hyde", "What is SDMX?",
-                        self._dummy_dense(), self._dummy_sparse(),
-                        vs, ds, fts,
-                        top_k=5, rrf_k=20, rerank_device="cpu",
+                        "full_hyde",
+                        "What is SDMX?",
+                        self._dummy_dense(),
+                        self._dummy_sparse(),
+                        vs,
+                        ds,
+                        fts,
+                        top_k=5,
+                        rrf_k=20,
+                        rerank_device="cpu",
                         embedding_device="cpu",
                     )
 
@@ -140,15 +174,23 @@ class TestRunFullHyde:
         vs, ds, fts = self._make_stores()
         with pytest.raises(ValueError, match="Unknown variant"):
             run_variant(
-                "nonexistent_variant", "query",
-                self._dummy_dense(), {}, vs, ds, fts,
-                top_k=5, rrf_k=20, rerank_device="cpu",
+                "nonexistent_variant",
+                "query",
+                self._dummy_dense(),
+                {},
+                vs,
+                ds,
+                fts,
+                top_k=5,
+                rrf_k=20,
+                rerank_device="cpu",
             )
 
 
 # ---------------------------------------------------------------------------
 # generate_response: force_no_thinking skips token multiplier
 # ---------------------------------------------------------------------------
+
 
 class TestGenerateResponseForceNoThinking:
     def test_force_no_thinking_skips_multiplier(self):

@@ -24,6 +24,7 @@ from rag_lab.ingest.markdown_contract import (
 # ValidationReport data structures
 # ---------------------------------------------------------------------------
 
+
 class TestValidationReport:
     def test_empty_report_is_valid(self, tmp_path):
         report = ValidationReport(path=tmp_path / "f.md")
@@ -34,10 +35,13 @@ class TestValidationReport:
 
     def test_errors_property(self, tmp_path):
         p = tmp_path / "f.md"
-        report = ValidationReport(path=p, issues=[
-            ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
-            ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
-        ])
+        report = ValidationReport(
+            path=p,
+            issues=[
+                ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
+                ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
+            ],
+        )
         assert len(report.errors) == 1
         assert len(report.warnings) == 1
         assert not report.is_valid
@@ -46,12 +50,15 @@ class TestValidationReport:
 
     def test_summary_counts(self, tmp_path):
         p = tmp_path / "f.md"
-        report = ValidationReport(path=p, issues=[
-            ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
-            ValidationIssue(ValidationSeverity.ERROR, "e2", "msg"),
-            ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
-            ValidationIssue(ValidationSeverity.INFO, "i1", "msg"),
-        ])
+        report = ValidationReport(
+            path=p,
+            issues=[
+                ValidationIssue(ValidationSeverity.ERROR, "e1", "msg"),
+                ValidationIssue(ValidationSeverity.ERROR, "e2", "msg"),
+                ValidationIssue(ValidationSeverity.WARN, "w1", "msg"),
+                ValidationIssue(ValidationSeverity.INFO, "i1", "msg"),
+            ],
+        )
         summary = report.summary()
         assert "2 errors" in summary
         assert "1 warning" in summary
@@ -61,7 +68,7 @@ class TestValidationReport:
         # Real tokenizer or ~4 chars/token fallback: result must be positive
         # and proportional to length (longer text → more tokens).
         short = count_tokens_approx("hello world")
-        long  = count_tokens_approx("hello world " * 50)
+        long = count_tokens_approx("hello world " * 50)
         assert short >= 1
         assert long > short
         assert count_tokens_approx("") == 1  # min 1
@@ -70,6 +77,7 @@ class TestValidationReport:
 # ---------------------------------------------------------------------------
 # validate_markdown checks
 # ---------------------------------------------------------------------------
+
 
 class TestMarkdownValidation:
     def _write(self, tmp_path: Path, name: str, content: str) -> Path:
@@ -204,13 +212,15 @@ class TestMarkdownValidation:
         assert "estimated_chunks_high" in warn_codes
 
     def test_no_issues_for_normal_doc(self, tmp_path):
-        content = "\n\n".join([
-            "# SDMX Reference",
-            "## Introduction",
-            "SDMX is a standard for the exchange of statistical data.",
-            "## Methods",
-            "Various methods are used in this context.",
-        ])
+        content = "\n\n".join(
+            [
+                "# SDMX Reference",
+                "## Introduction",
+                "SDMX is a standard for the exchange of statistical data.",
+                "## Methods",
+                "Various methods are used in this context.",
+            ]
+        )
         doc = self._write(tmp_path, "normal.md", content + "\n")
         report = validate_markdown(doc)
         assert not report.has_errors
@@ -219,6 +229,7 @@ class TestMarkdownValidation:
 # ---------------------------------------------------------------------------
 # CLI: docs validate
 # ---------------------------------------------------------------------------
+
 
 class TestCLIDocsValidate:
     runner = CliRunner()
@@ -258,6 +269,7 @@ class TestCLIDocsValidate:
 # ---------------------------------------------------------------------------
 # Ingest validation gate
 # ---------------------------------------------------------------------------
+
 
 class TestIngestValidationGate:
     """Tests that _ingest_one blocks or passes based on validation results."""
@@ -332,9 +344,9 @@ class TestIngestValidationGate:
         vs = VectorStore()
         vs.initialize()
 
-        warn_report = ValidationReport(path=doc, issues=[
-            ValidationIssue(ValidationSeverity.WARN, "missing_title", "No H1 heading found.")
-        ])
+        warn_report = ValidationReport(
+            path=doc, issues=[ValidationIssue(ValidationSeverity.WARN, "missing_title", "No H1 heading found.")]
+        )
         fake_dense = np.zeros((1, 1024), dtype=np.float32)
 
         # encode_chunks is imported locally inside _ingest_one via

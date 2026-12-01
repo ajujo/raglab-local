@@ -43,10 +43,7 @@ def main(argv=None) -> int:
         choices=ALL_VARIANT_NAMES,
         default=None,
         metavar="VARIANT",
-        help=(
-            f"Variants to run (default: {VARIANT_NAMES}). "
-            f"Diversity variants (opt-in): hybrid_cap, hybrid_mmr"
-        ),
+        help=(f"Variants to run (default: {VARIANT_NAMES}). Diversity variants (opt-in): hybrid_cap, hybrid_mmr"),
     )
     parser.add_argument(
         "--output",
@@ -116,7 +113,7 @@ def main(argv=None) -> int:
         default=None,
         metavar="PATH",
         help="Generate and save a Markdown report to this path (requires --output to have run first, "
-             "or specify with --output)",
+        "or specify with --output)",
     )
     parser.add_argument(
         "--no-cache",
@@ -201,6 +198,7 @@ def main(argv=None) -> int:
 
     if args.report:
         from rag_lab.benchmark.report import generate_report, format_markdown
+
         primary_variant = (args.variants or VARIANT_NAMES)[0] if args.variants else "full"
         try:
             report = generate_report(result, variant=primary_variant)

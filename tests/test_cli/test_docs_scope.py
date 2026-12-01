@@ -38,6 +38,7 @@ class TestDatasetScopeRemoved:
     def test_no_dataset_option_in_list(self):
         import inspect
         from rag_lab.cli_docs import docs_list
+
         sig = inspect.signature(docs_list)
         assert "dataset" not in sig.parameters
 
@@ -53,5 +54,6 @@ class TestDatasetScopeRemoved:
 
     def test_list_documents_has_no_dataset_id_param(self):
         import inspect
+
         sig = inspect.signature(MetadataStore.list_documents)
         assert "dataset_id" not in sig.parameters

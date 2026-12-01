@@ -111,9 +111,15 @@ class BenchmarkRunner:
         for name in variants:
             try:
                 run_variant(
-                    name, "warmup", q_dense, q_sparse,
-                    self.vector_store, self.doc_store, self.fts_store,
-                    top_k=3, rrf_k=self.rrf_k,
+                    name,
+                    "warmup",
+                    q_dense,
+                    q_sparse,
+                    self.vector_store,
+                    self.doc_store,
+                    self.fts_store,
+                    top_k=3,
+                    rrf_k=self.rrf_k,
                     rerank_device=self.rerank_device,
                     embedding_device=self.embedding_device,
                 )
@@ -160,8 +166,11 @@ class BenchmarkRunner:
         _make_cache_key = None
         if use_cache:
             from rag_lab.cache.query_cache import (
-                QueryCache, make_cache_key, get_corpus_fingerprint,
+                QueryCache,
+                make_cache_key,
+                get_corpus_fingerprint,
             )
+
             try:
                 conn = self.doc_store._conn
                 if conn is None:
@@ -170,8 +179,8 @@ class BenchmarkRunner:
             except Exception as exc:
                 # Do not compare variants through a cache built on unknown state.
                 logger.warning(
-                    "Benchmark query cache bypassed: corpus fingerprint "
-                    "unavailable (%s)", exc,
+                    "Benchmark query cache bypassed: corpus fingerprint unavailable (%s)",
+                    exc,
                 )
                 _corpus_fp = None
             else:
@@ -234,18 +243,29 @@ class BenchmarkRunner:
                     cached = _query_cache.get(ck, _corpus_fp)
                     if cached is not None:
                         chunks = cached
-                        stats = {"latency_ms": 0.0, "cache_hit": True,
-                                 "candidate_pool_size": 0, "n_dense": 0,
-                                 "n_bm25": 0, "n_sparse": 0}
+                        stats = {
+                            "latency_ms": 0.0,
+                            "cache_hit": True,
+                            "candidate_pool_size": 0,
+                            "n_dense": 0,
+                            "n_bm25": 0,
+                            "n_sparse": 0,
+                        }
                         cache_hit = True
 
                 if not cache_hit:
                     # Run variant
                     try:
                         chunks, stats = run_variant(
-                            variant, qtext, q_dense, q_sparse,
-                            self.vector_store, self.doc_store, self.fts_store,
-                            top_k=self.top_k, rrf_k=self.rrf_k,
+                            variant,
+                            qtext,
+                            q_dense,
+                            q_sparse,
+                            self.vector_store,
+                            self.doc_store,
+                            self.fts_store,
+                            top_k=self.top_k,
+                            rrf_k=self.rrf_k,
                             rerank_device=self.rerank_device,
                             doc_cap=self.doc_cap,
                             mmr_lambda=self.mmr_lambda,
@@ -253,8 +273,10 @@ class BenchmarkRunner:
                         )
                     except Exception as exc:
                         logger.error(f"Variant {variant} failed on query {qid}: {exc}")
-                        chunks, stats = [], {"latency_ms": 0, "candidate_pool_size": 0,
-                                            "n_dense": 0, "n_bm25": 0, "n_sparse": 0}
+                        chunks, stats = (
+                            [],
+                            {"latency_ms": 0, "candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0},
+                        )
                     # Store in cache under the same effective-request key.
                     if _query_cache is not None and _corpus_fp is not None and ck is not None and chunks:
                         _query_cache.set(ck, _corpus_fp, chunks, query_norm=qtext.lower())
@@ -332,6 +354,7 @@ class BenchmarkRunner:
         path = Path(path)
         if path.suffix in (".yaml", ".yml"):
             import yaml
+
             with open(path, encoding="utf-8") as f:
                 data = yaml.safe_load(f)
         elif path.suffix == ".json":
@@ -366,15 +389,9 @@ class BenchmarkRunner:
         """
         result = queries
         if suite is not None:
-            result = [
-                q for q in result
-                if q.get("suite", "official") == suite
-            ]
+            result = [q for q in result if q.get("suite", "official") == suite]
         if validated_only:
-            result = [
-                q for q in result
-                if q.get("validated", True) is True
-            ]
+            result = [q for q in result if q.get("validated", True) is True]
         return result
 
     @staticmethod

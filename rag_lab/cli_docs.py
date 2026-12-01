@@ -101,12 +101,12 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
     for key in ("title", "domain", "source_type", "language", "version"):
         val = doc.get(key) or "[dim](not set)[/dim]"
         console.print(f"  {key:<28} {val}")
-    explicit_tags = [t for t in doc["tags"] if not any(
-        t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:")
-    )]
-    derived_tags = [t for t in doc["tags"] if any(
-        t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:")
-    )]
+    explicit_tags = [
+        t for t in doc["tags"] if not any(t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:"))
+    ]
+    derived_tags = [
+        t for t in doc["tags"] if any(t.startswith(p) for p in ("domain:", "source_type:", "lang:", "version:"))
+    ]
     console.print(f"  {'tags (explicit)':<28} {', '.join(explicit_tags) or '(none)'}")
     console.print(f"  {'tags (derived)':<28} {', '.join(derived_tags) or '(none)'}")
 
@@ -114,9 +114,16 @@ def docs_show(doc_id: str = typer.Argument(..., help="Document ID to inspect."))
     console.print()
     console.print("  [bold]Technical[/bold]")
     for key in (
-        "path", "content_hash", "source_id",
-        "status", "created_at", "updated_at", "ingested_at",
-        "embedding_model_version", "embedding_dim", "sparse_format_version",
+        "path",
+        "content_hash",
+        "source_id",
+        "status",
+        "created_at",
+        "updated_at",
+        "ingested_at",
+        "embedding_model_version",
+        "embedding_dim",
+        "sparse_format_version",
     ):
         console.print(f"  {key:<28} {doc.get(key)}")
     console.print(f"  {'chunks':<28} {chunk_count}")
@@ -182,6 +189,7 @@ def docs_delete(
     if chunk_count == 0:
         # Still check whether the document row itself exists before aborting.
         from rag_lab.storage.metadata_store import MetadataStore
+
         ms = MetadataStore(db_path=db_path)
         ms.initialize()
         try:
@@ -194,8 +202,7 @@ def docs_delete(
 
     if not force:
         console.print(
-            f"Will delete doc_id=[bold]{doc_id}[/bold]: "
-            f"{chunk_count} chunks from SQLite, vectors from ChromaDB."
+            f"Will delete doc_id=[bold]{doc_id}[/bold]: {chunk_count} chunks from SQLite, vectors from ChromaDB."
         )
         confirmed = typer.confirm("Proceed?")
         if not confirmed:
@@ -216,9 +223,7 @@ def docs_delete(
         raise RuntimeError("VectorStore collection is not initialized")
     collection.delete(where=cast("Where", {"doc_id": {"$eq": doc_id}}))
 
-    console.print(
-        f"Deleted {doc_id}: {deleted_chunks} chunks from SQLite, vectors removed from ChromaDB."
-    )
+    console.print(f"Deleted {doc_id}: {deleted_chunks} chunks from SQLite, vectors removed from ChromaDB.")
 
 
 @docs_app.command("set-source")
@@ -257,9 +262,7 @@ def docs_set_source(
 @docs_app.command("validate")
 def docs_validate(
     path: str = typer.Argument(..., help="Path to the Markdown file to validate."),
-    strict: bool = typer.Option(
-        False, "--strict", help="Treat warnings as errors (exit 1 on any warning)."
-    ),
+    strict: bool = typer.Option(False, "--strict", help="Treat warnings as errors (exit 1 on any warning)."),
 ) -> None:
     """Validate a Markdown document against the canonical contract."""
     from pathlib import Path as P
@@ -285,10 +288,7 @@ def docs_validate(
     for issue in report.issues:
         color = _SEVERITY_COLOR[issue.severity]
         loc = f" (line {issue.line_number})" if issue.line_number else ""
-        console.print(
-            f"[{color}]{issue.severity.value:<5}[/{color}]  "
-            f"[{issue.code}]{loc}: {issue.message}"
-        )
+        console.print(f"[{color}]{issue.severity.value:<5}[/{color}]  [{issue.code}]{loc}: {issue.message}")
 
     if report.has_errors:
         console.print(f"\n[red]INVALID[/red] — {report.summary()}")
@@ -332,7 +332,7 @@ def docs_inspect(
 
     heading_counts: dict = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
     for line in lines:
-        m = re.match(r'^(#{1,6})\s+(.*)', line)
+        m = re.match(r"^(#{1,6})\s+(.*)", line)
         if m:
             level = len(m.group(1))
             heading_counts[level] += 1
@@ -406,10 +406,7 @@ def docs_inspect(
         for issue in report.issues:
             color = _COLOR[issue.severity]
             loc = f"  line {issue.line_number}" if issue.line_number else ""
-            console.print(
-                f"    [{color}]{issue.severity.value:<5}[/{color}] "
-                f"[{issue.code}]{loc}: {issue.message}"
-            )
+            console.print(f"    [{color}]{issue.severity.value:<5}[/{color}] [{issue.code}]{loc}: {issue.message}")
     console.print()
 
 
@@ -446,16 +443,11 @@ def docs_preview_chunks(
     total = len(chunks)
     shown = chunks[:limit] if limit > 0 else chunks
 
-    console.print(
-        f"\n[bold cyan]Chunk preview:[/bold cyan] {doc_path.name}  "
-        f"[dim]({total} chunks total)[/dim]\n"
-    )
+    console.print(f"\n[bold cyan]Chunk preview:[/bold cyan] {doc_path.name}  [dim]({total} chunks total)[/dim]\n")
     console.rule()
 
     for i, chunk in enumerate(shown, start=1):
-        console.print(
-            f"[bold]\\[{i}/{total}][/bold]  [cyan]{chunk.heading_path}[/cyan]"
-        )
+        console.print(f"[bold]\\[{i}/{total}][/bold]  [cyan]{chunk.heading_path}[/cyan]")
         console.print(
             f"        tipo=[yellow]{chunk.tipo}[/yellow]  "
             f"tokens=[green]{chunk.n_tokens}[/green]  "
@@ -468,9 +460,7 @@ def docs_preview_chunks(
         console.print()
 
     if limit > 0 and total > limit:
-        console.print(
-            f"[dim]… {total - limit} more chunks. Use --limit 0 to see all.[/dim]"
-        )
+        console.print(f"[dim]… {total - limit} more chunks. Use --limit 0 to see all.[/dim]")
 
 
 # ---------------------------------------------------------------------------
@@ -559,10 +549,7 @@ def tags_delete(
         doc_count = row[1]
 
         if not force:
-            console.print(
-                f"Will delete tag '[bold]{tag_name}[/bold]' "
-                f"and remove it from {doc_count} document(s)."
-            )
+            console.print(f"Will delete tag '[bold]{tag_name}[/bold]' and remove it from {doc_count} document(s).")
             confirmed = typer.confirm("Proceed?")
             if not confirmed:
                 console.print("Aborted.")

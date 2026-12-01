@@ -34,6 +34,7 @@ from rag_lab.storage.vector_store import (
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_store(tmp_path: Path) -> VectorStore:
     return VectorStore(collection_name="test_hnsw", storage_path=tmp_path)
 
@@ -41,6 +42,7 @@ def _make_store(tmp_path: Path) -> VectorStore:
 # ---------------------------------------------------------------------------
 # Config values
 # ---------------------------------------------------------------------------
+
 
 class TestHnswConfigValues:
     def test_space_is_cosine(self):
@@ -73,6 +75,7 @@ class TestHnswConfigValues:
 # VectorStore._hnsw_creation_metadata
 # ---------------------------------------------------------------------------
 
+
 class TestHnswCreationMetadata:
     def test_returns_all_four_keys(self):
         store = VectorStore(collection_name="test", storage_path=Path("/tmp"))
@@ -95,6 +98,7 @@ class TestHnswCreationMetadata:
 # Mismatch detection
 # ---------------------------------------------------------------------------
 
+
 class TestHnswMismatchDetection:
     def test_no_warning_on_matching_metadata(self, caplog):
         """Exact match → no warning emitted."""
@@ -106,6 +110,7 @@ class TestHnswMismatchDetection:
             _HNSW_META_SEARCH_EF: VECTOR_HNSW_SEARCH_EF,
         }
         import logging
+
         with caplog.at_level(logging.WARNING, logger="rag_lab"):
             store._check_hnsw_mismatch(matching_meta)
         assert "mismatch" not in caplog.text.lower()
@@ -114,6 +119,7 @@ class TestHnswMismatchDetection:
         """Empty metadata (legacy collection without HNSW tags) → no warning."""
         store = VectorStore(collection_name="test", storage_path=Path("/tmp"))
         import logging
+
         with caplog.at_level(logging.WARNING, logger="rag_lab"):
             store._check_hnsw_mismatch({})
         assert "mismatch" not in caplog.text.lower()
@@ -126,6 +132,7 @@ class TestHnswMismatchDetection:
             _HNSW_META_CONSTRUCTION_EF: VECTOR_HNSW_CONSTRUCTION_EF,
         }
         import logging
+
         with caplog.at_level(logging.WARNING, logger="rag_lab"):
             store._check_hnsw_mismatch(meta)
         assert "mismatch" in caplog.text.lower()
@@ -135,6 +142,7 @@ class TestHnswMismatchDetection:
         store = VectorStore(collection_name="test", storage_path=Path("/tmp"))
         meta = {_HNSW_META_CONSTRUCTION_EF: VECTOR_HNSW_CONSTRUCTION_EF + 50}
         import logging
+
         with caplog.at_level(logging.WARNING, logger="rag_lab"):
             store._check_hnsw_mismatch(meta)
         assert "mismatch" in caplog.text.lower()
@@ -144,6 +152,7 @@ class TestHnswMismatchDetection:
         store = VectorStore(collection_name="test", storage_path=Path("/tmp"))
         meta = {_HNSW_META_SPACE: "l2"}
         import logging
+
         with caplog.at_level(logging.WARNING, logger="rag_lab"):
             store._check_hnsw_mismatch(meta)
         assert "mismatch" in caplog.text.lower()
@@ -153,6 +162,7 @@ class TestHnswMismatchDetection:
         store = VectorStore(collection_name="test", storage_path=Path("/tmp"))
         meta = {_HNSW_META_SEARCH_EF: VECTOR_HNSW_SEARCH_EF + 100}
         import logging
+
         with caplog.at_level(logging.WARNING, logger="rag_lab"):
             store._check_hnsw_mismatch(meta)
         assert "mismatch" in caplog.text.lower()
@@ -163,6 +173,7 @@ class TestHnswMismatchDetection:
         store = VectorStore(collection_name="test", storage_path=Path("/tmp"))
         meta = {_HNSW_META_M: VECTOR_HNSW_M + 8}
         import logging
+
         with caplog.at_level(logging.WARNING, logger="rag_lab"):
             store._check_hnsw_mismatch(meta)
         assert "rebuild" in caplog.text.lower()
@@ -171,6 +182,7 @@ class TestHnswMismatchDetection:
 # ---------------------------------------------------------------------------
 # Collection lifecycle: create new vs open existing
 # ---------------------------------------------------------------------------
+
 
 class TestVectorStoreHnswLifecycle:
     def test_new_collection_gets_hnsw_metadata(self, tmp_path):
@@ -193,7 +205,7 @@ class TestVectorStoreHnswLifecycle:
             name="test_hnsw",
             metadata={
                 _HNSW_META_SPACE: "cosine",
-                _HNSW_META_M: 8,          # differs from default 16
+                _HNSW_META_M: 8,  # differs from default 16
                 _HNSW_META_CONSTRUCTION_EF: 64,
             },
         )
@@ -281,9 +293,11 @@ class TestVectorStoreHnswLifecycle:
 # Profile constant sanity
 # ---------------------------------------------------------------------------
 
+
 class TestHnswProfileConstants:
     def test_all_profiles_present(self):
         from rag_lab.maintenance.hnsw_profiles import HNSW_PROFILES
+
         assert "current" in HNSW_PROFILES
         assert "fast" in HNSW_PROFILES
         assert "balanced" in HNSW_PROFILES
@@ -291,6 +305,7 @@ class TestHnswProfileConstants:
 
     def test_current_profile_matches_config(self):
         from rag_lab.maintenance.hnsw_profiles import HNSW_PROFILES
+
         p = HNSW_PROFILES["current"]
         assert p["hnsw:M"] == VECTOR_HNSW_M
         assert p["hnsw:construction_ef"] == VECTOR_HNSW_CONSTRUCTION_EF
@@ -299,13 +314,16 @@ class TestHnswProfileConstants:
 
     def test_recall_profile_higher_m_than_fast(self):
         from rag_lab.maintenance.hnsw_profiles import HNSW_PROFILES
+
         assert HNSW_PROFILES["recall"]["hnsw:M"] > HNSW_PROFILES["fast"]["hnsw:M"]
 
     def test_recall_profile_higher_ef_than_fast(self):
         from rag_lab.maintenance.hnsw_profiles import HNSW_PROFILES
+
         assert HNSW_PROFILES["recall"]["hnsw:search_ef"] > HNSW_PROFILES["fast"]["hnsw:search_ef"]
 
     def test_all_profiles_have_cosine_space(self):
         from rag_lab.maintenance.hnsw_profiles import HNSW_PROFILES
+
         for name, p in HNSW_PROFILES.items():
             assert p["hnsw:space"] == "cosine", f"Profile {name!r} has non-cosine space"

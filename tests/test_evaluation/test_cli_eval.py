@@ -15,8 +15,13 @@ runner = CliRunner()
 
 def _make_sample(qid: str) -> EvalSample:
     return EvalSample.from_yaml_entry(
-        {"id": qid, "text": "What is SDMX?", "suite": "official",
-         "validated": True, "doc_relevance": {"SDMX_Glossary": 3}}
+        {
+            "id": qid,
+            "text": "What is SDMX?",
+            "suite": "official",
+            "validated": True,
+            "doc_relevance": {"SDMX_Glossary": 3},
+        }
     )
 
 
@@ -25,10 +30,8 @@ def _make_result(sample: EvalSample) -> EvalResult:
         sample=sample,
         answer="SDMX is a standard.",
         contexts=["chunk text"],
-        context_metadata=[{"chunk_id": "c1", "doc_id": "SDMX_Glossary",
-                           "heading_path": "/h1", "rerank_score": 0.9}],
-        citations=[{"chunk_id": "c1", "doc_id": "SDMX_Glossary",
-                   "lines": "1-10", "status": "valid"}],
+        context_metadata=[{"chunk_id": "c1", "doc_id": "SDMX_Glossary", "heading_path": "/h1", "rerank_score": 0.9}],
+        citations=[{"chunk_id": "c1", "doc_id": "SDMX_Glossary", "lines": "1-10", "status": "valid"}],
         trust_score=0.85,
         trust_level="HIGH",
         latency_ms=200,

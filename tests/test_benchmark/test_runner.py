@@ -17,16 +17,11 @@ from rag_lab.benchmark.runner import BenchmarkRunner
 # load_queries
 # ---------------------------------------------------------------------------
 
+
 class TestLoadQueries:
     def test_load_yaml(self, tmp_path):
         f = tmp_path / "q.yaml"
-        f.write_text(
-            "queries:\n"
-            "  - id: q1\n"
-            "    text: 'What is X?'\n"
-            "    doc_relevance:\n"
-            "      docA: 3\n"
-        )
+        f.write_text("queries:\n  - id: q1\n    text: 'What is X?'\n    doc_relevance:\n      docA: 3\n")
         queries = BenchmarkRunner.load_queries(f)
         assert len(queries) == 1
         assert queries[0]["id"] == "q1"
@@ -53,6 +48,7 @@ class TestLoadQueries:
 # run_variant dispatcher
 # ---------------------------------------------------------------------------
 
+
 class TestRunVariantDispatcher:
     def _mock_stores(self):
         vs = MagicMock()
@@ -77,8 +73,7 @@ class TestRunVariantDispatcher:
         q_dense = np.zeros(1024, dtype="float32")
         q_sparse = {}
         chunks, stats = run_variant(
-            "dense", "test query", q_dense, q_sparse,
-            vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu"
+            "dense", "test query", q_dense, q_sparse, vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu"
         )
         assert isinstance(chunks, list)
         assert "latency_ms" in stats
@@ -89,8 +84,7 @@ class TestRunVariantDispatcher:
         vs, ds, fts = self._mock_stores()
         q_dense = np.zeros(1024, dtype="float32")
         chunks, stats = run_variant(
-            "bm25", "test query", q_dense, {},
-            vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu"
+            "bm25", "test query", q_dense, {}, vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu"
         )
         assert isinstance(chunks, list)
         assert stats["n_bm25"] >= 0
@@ -99,10 +93,7 @@ class TestRunVariantDispatcher:
     def test_invalid_variant_raises(self):
         vs, ds, fts = self._mock_stores()
         with pytest.raises(ValueError, match="Unknown variant"):
-            run_variant(
-                "nonexistent", "q", np.zeros(4), {},
-                vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu"
-            )
+            run_variant("nonexistent", "q", np.zeros(4), {}, vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu")
 
     def test_all_variant_names_dispatchable(self):
         """Every variant in VARIANT_NAMES must be known to the dispatcher."""
@@ -111,15 +102,17 @@ class TestRunVariantDispatcher:
 
         for name in VARIANT_NAMES:
             # Patch heavy calls so no real models are loaded
-            with patch("rag_lab.benchmark.pipeline_variants.hybrid_search",
-                       return_value=([], {"candidate_pool_size": 0, "n_dense": 0,
-                                          "n_bm25": 0, "n_sparse": 0, "sparse_used": False})), \
-                 patch("rag_lab.benchmark.pipeline_variants.rerank",
-                       return_value=[], create=True):
-                chunks, stats = run_variant(
-                    name, "q", q_dense, {},
-                    vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu"
-                )
+            with (
+                patch(
+                    "rag_lab.benchmark.pipeline_variants.hybrid_search",
+                    return_value=(
+                        [],
+                        {"candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0, "sparse_used": False},
+                    ),
+                ),
+                patch("rag_lab.benchmark.pipeline_variants.rerank", return_value=[], create=True),
+            ):
+                chunks, stats = run_variant(name, "q", q_dense, {}, vs, ds, fts, top_k=5, rrf_k=60, rerank_device="cpu")
             assert isinstance(chunks, list)
 
 
@@ -127,19 +120,29 @@ class TestRunVariantDispatcher:
 # to_markdown
 # ---------------------------------------------------------------------------
 
+
 class TestToMarkdown:
     def _mock_result(self, variants):
         agg = {
-            "recall@5": 0.8, "recall@10": 0.9, "recall@30": 1.0,
-            "mrr": 0.75, "ndcg@10": 0.82,
-            "p50": 45.0, "p95": 120.0, "p99": 200.0,
+            "recall@5": 0.8,
+            "recall@10": 0.9,
+            "recall@30": 1.0,
+            "mrr": 0.75,
+            "ndcg@10": 0.82,
+            "p50": 45.0,
+            "p95": 120.0,
+            "p99": 200.0,
             "candidate_pool_size": 60.0,
-            "dense_coverage": 0.9, "bm25_coverage": 0.7, "sparse_coverage": 0.5,
+            "dense_coverage": 0.9,
+            "bm25_coverage": 0.7,
+            "sparse_coverage": 0.5,
         }
         return {
             "config": {
-                "top_k": 30, "rrf_k": 60,
-                "n_queries": 12, "variants": variants,
+                "top_k": 30,
+                "rrf_k": 60,
+                "n_queries": 12,
+                "variants": variants,
             },
             "results": {v: {"aggregate": agg, "per_query": []} for v in variants},
         }
@@ -162,6 +165,7 @@ class TestToMarkdown:
 # ---------------------------------------------------------------------------
 # save / load round-trip
 # ---------------------------------------------------------------------------
+
 
 class TestSaveLoad:
     def test_save_creates_json(self, tmp_path):

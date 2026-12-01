@@ -15,6 +15,7 @@ logger = logging.getLogger("rag_lab")
 
 class CitationStatus(str, Enum):
     """Estado de una cita verificada."""
+
     VALID = "VALID"
     PARTIAL = "PARTIAL"
     INVALID = "INVALID"
@@ -23,6 +24,7 @@ class CitationStatus(str, Enum):
 @dataclass
 class CitationResult:
     """Resultado de la verificación de una cita individual."""
+
     citation_text: str
     status: CitationStatus
     matched_chunk: Optional[dict[str, Any]] = None
@@ -43,7 +45,7 @@ def verify_citations_layer(
         Lista de CitationResult con el estado de cada cita.
     """
     # Extraer citas con el formato unificado: [[N] Fuente: ... | Sección: ... | Líneas: ...]
-    citation_pattern = r'\[\[(\d+)\]\s*Fuente:\s*([^|]+)\|\s*Sección:\s*([^|]+)\|\s*Líneas:\s*(\d+)-(\d+)\]'
+    citation_pattern = r"\[\[(\d+)\]\s*Fuente:\s*([^|]+)\|\s*Sección:\s*([^|]+)\|\s*Líneas:\s*(\d+)-(\d+)\]"
     citations = re.findall(citation_pattern, response)
 
     if not citations:
@@ -55,12 +57,14 @@ def verify_citations_layer(
         citation_text = f"[[{index}] Fuente: {doc_id} | Sección: {heading_path} | Líneas: {line_start}-{line_end}"
         matched = _find_matching_chunk(doc_id, heading_path, line_start, line_end, retrieved_chunks)
         status = _classify_citation(doc_id, heading_path, line_start, line_end, retrieved_chunks)
-        results.append(CitationResult(
-            citation_text=citation_text,
-            status=status,
-            matched_chunk=matched,
-            chunk_id=matched.get("chunk_id") if matched else None,
-        ))
+        results.append(
+            CitationResult(
+                citation_text=citation_text,
+                status=status,
+                matched_chunk=matched,
+                chunk_id=matched.get("chunk_id") if matched else None,
+            )
+        )
 
     return results
 

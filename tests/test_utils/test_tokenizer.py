@@ -21,6 +21,7 @@ def _reset_cache():
 # Fallback behaviour
 # ---------------------------------------------------------------------------
 
+
 class TestFallback:
     def test_fallback_when_transformers_unavailable(self):
         """If AutoTokenizer import fails, return max(1, len(text)//4)."""
@@ -88,7 +89,7 @@ class TestFallback:
             reset_tokenizer_cache()
             short = count_tokens("hello")
             medium = count_tokens("hello world " * 10)
-            long   = count_tokens("hello world " * 100)
+            long = count_tokens("hello world " * 100)
             assert medium >= short
             assert long > medium
 
@@ -96,6 +97,7 @@ class TestFallback:
 # ---------------------------------------------------------------------------
 # Caching
 # ---------------------------------------------------------------------------
+
 
 class TestCaching:
     def test_tokenizer_loaded_only_once(self, monkeypatch):
@@ -132,6 +134,7 @@ class TestCaching:
 # Real tokenizer (loaded from BAAI/bge-m3 local cache)
 # ---------------------------------------------------------------------------
 
+
 class TestRealTokenizer:
     def test_returns_positive_count_for_nonempty_text(self):
         result = count_tokens("What is SDMX?")
@@ -142,9 +145,9 @@ class TestRealTokenizer:
         assert count_tokens("   \n\t  ") == 1
 
     def test_longer_text_has_more_tokens(self):
-        short  = count_tokens("SDMX")
+        short = count_tokens("SDMX")
         medium = count_tokens("What is the role of the Maintenance Agency in SDMX?")
-        long   = count_tokens(
+        long = count_tokens(
             "What is the role of the Maintenance Agency in SDMX and how is it used "
             "across different artefact types such as code lists, DSDs, concept schemes, "
             "and provision agreements?" * 3
@@ -157,12 +160,7 @@ class TestRealTokenizer:
         assert result >= 5
 
     def test_markdown_table_counted(self):
-        table = (
-            "| Métrica | Valor |\n"
-            "|---------|-------|\n"
-            "| Recall@5 | 0.80 |\n"
-            "| nDCG@10  | 0.83 |\n"
-        )
+        table = "| Métrica | Valor |\n|---------|-------|\n| Recall@5 | 0.80 |\n| nDCG@10  | 0.83 |\n"
         result = count_tokens(table)
         assert result >= 5
 
@@ -178,24 +176,25 @@ class TestRealTokenizer:
     def test_no_full_embedding_model_loaded(self):
         """count_tokens must NOT trigger loading of the FlagModel encoder."""
         from rag_lab.embedding import encoder as enc_module
+
         model_before = enc_module._model_cache  # None or already-loaded object
 
         reset_tokenizer_cache()
         count_tokens("test whether encoder loads")
 
-        assert enc_module._model_cache is model_before, (
-            "count_tokens must not load the full FlagModel encoder"
-        )
+        assert enc_module._model_cache is model_before, "count_tokens must not load the full FlagModel encoder"
 
 
 # ---------------------------------------------------------------------------
 # Integration: splitter uses real token counts
 # ---------------------------------------------------------------------------
 
+
 class TestSplitterIntegration:
     def test_chunk_n_tokens_positive(self):
         """chunk_document sets n_tokens via count_tokens; must be > 0."""
         from rag_lab.chunking.splitter import chunk_document
+
         doc = "# Section\n\n" + "This is test content. " * 20
         chunks = chunk_document(doc, doc_id="test_doc")
         assert chunks
@@ -205,11 +204,12 @@ class TestSplitterIntegration:
     def test_chunk_n_tokens_proportional(self):
         """A longer section produces a chunk with more tokens than a short one."""
         from rag_lab.chunking.splitter import chunk_document
+
         short_doc = "# Short\n\nBrief content."
-        long_doc  = "# Long\n\n" + "Detailed content about SDMX structures. " * 50
+        long_doc = "# Long\n\n" + "Detailed content about SDMX structures. " * 50
         short_chunks = chunk_document(short_doc, doc_id="short")
-        long_chunks  = chunk_document(long_doc,  doc_id="long")
+        long_chunks = chunk_document(long_doc, doc_id="long")
         assert short_chunks and long_chunks
         max_short = max(c.n_tokens for c in short_chunks)
-        max_long  = max(c.n_tokens for c in long_chunks)
+        max_long = max(c.n_tokens for c in long_chunks)
         assert max_long > max_short

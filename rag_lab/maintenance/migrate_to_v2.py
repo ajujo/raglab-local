@@ -111,9 +111,7 @@ def migrate() -> dict:
         print(f"  (sparse_index.json not found at {sparse_index_path} — skipping)")
 
     # Step 4: Report remaining gaps
-    no_sparse = conn.execute(
-        "SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NULL"
-    ).fetchone()[0]
+    no_sparse = conn.execute("SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NULL").fetchone()[0]
 
     print(f"\n  Chunks without sparse BLOBs: {no_sparse}")
     if no_sparse > 0:

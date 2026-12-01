@@ -47,16 +47,18 @@ logger = logging.getLogger(__name__)
 _POSITIVE_ANSWERS = frozenset({"s", "sí", "si", "yes", "y"})
 _NEGATIVE_ANSWERS = frozenset({"n", "no"})
 
-VALID_FEEDBACK = frozenset([
-    "relevant",
-    "irrelevant",
-    "useful",
-    "not_useful",
-    "wrong_doc",
-    "outdated",
-    "duplicate",
-    "bad_citation",
-])
+VALID_FEEDBACK = frozenset(
+    [
+        "relevant",
+        "irrelevant",
+        "useful",
+        "not_useful",
+        "wrong_doc",
+        "outdated",
+        "duplicate",
+        "bad_citation",
+    ]
+)
 
 _CREATE_FEEDBACK_EVENTS = """
 CREATE TABLE IF NOT EXISTS feedback_events (
@@ -103,18 +105,9 @@ class FeedbackStore:
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.execute("PRAGMA journal_mode = WAL")
         self._conn.execute(_CREATE_FEEDBACK_EVENTS)
-        self._conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_fe_query_hash "
-            "ON feedback_events(query_hash)"
-        )
-        self._conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_fe_chunk_id "
-            "ON feedback_events(chunk_id)"
-        )
-        self._conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_fe_feedback "
-            "ON feedback_events(feedback)"
-        )
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_fe_query_hash ON feedback_events(query_hash)")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_fe_chunk_id ON feedback_events(chunk_id)")
+        self._conn.execute("CREATE INDEX IF NOT EXISTS idx_fe_feedback ON feedback_events(feedback)")
         self._conn.commit()
 
     def close(self) -> None:
@@ -155,10 +148,7 @@ class FeedbackStore:
     ) -> int:
         """Record a chunk-level feedback event. Returns the new row id."""
         if feedback not in VALID_FEEDBACK:
-            raise ValueError(
-                f"Invalid feedback {feedback!r}. "
-                f"Valid values: {sorted(VALID_FEEDBACK)}"
-            )
+            raise ValueError(f"Invalid feedback {feedback!r}. Valid values: {sorted(VALID_FEEDBACK)}")
         conn = self._ensure_open()
         norm_q = _normalize_query(query_text)
         q_hash = make_query_hash(query_text)
@@ -175,11 +165,22 @@ class FeedbackStore:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                query_text, q_hash, norm_q,
-                chunk_id, doc_id, rank, feedback,
-                rating, reason, source, pipeline_variant,
-                int(cache_hit), cache_key, corpus_fingerprint,
-                retrieval_config_hash, user_note,
+                query_text,
+                q_hash,
+                norm_q,
+                chunk_id,
+                doc_id,
+                rank,
+                feedback,
+                rating,
+                reason,
+                source,
+                pipeline_variant,
+                int(cache_hit),
+                cache_key,
+                corpus_fingerprint,
+                retrieval_config_hash,
+                user_note,
             ),
         )
         conn.commit()
@@ -224,30 +225,38 @@ class FeedbackStore:
             [*params, limit],
         ).fetchall()
         cols = [
-            "id", "created_at", "query_text", "query_hash", "normalized_query",
-            "chunk_id", "doc_id", "rank", "feedback", "rating", "reason",
-            "source", "pipeline_variant", "cache_hit", "cache_key",
-            "corpus_fingerprint", "retrieval_config_hash", "user_note",
+            "id",
+            "created_at",
+            "query_text",
+            "query_hash",
+            "normalized_query",
+            "chunk_id",
+            "doc_id",
+            "rank",
+            "feedback",
+            "rating",
+            "reason",
+            "source",
+            "pipeline_variant",
+            "cache_hit",
+            "cache_key",
+            "corpus_fingerprint",
+            "retrieval_config_hash",
+            "user_note",
         ]
         return [dict(zip(cols, row)) for row in rows]
 
     def stats(self) -> dict:
         """Return aggregate counts by feedback type."""
         conn = self._ensure_open()
-        total = conn.execute(
-            "SELECT COUNT(*) FROM feedback_events"
-        ).fetchone()[0]
+        total = conn.execute("SELECT COUNT(*) FROM feedback_events").fetchone()[0]
         rows = conn.execute(
             "SELECT feedback, COUNT(*) FROM feedback_events GROUP BY feedback ORDER BY feedback"
         ).fetchall()
         by_type = {r[0]: r[1] for r in rows}
 
-        unique_queries = conn.execute(
-            "SELECT COUNT(DISTINCT query_hash) FROM feedback_events"
-        ).fetchone()[0]
-        unique_chunks = conn.execute(
-            "SELECT COUNT(DISTINCT chunk_id) FROM feedback_events"
-        ).fetchone()[0]
+        unique_queries = conn.execute("SELECT COUNT(DISTINCT query_hash) FROM feedback_events").fetchone()[0]
+        unique_chunks = conn.execute("SELECT COUNT(DISTINCT chunk_id) FROM feedback_events").fetchone()[0]
         return {
             "total_events": total,
             "unique_queries": unique_queries,
@@ -278,6 +287,7 @@ class FeedbackStore:
 # ------------------------------------------------------------------
 # Helpers
 # ------------------------------------------------------------------
+
 
 def parse_feedback_answer(answer: str) -> Optional[bool]:
     """Parse a quick [s/n] response into True, False, or None (skipped)."""

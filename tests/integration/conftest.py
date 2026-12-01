@@ -52,8 +52,7 @@ def guard_read_only_integration(monkeypatch):
     def _guarded_ds_add(self, chunks, *args, **kwargs):
         if str(getattr(self, "db_path", "")) == _prod_sqlite:
             raise AssertionError(
-                "Integration test attempted to write chunks to the PRODUCTION DocStore. "
-                "This test must be read-only."
+                "Integration test attempted to write chunks to the PRODUCTION DocStore. This test must be read-only."
             )
         return _orig_ds_add(self, chunks, *args, **kwargs)
 
@@ -67,9 +66,7 @@ def guard_read_only_integration(monkeypatch):
 
     def _guarded_ds_del(self, doc_id, *args, **kwargs):
         if str(getattr(self, "db_path", "")) == _prod_sqlite:
-            raise AssertionError(
-                "Integration test attempted to delete from the PRODUCTION DocStore."
-            )
+            raise AssertionError("Integration test attempted to delete from the PRODUCTION DocStore.")
         return _orig_ds_del(self, doc_id, *args, **kwargs)
 
     monkeypatch.setattr(_ds_module.DocStore, "add", _guarded_ds_add)

@@ -20,6 +20,7 @@ from rag_lab.cli_ingest import _run_batch_ingest
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _fake_encode(chunk_dicts, batch_size=8, device="cpu"):
     n = len(chunk_dicts)
     dense = np.random.RandomState(0).rand(n, 1024).astype(np.float32)
@@ -47,9 +48,7 @@ def env(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"
     data_dir.mkdir()
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data_dir)
-    monkeypatch.setattr(
-        "rag_lab.embedding.encoder.encode_chunks", _fake_encode
-    )
+    monkeypatch.setattr("rag_lab.embedding.encoder.encode_chunks", _fake_encode)
 
     ds = DocStore(db_path=tmp_path / "docstore.sqlite")
     ds.initialize()
@@ -66,25 +65,23 @@ def env(tmp_path, monkeypatch):
 
 def _run(env, path, force=False):
     return _run_batch_ingest(
-        paths=[path], doc_store=env["ds"], vector_store=env["vs"],
-        force=force, device="cpu", strict=False,
+        paths=[path],
+        doc_store=env["ds"],
+        vector_store=env["vs"],
+        force=force,
+        device="cpu",
+        strict=False,
     )
 
 
 def _chunk_ids(ds, doc_id):
-    return {
-        r[0]
-        for r in ds._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id=?", (doc_id,))
-    }
+    return {r[0] for r in ds._conn.execute("SELECT chunk_id FROM chunks WHERE doc_id=?", (doc_id,))}
 
 
 def _run_ids(ds, doc_id):
     """All ingest run ids for a doc, oldest first (rowid order, second-safe)."""
     return [
-        r[0]
-        for r in ds._conn.execute(
-            "SELECT run_id FROM ingest_runs WHERE doc_id=? ORDER BY rowid ASC", (doc_id,)
-        )
+        r[0] for r in ds._conn.execute("SELECT run_id FROM ingest_runs WHERE doc_id=? ORDER BY rowid ASC", (doc_id,))
     ]
 
 
@@ -102,6 +99,7 @@ def _write(tmp_path, name, text):
 # ---------------------------------------------------------------------------
 # RAG-01 — failed re-ingest preserves the previous committed version
 # ---------------------------------------------------------------------------
+
 
 class TestFailedReingestPreservesPrevious:
     def test_failed_replacement_restores_previous_version(self, env):
@@ -132,18 +130,16 @@ class TestFailedReingestPreservesPrevious:
         # RAG-01: previous version intact in SQLite, FTS and Chroma.
         assert _chunk_ids(ds, "guia") == ids_v1
         assert _chroma_ids(vs, "guia") == vec_v1
-        fts_ids = {r[0] for r in ds._conn.execute(
-            "SELECT chunk_id FROM chunks_fts WHERE doc_id=?", ("guia",))}
+        fts_ids = {r[0] for r in ds._conn.execute("SELECT chunk_id FROM chunks_fts WHERE doc_id=?", ("guia",))}
         assert fts_ids == ids_v1
         # Document metadata row survives.
-        assert ds._conn.execute(
-            "SELECT COUNT(*) FROM documents WHERE doc_id=?", ("guia",)
-        ).fetchone()[0] == 1
+        assert ds._conn.execute("SELECT COUNT(*) FROM documents WHERE doc_id=?", ("guia",)).fetchone()[0] == 1
 
 
 # ---------------------------------------------------------------------------
 # RAG-02 — rollback must never destroy a newer version
 # ---------------------------------------------------------------------------
+
 
 class TestRollbackVersionSafety:
     def test_rollback_of_old_run_refused(self, env):
@@ -192,6 +188,7 @@ class TestRollbackVersionSafety:
 # RAG-04 — a confirmed replacement drops obsolete chunks
 # ---------------------------------------------------------------------------
 
+
 class TestReplacementDropsObsolete:
     def test_force_reingest_removes_retired_chunks(self, env):
         tmp = env["tmp"]
@@ -201,8 +198,12 @@ class TestReplacementDropsObsolete:
         _run(env, v1)
         ids_v1 = _chunk_ids(ds, "doc")
         # Determine which chunks belong to Beta by heading path.
-        beta_ids = {r[0] for r in ds._conn.execute(
-            "SELECT chunk_id FROM chunks WHERE doc_id=? AND heading_path LIKE '%Beta%'", ("doc",))}
+        beta_ids = {
+            r[0]
+            for r in ds._conn.execute(
+                "SELECT chunk_id FROM chunks WHERE doc_id=? AND heading_path LIKE '%Beta%'", ("doc",)
+            )
+        }
         assert beta_ids, "expected a Beta chunk"
         assert beta_ids <= ids_v1
 
@@ -212,8 +213,7 @@ class TestReplacementDropsObsolete:
         ids_v2 = _chunk_ids(ds, "doc")
 
         assert beta_ids - ids_v2 == beta_ids, "obsolete Beta chunks still present in SQLite"
-        fts_ids = {r[0] for r in ds._conn.execute(
-            "SELECT chunk_id FROM chunks_fts WHERE doc_id=?", ("doc",))}
+        fts_ids = {r[0] for r in ds._conn.execute("SELECT chunk_id FROM chunks_fts WHERE doc_id=?", ("doc",))}
         assert fts_ids == ids_v2
         assert _chroma_ids(vs, "doc") == ids_v2
 
@@ -222,13 +222,24 @@ class TestReplacementDropsObsolete:
 # Crash recovery — interrupted version operations are replayed idempotently
 # ---------------------------------------------------------------------------
 
+
 class TestVersionOpRecovery:
     def _seed_chunk(self, ds, doc_id, chunk_id, text):
-        ds.add([{
-            "chunk_id": chunk_id, "doc_id": doc_id, "text": text,
-            "heading_path": "H", "tipo": "texto", "posicion_relativa": 0.0,
-            "n_tokens": 3, "line_start": 0, "line_end": 1,
-        }])
+        ds.add(
+            [
+                {
+                    "chunk_id": chunk_id,
+                    "doc_id": doc_id,
+                    "text": text,
+                    "heading_path": "H",
+                    "tipo": "texto",
+                    "posicion_relativa": 0.0,
+                    "n_tokens": 3,
+                    "line_start": 0,
+                    "line_end": 1,
+                }
+            ]
+        )
 
     def test_recover_interrupted_commit_deletes_obsolete_and_sets_active(self, env):
         import json as _json
@@ -253,9 +264,7 @@ class TestVersionOpRecovery:
         ).fetchone()
         assert active is not None and active[0] == "run_new"
         assert _json.loads(active[1]) == ["a"]
-        assert ds._conn.execute(
-            "SELECT COUNT(*) FROM version_ops WHERE state != 'DONE'"
-        ).fetchone()[0] == 0
+        assert ds._conn.execute("SELECT COUNT(*) FROM version_ops WHERE state != 'DONE'").fetchone()[0] == 0
 
     def test_recover_interrupted_rollback_restores_snapshot_and_active(self, env):
         import json as _json
@@ -285,10 +294,6 @@ class TestVersionOpRecovery:
 
         versioning.recover_pending_ops(ds._conn, vs)
         assert _chunk_ids(ds, doc) == {"a"}
-        active = ds._conn.execute(
-            "SELECT active_run_id FROM document_versions WHERE doc_id=?", (doc,)
-        ).fetchone()
+        active = ds._conn.execute("SELECT active_run_id FROM document_versions WHERE doc_id=?", (doc,)).fetchone()
         assert active is not None and active[0] == "run_old"
-        assert ds._conn.execute(
-            "SELECT COUNT(*) FROM version_ops WHERE state != 'DONE'"
-        ).fetchone()[0] == 0
+        assert ds._conn.execute("SELECT COUNT(*) FROM version_ops WHERE state != 'DONE'").fetchone()[0] == 0

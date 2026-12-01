@@ -209,8 +209,11 @@ def hybrid_search(
         logger.info("Hybrid search: filter resolved to an empty document set; no results")
         if _return_stats:
             return [], {
-                "candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0,
-                "n_sparse": 0, "sparse_used": False,
+                "candidate_pool_size": 0,
+                "n_dense": 0,
+                "n_bm25": 0,
+                "n_sparse": 0,
+                "sparse_used": False,
             }
         return []
 
@@ -263,8 +266,12 @@ def hybrid_search(
     # Stage 3: Weighted RRF fusion
     # ------------------------------------------------------------------
     fused = weighted_rrf(
-        dense_ids, bm25_results, sparse_ranking,
-        dense_w=dense_weight, bm25_w=bm25_weight, sparse_w=sparse_weight,
+        dense_ids,
+        bm25_results,
+        sparse_ranking,
+        dense_w=dense_weight,
+        bm25_w=bm25_weight,
+        sparse_w=sparse_weight,
         k=rrf_k,
     )
     top_fused = fused[:top_k]

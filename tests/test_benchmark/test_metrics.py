@@ -20,6 +20,7 @@ from rag_lab.benchmark.metrics import (
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _chunks(doc_ids):
     """Build minimal chunk dicts from a list of doc_ids."""
     return [{"chunk_id": f"c{i}", "doc_id": d} for i, d in enumerate(doc_ids)]
@@ -45,13 +46,14 @@ QUERY_GRADED = {
 # grade_results
 # ---------------------------------------------------------------------------
 
+
 class TestGradeResults:
     def test_first_appearance_gets_grade(self):
         results = _chunks(["docA", "docA", "docB"])
         grades = grade_results(results, QUERY_BASIC)
-        assert grades[0] == 3   # docA first time
-        assert grades[1] == 0   # docA second time (already seen)
-        assert grades[2] == 2   # docB
+        assert grades[0] == 3  # docA first time
+        assert grades[1] == 0  # docA second time (already seen)
+        assert grades[2] == 2  # docB
 
     def test_unknown_doc_gets_zero(self):
         results = _chunks(["docZ", "docA"])
@@ -83,6 +85,7 @@ class TestGradeResults:
 # recall_at_k
 # ---------------------------------------------------------------------------
 
+
 class TestRecallAtK:
     def test_perfect_recall(self):
         # Both relevant docs in top-2
@@ -94,8 +97,8 @@ class TestRecallAtK:
         results = _chunks(["docA", "docZ", "docB"])
         r1 = recall_at_k(results, QUERY_BASIC, k=1)
         r3 = recall_at_k(results, QUERY_BASIC, k=3)
-        assert r1 == 0.5   # 1 of 2 relevant docs
-        assert r3 == 1.0   # 2 of 2 relevant docs
+        assert r1 == 0.5  # 1 of 2 relevant docs
+        assert r3 == 1.0  # 2 of 2 relevant docs
 
     def test_zero_recall(self):
         results = _chunks(["docZ", "docW"])
@@ -114,6 +117,7 @@ class TestRecallAtK:
 # ---------------------------------------------------------------------------
 # mrr
 # ---------------------------------------------------------------------------
+
 
 class TestMRR:
     def test_first_result_relevant(self):
@@ -135,6 +139,7 @@ class TestMRR:
 # ---------------------------------------------------------------------------
 # ndcg_at_k
 # ---------------------------------------------------------------------------
+
 
 class TestNDCGAtK:
     def test_perfect_ndcg(self):
@@ -170,6 +175,7 @@ class TestNDCGAtK:
 # latency_percentiles
 # ---------------------------------------------------------------------------
 
+
 class TestLatencyPercentiles:
     def test_basic(self):
         times = [10.0, 20.0, 30.0, 100.0, 200.0]
@@ -195,6 +201,7 @@ class TestLatencyPercentiles:
 # signal_stats
 # ---------------------------------------------------------------------------
 
+
 class TestSignalStats:
     def test_all_dense(self):
         results = [
@@ -214,6 +221,7 @@ class TestSignalStats:
 # ---------------------------------------------------------------------------
 # aggregate_metrics
 # ---------------------------------------------------------------------------
+
 
 class TestAggregateMetrics:
     def test_mean_computation(self):

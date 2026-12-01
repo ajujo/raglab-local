@@ -10,6 +10,7 @@ from rag_lab.storage.metadata_store import MetadataStore
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _fresh_store(tmp_path) -> MetadataStore:
     db_path = tmp_path / "meta.sqlite"
     store = MetadataStore(db_path=db_path)
@@ -18,15 +19,14 @@ def _fresh_store(tmp_path) -> MetadataStore:
 
 
 def _table_names(conn: sqlite3.Connection) -> set:
-    rows = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type='table'"
-    ).fetchall()
+    rows = conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
     return {r[0] for r in rows}
 
 
 # ---------------------------------------------------------------------------
 # Schema / initialization
 # ---------------------------------------------------------------------------
+
 
 class TestInitialize:
     def test_initialize_creates_tables(self, tmp_path):
@@ -40,6 +40,7 @@ class TestInitialize:
 # ---------------------------------------------------------------------------
 # Document CRUD
 # ---------------------------------------------------------------------------
+
 
 class TestUpsertDocument:
     def test_upsert_and_get_document(self, tmp_path):
@@ -73,9 +74,7 @@ class TestUpsertDocument:
         store.upsert_document("doc1", title="First")
         store.upsert_document("doc1", title="Updated")
 
-        count = store._conn.execute(
-            "SELECT COUNT(*) FROM documents WHERE doc_id = 'doc1'"
-        ).fetchone()[0]
+        count = store._conn.execute("SELECT COUNT(*) FROM documents WHERE doc_id = 'doc1'").fetchone()[0]
         assert count == 1
 
         doc = store.get_document("doc1")
@@ -91,6 +90,7 @@ class TestUpsertDocument:
 # ---------------------------------------------------------------------------
 # list_documents
 # ---------------------------------------------------------------------------
+
 
 class TestListDocuments:
     @pytest.fixture
@@ -135,6 +135,7 @@ class TestListDocuments:
 # ---------------------------------------------------------------------------
 # Tags
 # ---------------------------------------------------------------------------
+
 
 class TestTagOperations:
     def test_assign_and_unassign_tag(self, tmp_path):
@@ -201,8 +202,7 @@ class TestTagOperations:
 
         # Confirm the document_tags row exists before deletion
         row = store._conn.execute(
-            "SELECT COUNT(*) FROM document_tags dt "
-            "JOIN tags t ON dt.tag_id = t.tag_id WHERE t.name = 'to_delete'"
+            "SELECT COUNT(*) FROM document_tags dt JOIN tags t ON dt.tag_id = t.tag_id WHERE t.name = 'to_delete'"
         ).fetchone()[0]
         assert row == 1
 
@@ -210,8 +210,7 @@ class TestTagOperations:
         store.delete_tag("to_delete")
 
         remaining = store._conn.execute(
-            "SELECT COUNT(*) FROM document_tags dt "
-            "LEFT JOIN tags t ON dt.tag_id = t.tag_id WHERE t.name = 'to_delete'"
+            "SELECT COUNT(*) FROM document_tags dt LEFT JOIN tags t ON dt.tag_id = t.tag_id WHERE t.name = 'to_delete'"
         ).fetchone()[0]
         assert remaining == 0
         store.close()
@@ -227,17 +226,13 @@ class TestTagOperations:
         conn.commit()
 
         # Verify the assignment exists
-        count_before = conn.execute(
-            "SELECT COUNT(*) FROM document_tags WHERE doc_id = 'doc1'"
-        ).fetchone()[0]
+        count_before = conn.execute("SELECT COUNT(*) FROM document_tags WHERE doc_id = 'doc1'").fetchone()[0]
         assert count_before == 1
 
         store.delete_document("doc1")
         conn.commit()
 
-        count_after = conn.execute(
-            "SELECT COUNT(*) FROM document_tags WHERE doc_id = 'doc1'"
-        ).fetchone()[0]
+        count_after = conn.execute("SELECT COUNT(*) FROM document_tags WHERE doc_id = 'doc1'").fetchone()[0]
         assert count_after == 0
         conn.close()
 
@@ -245,6 +240,7 @@ class TestTagOperations:
 # ---------------------------------------------------------------------------
 # count_documents
 # ---------------------------------------------------------------------------
+
 
 class TestCountDocuments:
     def test_count_documents(self, tmp_path):
@@ -262,6 +258,7 @@ class TestCountDocuments:
 # ---------------------------------------------------------------------------
 # Sources
 # ---------------------------------------------------------------------------
+
 
 class TestSources:
     def test_upsert_source_and_list(self, tmp_path):
@@ -287,6 +284,7 @@ class TestSources:
 # Shared connection
 # ---------------------------------------------------------------------------
 
+
 class TestSharedConnection:
     def test_shared_connection(self, tmp_path):
         db_path = tmp_path / "shared.sqlite"
@@ -300,9 +298,7 @@ class TestSharedConnection:
         # store should NOT close the connection when close() is called
         store.close()
         # The connection should still be usable
-        row = conn.execute(
-            "SELECT title FROM documents WHERE doc_id = 'doc_shared'"
-        ).fetchone()
+        row = conn.execute("SELECT title FROM documents WHERE doc_id = 'doc_shared'").fetchone()
         assert row is not None
         assert row[0] == "Shared"
         conn.close()

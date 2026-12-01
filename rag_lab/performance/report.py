@@ -61,11 +61,13 @@ def save_report_json(durations: Dict[str, float], path: str = "performance/metri
             data = json.load(f)
 
     # Append new entry
-    data.append({
-        "timestamp": datetime.now().isoformat(),
-        "phases": durations,
-        "total": sum(durations.values()),
-    })
+    data.append(
+        {
+            "timestamp": datetime.now().isoformat(),
+            "phases": durations,
+            "total": sum(durations.values()),
+        }
+    )
 
     with open(path, "w") as f:
         json.dump(data, f, indent=2)

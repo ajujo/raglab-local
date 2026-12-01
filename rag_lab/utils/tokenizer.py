@@ -141,15 +141,18 @@ def _load_backend_tokenizer() -> Optional[Any]:
         return None
     try:
         from transformers import AutoTokenizer
+
         _backend_tokenizer = AutoTokenizer.from_pretrained(
-            target, use_fast=True, local_files_only=True,
+            target,
+            use_fast=True,
+            local_files_only=True,
         )
         logger.debug("prompt budgeting: loaded backend tokenizer '%s'", target)
     except Exception as exc:
         logger.warning(
-            "prompt budgeting: backend tokenizer '%s' unavailable (%s); "
-            "using conservative estimator",
-            target, exc,
+            "prompt budgeting: backend tokenizer '%s' unavailable (%s); using conservative estimator",
+            target,
+            exc,
         )
         _backend_tokenizer = None
     return _backend_tokenizer

@@ -91,7 +91,9 @@ class TestBenchmarks:
             system_prompt, user_prompt = build_prompt(question, unique_results[:8])
 
             # Mock de generate_response para tests
-            mock_response = f"Respuesta generada por el LLM basada en {len(unique_results)} chunks recuperados sobre: {question}"
+            mock_response = (
+                f"Respuesta generada por el LLM basada en {len(unique_results)} chunks recuperados sobre: {question}"
+            )
             return mock_response
 
         return ""

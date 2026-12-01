@@ -15,6 +15,7 @@ from rag_lab.ingest.transaction import IngestRunStore
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def ds(tmp_path):
     db = DocStore(db_path=tmp_path / "chaos.sqlite")
@@ -55,15 +56,11 @@ def _make_chunk_dicts(doc_id: str, n: int = 3) -> list:
 
 
 def _count_chunks(ds: DocStore, doc_id: str) -> int:
-    return ds._conn.execute(
-        "SELECT COUNT(*) FROM chunks WHERE doc_id = ?", (doc_id,)
-    ).fetchone()[0]
+    return ds._conn.execute("SELECT COUNT(*) FROM chunks WHERE doc_id = ?", (doc_id,)).fetchone()[0]
 
 
 def _count_fts(ds: DocStore, doc_id: str) -> int:
-    return ds._conn.execute(
-        "SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", (doc_id,)
-    ).fetchone()[0]
+    return ds._conn.execute("SELECT COUNT(*) FROM chunks_fts WHERE doc_id = ?", (doc_id,)).fetchone()[0]
 
 
 def _latest_run(ds: DocStore, doc_id: str) -> dict:
@@ -75,6 +72,7 @@ def _latest_run(ds: DocStore, doc_id: str) -> dict:
 # ---------------------------------------------------------------------------
 # Stage 1: Failure BEFORE ChromaDB write
 # ---------------------------------------------------------------------------
+
 
 class TestFailBeforeChroma:
     def test_no_data_written_no_run_committed(self, ds, mock_vector_store):
@@ -106,6 +104,7 @@ class TestFailBeforeChroma:
 # Stage 2: Failure AFTER ChromaDB, BEFORE DocStore
 # ---------------------------------------------------------------------------
 
+
 class TestFailAfterChromaBeforeDocStore:
     def test_chroma_data_removed_by_rollback(self, ds, mock_vector_store):
         """ChromaDB was written but DocStore write fails — rollback must delete ChromaDB vectors."""
@@ -126,14 +125,17 @@ class TestFailAfterChromaBeforeDocStore:
 
             try:
                 with IngestTransaction(
-                    doc_id, "/fake/path.md", ds,
+                    doc_id,
+                    "/fake/path.md",
+                    ds,
                     vector_store=mock_vector_store,
                     chunk_ids=[c["chunk_id"] for c in chunk_dicts],
                 ) as txn:
                     txn.update(chunks_expected=len(chunk_dicts))
                     # ChromaDB "succeeds"
-                    mock_vector_store.add(ids=[c["chunk_id"] for c in chunk_dicts],
-                                         embeddings=[], documents=[], metadatas=[])
+                    mock_vector_store.add(
+                        ids=[c["chunk_id"] for c in chunk_dicts], embeddings=[], documents=[], metadatas=[]
+                    )
                     txn.update(chunks_written_chroma=len(chunk_dicts))
                     # DocStore write fails
                     raise RuntimeError("DocStore write failed")
@@ -155,6 +157,7 @@ class TestFailAfterChromaBeforeDocStore:
 # Stage 3: Failure AFTER DocStore, BEFORE metadata
 # ---------------------------------------------------------------------------
 
+
 class TestFailAfterDocStoreBeforeMetadata:
     def test_chunks_removed_by_rollback(self, ds, mock_vector_store):
         doc_id = "chaos_after_docstore"
@@ -167,7 +170,9 @@ class TestFailAfterDocStoreBeforeMetadata:
 
             try:
                 with IngestTransaction(
-                    doc_id, "/fake/path.md", ds,
+                    doc_id,
+                    "/fake/path.md",
+                    ds,
                     vector_store=mock_vector_store,
                     chunk_ids=[c["chunk_id"] for c in chunk_dicts],
                 ) as txn:
@@ -199,6 +204,7 @@ class TestFailAfterDocStoreBeforeMetadata:
 # ---------------------------------------------------------------------------
 # Stage 4: Success path — run should be COMMITTED
 # ---------------------------------------------------------------------------
+
 
 class TestSuccessPath:
     def test_committed_run_with_correct_counts(self, ds, mock_vector_store):
@@ -251,6 +257,7 @@ class TestSuccessPath:
 # Multiple failures: re-ingest after rollback
 # ---------------------------------------------------------------------------
 
+
 class TestReIngestAfterRollback:
     def test_clean_re_ingest_after_failed_run(self, ds, mock_vector_store):
         """After a failed+rolled-back run, a second run can ingest cleanly."""
@@ -285,6 +292,7 @@ class TestReIngestAfterRollback:
         assert _count_chunks(ds, doc_id) == len(chunk_dicts)
 
         from rag_lab.ingest.transaction import IngestRunStore
+
         store = IngestRunStore(ds._conn)
         runs = store.list_runs(doc_id=doc_id)
         statuses = {r["status"] for r in runs}
@@ -295,6 +303,7 @@ class TestReIngestAfterRollback:
 # ---------------------------------------------------------------------------
 # Reconcile integration: stale runs appear in reconcile report
 # ---------------------------------------------------------------------------
+
 
 class TestReconcileIngestHealth:
     def test_stale_run_appears_in_reconcile(self, ds):

@@ -22,6 +22,7 @@ from rag_lab.feedback.store import (
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def store(tmp_path):
     db = tmp_path / "feedback_test.sqlite"
@@ -31,15 +32,14 @@ def store(tmp_path):
     s.close()
 
 
-def _add(store, *, query="What is SDMX?", chunk_id="c-001", doc_id="sdmx_glossary",
-         rank=1, feedback="relevant", **kw):
-    return store.add(query, chunk_id=chunk_id, doc_id=doc_id, rank=rank,
-                     feedback=feedback, **kw)
+def _add(store, *, query="What is SDMX?", chunk_id="c-001", doc_id="sdmx_glossary", rank=1, feedback="relevant", **kw):
+    return store.add(query, chunk_id=chunk_id, doc_id=doc_id, rank=rank, feedback=feedback, **kw)
 
 
 # ---------------------------------------------------------------------------
 # 1. Schema creates idempotently
 # ---------------------------------------------------------------------------
+
 
 def test_initialize_idempotent(tmp_path):
     db = tmp_path / "fb.sqlite"
@@ -54,9 +54,7 @@ def test_schema_table_exists(tmp_path):
     s = FeedbackStore(db_path=db)
     s.initialize()
     conn = sqlite3.connect(str(db))
-    row = conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='feedback_events'"
-    ).fetchone()
+    row = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='feedback_events'").fetchone()
     conn.close()
     s.close()
     assert row is not None
@@ -103,6 +101,7 @@ def test_ensure_open_raises_when_connection_unavailable(tmp_path, monkeypatch):
 # 2. Add valid feedback
 # ---------------------------------------------------------------------------
 
+
 def test_add_returns_row_id(store):
     row_id = _add(store)
     assert isinstance(row_id, int)
@@ -116,10 +115,22 @@ def test_add_all_valid_feedback_types(store):
 
 
 def test_add_persists_fields(store):
-    _add(store, query="Query A", chunk_id="ch-xyz", doc_id="doc-1",
-         rank=3, feedback="irrelevant", rating=2, reason="off-topic",
-         user_note="test note", source="cli", pipeline_variant="full",
-         cache_hit=True, cache_key="abc123", corpus_fingerprint="10:5:0")
+    _add(
+        store,
+        query="Query A",
+        chunk_id="ch-xyz",
+        doc_id="doc-1",
+        rank=3,
+        feedback="irrelevant",
+        rating=2,
+        reason="off-topic",
+        user_note="test note",
+        source="cli",
+        pipeline_variant="full",
+        cache_hit=True,
+        cache_key="abc123",
+        corpus_fingerprint="10:5:0",
+    )
     rows = store.list()
     assert len(rows) == 1
     r = rows[0]
@@ -140,6 +151,7 @@ def test_add_persists_fields(store):
 # 3. Reject invalid feedback
 # ---------------------------------------------------------------------------
 
+
 def test_add_invalid_feedback_raises(store):
     with pytest.raises(ValueError, match="Invalid feedback"):
         _add(store, feedback="not_a_valid_type")
@@ -156,6 +168,7 @@ def test_add_invalid_feedback_nothing_stored(store):
 # ---------------------------------------------------------------------------
 # 4. List returns events
 # ---------------------------------------------------------------------------
+
 
 def test_list_returns_all(store):
     for i in range(5):
@@ -208,6 +221,7 @@ def test_list_limit(store):
 # 5. Stats aggregate by feedback type
 # ---------------------------------------------------------------------------
 
+
 def test_stats_empty(store):
     s = store.stats()
     assert s["total_events"] == 0
@@ -238,6 +252,7 @@ def test_stats_unique_queries(store):
 # ---------------------------------------------------------------------------
 # 6. Export JSONL
 # ---------------------------------------------------------------------------
+
 
 def test_export_jsonl_returns_string(store):
     _add(store, chunk_id="c1")
@@ -272,6 +287,7 @@ def test_export_empty(store):
 # 7. Clear
 # ---------------------------------------------------------------------------
 
+
 def test_clear_removes_events(store):
     for i in range(5):
         _add(store, chunk_id=f"c-{i}")
@@ -291,6 +307,7 @@ def test_clear_returns_count(store):
 # 8. Feedback on non-existent chunk is allowed (no FK to chunks table)
 # ---------------------------------------------------------------------------
 
+
 def test_add_unknown_chunk_id_allowed(store):
     row_id = _add(store, chunk_id="nonexistent-chunk-xyz")
     assert row_id >= 1
@@ -299,6 +316,7 @@ def test_add_unknown_chunk_id_allowed(store):
 # ---------------------------------------------------------------------------
 # 9. query_hash is deterministic
 # ---------------------------------------------------------------------------
+
 
 def test_query_hash_deterministic():
     h1 = make_query_hash("What is SDMX?")
@@ -335,6 +353,7 @@ def test_add_stores_correct_query_hash(store):
 # 10. retrieval_config_hash is deterministic
 # ---------------------------------------------------------------------------
 
+
 def test_retrieval_config_hash_deterministic():
     h1 = make_retrieval_config_hash()
     h2 = make_retrieval_config_hash()
@@ -358,6 +377,7 @@ def test_retrieval_config_hash_stored_on_add(store):
 # 11. Feedback does NOT change retrieval ranking
 # ---------------------------------------------------------------------------
 
+
 def test_feedback_does_not_alter_retrieval_results(tmp_path):
     """Adding feedback must not modify any retrieval index or score."""
     db = tmp_path / "fb.sqlite"
@@ -373,7 +393,10 @@ def test_feedback_does_not_alter_retrieval_results(tmp_path):
     # Record feedback for top chunk
     store.add(
         "What is SDMX?",
-        chunk_id="c1", doc_id="d1", rank=1, feedback="irrelevant",
+        chunk_id="c1",
+        doc_id="d1",
+        rank=1,
+        feedback="irrelevant",
     )
 
     # Verify the results list is unchanged (feedback is write-only to its own table)
@@ -390,6 +413,7 @@ def test_feedback_does_not_alter_retrieval_results(tmp_path):
 # ---------------------------------------------------------------------------
 # 12. Feedback does NOT invalidate query cache
 # ---------------------------------------------------------------------------
+
 
 def test_feedback_does_not_change_corpus_fingerprint(tmp_path):
     """FeedbackStore writes to feedback_events only — cache_revision unchanged."""
@@ -410,13 +434,14 @@ def test_feedback_does_not_change_corpus_fingerprint(tmp_path):
     fb_store.initialize()
     fb_store.add(
         "What is SDMX?",
-        chunk_id="c1", doc_id="doc-a", rank=1, feedback="relevant",
+        chunk_id="c1",
+        doc_id="doc-a",
+        rank=1,
+        feedback="relevant",
     )
 
     fp_after = get_corpus_fingerprint(meta._conn)
-    assert fp_before == fp_after, (
-        "Corpus fingerprint changed after feedback — this would invalidate the cache"
-    )
+    assert fp_before == fp_after, "Corpus fingerprint changed after feedback — this would invalidate the cache"
 
     fb_store.close()
     meta.close()
@@ -427,31 +452,37 @@ def test_feedback_does_not_change_corpus_fingerprint(tmp_path):
 # 13. CLI commands (basic smoke via import)
 # ---------------------------------------------------------------------------
 
+
 def test_feedback_add_command_registered():
     from rag_lab.cli import feedback_app
+
     command_names = [cmd.name for cmd in feedback_app.registered_commands]
     assert "add" in command_names
 
 
 def test_feedback_list_command_registered():
     from rag_lab.cli import feedback_app
+
     command_names = [cmd.name for cmd in feedback_app.registered_commands]
     assert "list" in command_names
 
 
 def test_feedback_stats_command_registered():
     from rag_lab.cli import feedback_app
+
     command_names = [cmd.name for cmd in feedback_app.registered_commands]
     assert "stats" in command_names
 
 
 def test_feedback_export_command_registered():
     from rag_lab.cli import feedback_app
+
     command_names = [cmd.name for cmd in feedback_app.registered_commands]
     assert "export" in command_names
 
 
 def test_feedback_clear_command_registered():
     from rag_lab.cli import feedback_app
+
     command_names = [cmd.name for cmd in feedback_app.registered_commands]
     assert "clear" in command_names

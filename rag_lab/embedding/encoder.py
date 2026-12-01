@@ -93,12 +93,12 @@ def load_embedding_model(device: str = "cpu") -> _EmbeddingModel:
 
     try:
         from FlagEmbedding import BGEM3FlagModel
-        
+
         # When device="cpu", hide GPU entirely to prevent any GPU memory allocation
         original_cuda_devices = os.environ.get("CUDA_VISIBLE_DEVICES")
         if device == "cpu":
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
-        
+
         # FlagEmbedding does not expose this interface to the type checker.
         _model_cache = cast(
             _EmbeddingModel,
@@ -108,11 +108,11 @@ def load_embedding_model(device: str = "cpu") -> _EmbeddingModel:
                 device=device,
             ),
         )
-        
+
         # Restore CUDA_VISIBLE_DEVICES only if it was originally set
         if original_cuda_devices is not None and original_cuda_devices != "":
             os.environ["CUDA_VISIBLE_DEVICES"] = original_cuda_devices
-        
+
         logger.info(f"Loaded BGE-M3 model on {device}")
         return _model_cache
     except Exception as e:
@@ -156,7 +156,7 @@ def encode_chunks(
         all_sparse: dict[str, _SparseVector] = {}
 
         for i in range(0, len(texts), batch_size):
-            batch_texts = texts[i:i + batch_size]
+            batch_texts = texts[i : i + batch_size]
             result = model.encode(
                 batch_texts,
                 batch_size=batch_size,
@@ -181,7 +181,7 @@ def encode_chunks(
             # Sparse embeddings are in lexical_weights (list of dicts)
             if "lexical_weights" in result:
                 sparse_data = result["lexical_weights"]
-                for j, chunk in enumerate(chunks[i:i + batch_size]):
+                for j, chunk in enumerate(chunks[i : i + batch_size]):
                     chunk_id = chunk.get("chunk_id", str(i + j))
                     sw = sparse_data[j]
                     if isinstance(sw, dict):
@@ -196,12 +196,8 @@ def encode_chunks(
 
         dense_embeddings = np.vstack(all_dense)
 
-        logger.info(
-            f"Generated embeddings for {len(chunks)} chunks"
-        )
+        logger.info(f"Generated embeddings for {len(chunks)} chunks")
         return dense_embeddings, all_sparse
 
     except Exception as e:
         raise EmbeddingError(f"Failed to generate embeddings: {e}")
-
-

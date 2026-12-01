@@ -37,8 +37,7 @@ def load_sparse_for_chunks(
     placeholders = ",".join(["?"] * len(chunk_ids))
     try:
         rows = conn.execute(
-            f"SELECT chunk_id, sparse_tokens, sparse_weights "
-            f"FROM chunks WHERE chunk_id IN ({placeholders})",
+            f"SELECT chunk_id, sparse_tokens, sparse_weights FROM chunks WHERE chunk_id IN ({placeholders})",
             chunk_ids,
         ).fetchall()
     except sqlite3.OperationalError:

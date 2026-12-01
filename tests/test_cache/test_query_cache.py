@@ -31,6 +31,7 @@ from rag_lab.cache.query_cache import (
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_cache(tmp_path: Path) -> QueryCache:
     c = QueryCache(db_path=tmp_path / "cache.sqlite")
     c.initialize()
@@ -40,13 +41,14 @@ def _make_cache(tmp_path: Path) -> QueryCache:
 def _fake_chunks() -> list:
     return [
         {"chunk_id": "c1", "text": "Alpha", "rrf_score": 0.9, "doc_id": "doc1"},
-        {"chunk_id": "c2", "text": "Beta",  "rrf_score": 0.7, "doc_id": "doc2"},
+        {"chunk_id": "c2", "text": "Beta", "rrf_score": 0.7, "doc_id": "doc2"},
     ]
 
 
 # ---------------------------------------------------------------------------
 # make_cache_key — determinism and sensitivity
 # ---------------------------------------------------------------------------
+
 
 class TestMakeCacheKey:
     def test_deterministic_same_inputs(self):
@@ -61,7 +63,7 @@ class TestMakeCacheKey:
 
     def test_changes_on_different_query(self):
         k1 = make_cache_key("what is sdmx?", corpus_fingerprint="610:1")
-        k2 = make_cache_key("what is dsd?",  corpus_fingerprint="610:1")
+        k2 = make_cache_key("what is dsd?", corpus_fingerprint="610:1")
         assert k1 != k2
 
     def test_case_insensitive_normalization(self):
@@ -70,8 +72,8 @@ class TestMakeCacheKey:
         assert k1 == k2
 
     def test_whitespace_normalization(self):
-        k1 = make_cache_key("what  is  sdmx",  corpus_fingerprint="1:1")
-        k2 = make_cache_key("what is sdmx",    corpus_fingerprint="1:1")
+        k1 = make_cache_key("what  is  sdmx", corpus_fingerprint="1:1")
+        k2 = make_cache_key("what is sdmx", corpus_fingerprint="1:1")
         assert k1 == k2
 
     def test_changes_on_top_k(self):
@@ -86,7 +88,7 @@ class TestMakeCacheKey:
 
     def test_changes_on_filters(self):
         k1 = make_cache_key("q", filters={"doc_id": ["d1"]}, corpus_fingerprint="1:1")
-        k2 = make_cache_key("q", filters={},                  corpus_fingerprint="1:1")
+        k2 = make_cache_key("q", filters={}, corpus_fingerprint="1:1")
         assert k1 != k2
 
     def test_changes_on_rrf_k(self):
@@ -95,7 +97,7 @@ class TestMakeCacheKey:
         assert k1 != k2
 
     def test_changes_on_mmr_enabled(self):
-        k1 = make_cache_key("q", mmr_enabled=True,  corpus_fingerprint="1:1")
+        k1 = make_cache_key("q", mmr_enabled=True, corpus_fingerprint="1:1")
         k2 = make_cache_key("q", mmr_enabled=False, corpus_fingerprint="1:1")
         assert k1 != k2
 
@@ -115,12 +117,12 @@ class TestMakeCacheKey:
         assert k1 != k2
 
     def test_changes_on_reranker_heading_context(self):
-        k1 = make_cache_key("q", reranker_use_heading_context=True,  corpus_fingerprint="1:1")
+        k1 = make_cache_key("q", reranker_use_heading_context=True, corpus_fingerprint="1:1")
         k2 = make_cache_key("q", reranker_use_heading_context=False, corpus_fingerprint="1:1")
         assert k1 != k2
 
     def test_changes_on_hyde_enabled(self):
-        k1 = make_cache_key("q", hyde_enabled=True,  corpus_fingerprint="1:1")
+        k1 = make_cache_key("q", hyde_enabled=True, corpus_fingerprint="1:1")
         k2 = make_cache_key("q", hyde_enabled=False, corpus_fingerprint="1:1")
         assert k1 != k2
 
@@ -128,6 +130,7 @@ class TestMakeCacheKey:
 # ---------------------------------------------------------------------------
 # QueryCache — basic CRUD
 # ---------------------------------------------------------------------------
+
 
 class TestQueryCacheCRUD:
     def test_opens_lazily_and_reopens_after_close(self, tmp_path):
@@ -201,6 +204,7 @@ class TestQueryCacheCRUD:
 # Stats
 # ---------------------------------------------------------------------------
 
+
 class TestQueryCacheStats:
     def test_stats_empty(self, tmp_path):
         cache = _make_cache(tmp_path)
@@ -233,6 +237,7 @@ class TestQueryCacheStats:
 # TTL expiry
 # ---------------------------------------------------------------------------
 
+
 class TestQueryCacheTTL:
     def test_ttl_expired_returns_none(self, tmp_path):
         cache = _make_cache(tmp_path)
@@ -252,14 +257,13 @@ class TestQueryCacheTTL:
 # Corpus fingerprint
 # ---------------------------------------------------------------------------
 
+
 class TestCorpusFingerprint:
     def _make_docstore(self, tmp_path: Path) -> sqlite3.Connection:
         """Build a minimal store with the real production schema for these tables."""
         db = tmp_path / "docstore.sqlite"
         conn = sqlite3.connect(str(db))
-        conn.execute(
-            "CREATE TABLE chunks (chunk_id TEXT PRIMARY KEY, doc_id TEXT, text TEXT)"
-        )
+        conn.execute("CREATE TABLE chunks (chunk_id TEXT PRIMARY KEY, doc_id TEXT, text TEXT)")
         conn.execute(
             "CREATE TABLE ingest_runs ("
             "run_id TEXT PRIMARY KEY, doc_id TEXT NOT NULL, "
@@ -270,9 +274,7 @@ class TestCorpusFingerprint:
             "key TEXT PRIMARY KEY DEFAULT 'retrieval', "
             "value INTEGER NOT NULL DEFAULT 0, updated_at TEXT)"
         )
-        conn.execute(
-            "INSERT INTO cache_revision (key, value) VALUES ('retrieval', 0)"
-        )
+        conn.execute("INSERT INTO cache_revision (key, value) VALUES ('retrieval', 0)")
         conn.commit()
         return conn
 
@@ -290,10 +292,7 @@ class TestCorpusFingerprint:
         conn = self._make_docstore(tmp_path)
         fp1 = get_corpus_fingerprint(conn)
         conn.execute("INSERT INTO chunks VALUES ('c1', 'doc1', 'text')")
-        conn.execute(
-            "INSERT INTO ingest_runs (run_id, doc_id, status) "
-            "VALUES ('r1', 'doc1', 'COMMITTED')"
-        )
+        conn.execute("INSERT INTO ingest_runs (run_id, doc_id, status) VALUES ('r1', 'doc1', 'COMMITTED')")
         conn.commit()
         fp2 = get_corpus_fingerprint(conn)
         assert fp1 != fp2
@@ -301,10 +300,7 @@ class TestCorpusFingerprint:
     def test_fingerprint_changes_after_delete(self, tmp_path):
         conn = self._make_docstore(tmp_path)
         conn.execute("INSERT INTO chunks VALUES ('c1', 'doc1', 'text')")
-        conn.execute(
-            "INSERT INTO ingest_runs (run_id, doc_id, status) "
-            "VALUES ('r1', 'doc1', 'COMMITTED')"
-        )
+        conn.execute("INSERT INTO ingest_runs (run_id, doc_id, status) VALUES ('r1', 'doc1', 'COMMITTED')")
         conn.commit()
         fp1 = get_corpus_fingerprint(conn)
         conn.execute("DELETE FROM chunks WHERE chunk_id = 'c1'")
@@ -315,10 +311,7 @@ class TestCorpusFingerprint:
     def test_fingerprint_stable_without_changes(self, tmp_path):
         conn = self._make_docstore(tmp_path)
         conn.execute("INSERT INTO chunks VALUES ('c1', 'doc1', 'text')")
-        conn.execute(
-            "INSERT INTO ingest_runs (run_id, doc_id, status) "
-            "VALUES ('r1', 'doc1', 'COMMITTED')"
-        )
+        conn.execute("INSERT INTO ingest_runs (run_id, doc_id, status) VALUES ('r1', 'doc1', 'COMMITTED')")
         conn.commit()
         fp1 = get_corpus_fingerprint(conn)
         fp2 = get_corpus_fingerprint(conn)
@@ -327,10 +320,7 @@ class TestCorpusFingerprint:
     def test_fingerprint_ignores_non_committed_runs(self, tmp_path):
         conn = self._make_docstore(tmp_path)
         fp1 = get_corpus_fingerprint(conn)
-        conn.execute(
-            "INSERT INTO ingest_runs (run_id, doc_id, status) "
-            "VALUES ('r1', 'doc1', 'FAILED')"
-        )
+        conn.execute("INSERT INTO ingest_runs (run_id, doc_id, status) VALUES ('r1', 'doc1', 'FAILED')")
         conn.commit()
         assert get_corpus_fingerprint(conn) == fp1
 
@@ -345,6 +335,7 @@ class TestCorpusFingerprint:
 # ---------------------------------------------------------------------------
 # Cache miss executes pipeline; hit does not
 # ---------------------------------------------------------------------------
+
 
 class TestCacheMissHitPipelineBehavior:
     def test_miss_is_none_on_fresh_cache(self, tmp_path):
@@ -400,12 +391,15 @@ class TestCacheMissHitPipelineBehavior:
 # Benchmark use_cache flag
 # ---------------------------------------------------------------------------
 
+
 class TestBenchmarkCacheFlag:
     def test_runner_run_accepts_use_cache_false(self):
         """BenchmarkRunner.run() must accept use_cache=False without error."""
         from rag_lab.benchmark.runner import BenchmarkRunner
+
         # We just test the parameter is accepted (no call to run)
         import inspect
+
         sig = inspect.signature(BenchmarkRunner.run)
         assert "use_cache" in sig.parameters
 
@@ -413,6 +407,7 @@ class TestBenchmarkCacheFlag:
         """use_cache default must be False so benchmark skips cache by default."""
         from rag_lab.benchmark.runner import BenchmarkRunner
         import inspect
+
         sig = inspect.signature(BenchmarkRunner.run)
         assert sig.parameters["use_cache"].default is False
 
@@ -420,6 +415,7 @@ class TestBenchmarkCacheFlag:
         """--no-cache flag must exist in benchmark CLI and default to cache-off."""
         from rag_lab.benchmark import __main__ as bm
         import inspect
+
         src = inspect.getsource(bm.main)
         assert "--no-cache" in src
         assert "no_cache" in src
@@ -428,6 +424,7 @@ class TestBenchmarkCacheFlag:
 # ---------------------------------------------------------------------------
 # Vacuum
 # ---------------------------------------------------------------------------
+
 
 class TestQueryCacheVacuum:
     def test_vacuum_removes_expired_entries(self, tmp_path):

@@ -239,14 +239,19 @@ class TestChatEngineDelegationAndCache:
         verification = MagicMock()
         verification.response = "ok"
 
-        with patch("rag_lab.query_engine.process_query", return_value=[{"text": "q", "type": "original"}]), \
-             patch("rag_lab.query_engine.encode_chunks", side_effect=fake_encode), \
-             patch("rag_lab.query_engine.hybrid_search", return_value=fake_chunks) as mock_hs, \
-             patch("rag_lab.query_engine.build_prompt_plan", return_value=MagicMock(
-                 system="sys", user="usr", prompt_tokens=10, output_tokens=50, used_chunks=fake_chunks
-             )), \
-             patch("rag_lab.query_engine.generate_response", return_value="ok"), \
-             patch("rag_lab.query_engine.verify_and_score", return_value=verification):
+        with (
+            patch("rag_lab.query_engine.process_query", return_value=[{"text": "q", "type": "original"}]),
+            patch("rag_lab.query_engine.encode_chunks", side_effect=fake_encode),
+            patch("rag_lab.query_engine.hybrid_search", return_value=fake_chunks) as mock_hs,
+            patch(
+                "rag_lab.query_engine.build_prompt_plan",
+                return_value=MagicMock(
+                    system="sys", user="usr", prompt_tokens=10, output_tokens=50, used_chunks=fake_chunks
+                ),
+            ),
+            patch("rag_lab.query_engine.generate_response", return_value="ok"),
+            patch("rag_lab.query_engine.verify_and_score", return_value=verification),
+        ):
             session._run_query("q")
             assert session._last_result.cache_hit is False
             assert mock_hs.call_count == 1
@@ -307,15 +312,23 @@ class TestChatEngineDelegationAndCache:
         verification = MagicMock()
         verification.response = "ok"
 
-        with patch("rag_lab.query_engine.process_query", return_value=queries), \
-             patch("rag_lab.query_engine.encode_chunks", side_effect=fake_encode), \
-             patch("rag_lab.query_engine.hybrid_search", side_effect=fake_hybrid_search), \
-             patch("rag_lab.query_engine.build_prompt_plan", return_value=MagicMock(
-                 system="sys", user="usr", prompt_tokens=10, output_tokens=50,
-                 used_chunks=[{"chunk_id": "c1", "doc_id": "d1", "text": "t", "score": 0.8}],
-             )), \
-             patch("rag_lab.query_engine.generate_response", return_value="ok"), \
-             patch("rag_lab.query_engine.verify_and_score", return_value=verification):
+        with (
+            patch("rag_lab.query_engine.process_query", return_value=queries),
+            patch("rag_lab.query_engine.encode_chunks", side_effect=fake_encode),
+            patch("rag_lab.query_engine.hybrid_search", side_effect=fake_hybrid_search),
+            patch(
+                "rag_lab.query_engine.build_prompt_plan",
+                return_value=MagicMock(
+                    system="sys",
+                    user="usr",
+                    prompt_tokens=10,
+                    output_tokens=50,
+                    used_chunks=[{"chunk_id": "c1", "doc_id": "d1", "text": "t", "score": 0.8}],
+                ),
+            ),
+            patch("rag_lab.query_engine.generate_response", return_value="ok"),
+            patch("rag_lab.query_engine.verify_and_score", return_value=verification),
+        ):
             session._run_query("original q")
 
         assert sparse_calls == [{42: 0.99}, {}]
@@ -342,11 +355,13 @@ class TestChatEngineDelegationAndCache:
             phase_durations={"llm_generation": 0.25},
         )
 
-        with patch("rag_lab.cli_chat.run_query", return_value=qr), \
-             patch("rag_lab.cli_chat.console.input", side_effect=["Hola", "/quit"]), \
-             patch("rag_lab.cli_chat.console.print") as mock_print, \
-             patch("rag_lab.cli_chat.generate_report", return_value="PROFILE_TABLE") as mock_gen_report, \
-             patch("rag_lab.cli_chat.save_report_json") as mock_save_report:
+        with (
+            patch("rag_lab.cli_chat.run_query", return_value=qr),
+            patch("rag_lab.cli_chat.console.input", side_effect=["Hola", "/quit"]),
+            patch("rag_lab.cli_chat.console.print") as mock_print,
+            patch("rag_lab.cli_chat.generate_report", return_value="PROFILE_TABLE") as mock_gen_report,
+            patch("rag_lab.cli_chat.save_report_json") as mock_save_report,
+        ):
             session.chat_loop()
 
         mock_gen_report.assert_called_once_with({"llm_generation": 0.25})
@@ -361,8 +376,7 @@ class TestChatEngineDelegationAndCache:
         from rag_lab.cli import app
 
         runner = CliRunner()
-        with patch("rag_lab.cli.setup_logging"), \
-             patch("rag_lab.cli.run_chat") as mock_run_chat:
+        with patch("rag_lab.cli.setup_logging"), patch("rag_lab.cli.run_chat") as mock_run_chat:
             res = runner.invoke(app, ["chat", "--no-cache", "--profile", "--cpu-embedding", "--cpu-reranker"])
 
         assert res.exit_code == 0

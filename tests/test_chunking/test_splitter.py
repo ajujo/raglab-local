@@ -28,6 +28,7 @@ from rag_lab.exceptions import ChunkingError
 # Tests verify behavioral contracts (monotonicity, bounds) rather than exact
 # heuristic values, which differ between real and approx tokenizers.
 
+
 class TestCountTokens:
     def test_empty_string(self):
         assert _count_tokens("") == 1  # min-clamped to 1
@@ -40,9 +41,9 @@ class TestCountTokens:
             assert _count_tokens(text) >= 1
 
     def test_longer_text_has_more_tokens(self):
-        short  = _count_tokens("word")
+        short = _count_tokens("word")
         medium = _count_tokens("A sentence about the SDMX standard.")
-        long   = _count_tokens("A sentence about the SDMX standard." * 20)
+        long = _count_tokens("A sentence about the SDMX standard." * 20)
         assert medium >= short
         assert long > medium
 
@@ -52,6 +53,7 @@ class TestCountTokens:
 
 
 # --- _is_table_line ---
+
 
 class TestIsTableLine:
     def test_valid_table_line(self):
@@ -72,6 +74,7 @@ class TestIsTableLine:
 
 # --- _merge_sibling_sections ---
 
+
 class TestMergeSiblingSections:
     def test_empty_list(self):
         assert _merge_sibling_sections([], 100) == []
@@ -79,13 +82,13 @@ class TestMergeSiblingSections:
     def test_single_section(self):
         sections = [
             {
-                'heading': type('H', (), {'title': 'Section 1'})(),
-                'heading_path': 'Section 1',
-                'text': 'Some text',
-                'tokens': 5,
-                'relative_pos': 0.1,
-                'level': 1,
-                'parent_id': 1,
+                "heading": type("H", (), {"title": "Section 1"})(),
+                "heading_path": "Section 1",
+                "text": "Some text",
+                "tokens": 5,
+                "relative_pos": 0.1,
+                "level": 1,
+                "parent_id": 1,
             }
         ]
         result = _merge_sibling_sections(sections, 100)
@@ -94,48 +97,48 @@ class TestMergeSiblingSections:
     def test_merge_small_siblings(self):
         sections = [
             {
-                'heading': type('H', (), {'title': 'A'})(),
-                'heading_path': 'Section A',
-                'text': 'Text A',
-                'tokens': 5,
-                'relative_pos': 0.1,
-                'level': 1,
-                'parent_id': 1,
+                "heading": type("H", (), {"title": "A"})(),
+                "heading_path": "Section A",
+                "text": "Text A",
+                "tokens": 5,
+                "relative_pos": 0.1,
+                "level": 1,
+                "parent_id": 1,
             },
             {
-                'heading': type('H', (), {'title': 'B'})(),
-                'heading_path': 'Section B',
-                'text': 'Text B',
-                'tokens': 5,
-                'relative_pos': 0.2,
-                'level': 1,
-                'parent_id': 1,
+                "heading": type("H", (), {"title": "B"})(),
+                "heading_path": "Section B",
+                "text": "Text B",
+                "tokens": 5,
+                "relative_pos": 0.2,
+                "level": 1,
+                "parent_id": 1,
             },
         ]
         result = _merge_sibling_sections(sections, 100)
         assert len(result) == 1  # merged
-        assert 'A' in result[0]['heading_path']
-        assert 'B' in result[0]['heading_path']
+        assert "A" in result[0]["heading_path"]
+        assert "B" in result[0]["heading_path"]
 
     def test_no_merge_different_parents(self):
         sections = [
             {
-                'heading': type('H', (), {'title': 'A'})(),
-                'heading_path': 'Section A',
-                'text': 'Text A',
-                'tokens': 5,
-                'relative_pos': 0.1,
-                'level': 1,
-                'parent_id': 1,
+                "heading": type("H", (), {"title": "A"})(),
+                "heading_path": "Section A",
+                "text": "Text A",
+                "tokens": 5,
+                "relative_pos": 0.1,
+                "level": 1,
+                "parent_id": 1,
             },
             {
-                'heading': type('H', (), {'title': 'B'})(),
-                'heading_path': 'Section B',
-                'text': 'Text B',
-                'tokens': 5,
-                'relative_pos': 0.2,
-                'level': 1,
-                'parent_id': 2,
+                "heading": type("H", (), {"title": "B"})(),
+                "heading_path": "Section B",
+                "text": "Text B",
+                "tokens": 5,
+                "relative_pos": 0.2,
+                "level": 1,
+                "parent_id": 2,
             },
         ]
         result = _merge_sibling_sections(sections, 100)
@@ -144,22 +147,22 @@ class TestMergeSiblingSections:
     def test_merge_cap(self):
         sections = [
             {
-                'heading': type('H', (), {'title': 'A'})(),
-                'heading_path': 'Section A',
-                'text': 'a' * 2000,
-                'tokens': 500,
-                'relative_pos': 0.1,
-                'level': 1,
-                'parent_id': 1,
+                "heading": type("H", (), {"title": "A"})(),
+                "heading_path": "Section A",
+                "text": "a" * 2000,
+                "tokens": 500,
+                "relative_pos": 0.1,
+                "level": 1,
+                "parent_id": 1,
             },
             {
-                'heading': type('H', (), {'title': 'B'})(),
-                'heading_path': 'Section B',
-                'text': 'b' * 2000,
-                'tokens': 500,
-                'relative_pos': 0.2,
-                'level': 1,
-                'parent_id': 1,
+                "heading": type("H", (), {"title": "B"})(),
+                "heading_path": "Section B",
+                "text": "b" * 2000,
+                "tokens": 500,
+                "relative_pos": 0.2,
+                "level": 1,
+                "parent_id": 1,
             },
         ]
         result = _merge_sibling_sections(sections, 800)
@@ -169,26 +172,50 @@ class TestMergeSiblingSections:
 
 # --- _filter_tiny_chunks ---
 
+
 class TestFilterTinyChunks:
     def test_empty_list(self):
         assert _filter_tiny_chunks([]) == []
 
     def test_all_large(self):
         from rag_lab.chunking.splitter import Chunk
+
         chunks = [
-            Chunk(chunk_id="1", doc_id="doc", text="a" * 200, heading_path="H",
-                  tipo="texto", posicion_relativa=0.0, n_tokens=50),
+            Chunk(
+                chunk_id="1",
+                doc_id="doc",
+                text="a" * 200,
+                heading_path="H",
+                tipo="texto",
+                posicion_relativa=0.0,
+                n_tokens=50,
+            ),
         ]
         result = _filter_tiny_chunks(chunks)
         assert len(result) == 1
 
     def test_merge_tiny(self):
         from rag_lab.chunking.splitter import Chunk
+
         chunks = [
-            Chunk(chunk_id="1", doc_id="doc", text="a" * 200, heading_path="H",
-                  tipo="texto", posicion_relativa=0.0, n_tokens=50),
-            Chunk(chunk_id="2", doc_id="doc", text="small", heading_path="H",
-                  tipo="texto", posicion_relativa=0.5, n_tokens=10),
+            Chunk(
+                chunk_id="1",
+                doc_id="doc",
+                text="a" * 200,
+                heading_path="H",
+                tipo="texto",
+                posicion_relativa=0.0,
+                n_tokens=50,
+            ),
+            Chunk(
+                chunk_id="2",
+                doc_id="doc",
+                text="small",
+                heading_path="H",
+                tipo="texto",
+                posicion_relativa=0.5,
+                n_tokens=10,
+            ),
         ]
         result = _filter_tiny_chunks(chunks)
         # Tiny chunk merged with previous
@@ -197,9 +224,17 @@ class TestFilterTinyChunks:
 
     def test_discard_tiny_at_start(self):
         from rag_lab.chunking.splitter import Chunk
+
         chunks = [
-            Chunk(chunk_id="1", doc_id="doc", text="small", heading_path="H",
-                  tipo="texto", posicion_relativa=0.0, n_tokens=10),
+            Chunk(
+                chunk_id="1",
+                doc_id="doc",
+                text="small",
+                heading_path="H",
+                tipo="texto",
+                posicion_relativa=0.0,
+                n_tokens=10,
+            ),
         ]
         result = _filter_tiny_chunks(chunks)
         # First chunk is kept even if tiny
@@ -207,6 +242,7 @@ class TestFilterTinyChunks:
 
 
 # --- _create_chunks ---
+
 
 class TestCreateChunks:
     def test_empty_text(self):
@@ -231,6 +267,7 @@ class TestCreateChunks:
 
 
 # --- _split_into_segments ---
+
 
 class TestSplitIntoSegments:
     def test_empty(self):
@@ -275,6 +312,7 @@ class TestSplitIntoSegments:
 
 
 # --- chunk_document ---
+
 
 class TestChunkDocument:
     def test_empty_text(self):

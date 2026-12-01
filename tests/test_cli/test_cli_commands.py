@@ -18,8 +18,10 @@ class TestCLI:
         return CliRunner()
 
     def test_ingest_command(self, runner):
-        with patch("rag_lab.storage.docstore.DocStore") as mock_ds_cls, \
-             patch("rag_lab.storage.vector_store.VectorStore") as mock_vs_cls:
+        with (
+            patch("rag_lab.storage.docstore.DocStore") as mock_ds_cls,
+            patch("rag_lab.storage.vector_store.VectorStore") as mock_vs_cls,
+        ):
             mock_ds = Mock()
             mock_ds._conn = Mock()
             mock_ds_cls.return_value = mock_ds
@@ -59,15 +61,17 @@ class TestCLI:
             phase_durations={"llm_generation": 0.1},
         )
 
-        with patch("rag_lab.cli.setup_logging"), \
-             patch("rag_lab.cli.VectorStore"), \
-             patch("rag_lab.cli.FTSStore"), \
-             patch("rag_lab.cli.DocStore"), \
-             patch("rag_lab.cli.run_query", return_value=qr) as mock_run, \
-             patch("rag_lab.cli._print_feedback_hints") as mock_hints, \
-             patch("rag_lab.cli.generate_report", return_value="PERF REPORT"), \
-             patch("rag_lab.cli.save_report_json") as mock_save_report, \
-             patch("rag_lab.cli._collect_feedback") as mock_feedback:
+        with (
+            patch("rag_lab.cli.setup_logging"),
+            patch("rag_lab.cli.VectorStore"),
+            patch("rag_lab.cli.FTSStore"),
+            patch("rag_lab.cli.DocStore"),
+            patch("rag_lab.cli.run_query", return_value=qr) as mock_run,
+            patch("rag_lab.cli._print_feedback_hints") as mock_hints,
+            patch("rag_lab.cli.generate_report", return_value="PERF REPORT"),
+            patch("rag_lab.cli.save_report_json") as mock_save_report,
+            patch("rag_lab.cli._collect_feedback") as mock_feedback,
+        ):
             result = runner.invoke(app, ["query", "What is SDMX?", "--profile"])
 
         assert result.exit_code == 0
@@ -89,11 +93,13 @@ class TestCLI:
             (LLMContextOverflowError("too long"), "Context Error:"),
             (RAGLabError("rag fail"), "RAG-Lab Error:"),
         ]:
-            with patch("rag_lab.cli.setup_logging"), \
-                 patch("rag_lab.cli.VectorStore"), \
-                 patch("rag_lab.cli.FTSStore"), \
-                 patch("rag_lab.cli.DocStore"), \
-                 patch("rag_lab.cli.run_query", side_effect=exc):
+            with (
+                patch("rag_lab.cli.setup_logging"),
+                patch("rag_lab.cli.VectorStore"),
+                patch("rag_lab.cli.FTSStore"),
+                patch("rag_lab.cli.DocStore"),
+                patch("rag_lab.cli.run_query", side_effect=exc),
+            ):
                 err_res = runner.invoke(app, ["query", "What is SDMX?", "--no-feedback"])
             assert err_res.exit_code == 0
             assert label in err_res.output

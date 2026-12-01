@@ -21,6 +21,7 @@ from typing import Dict, List, Sequence, Tuple
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _build_grade_maps(query_item: dict) -> Tuple[Dict[str, int], Dict[str, int]]:
     """Return (doc_relevance, chunk_relevance) grade dicts."""
     doc_rel: Dict[str, int] = dict(query_item.get("doc_relevance", {}))
@@ -67,6 +68,7 @@ def grade_results(results: List[dict], query_item: dict) -> List[int]:
 # IR metrics
 # ---------------------------------------------------------------------------
 
+
 def recall_at_k(results: List[dict], query_item: dict, k: int) -> float:
     """Doc-level recall@k: fraction of annotated relevant docs with ≥1 chunk in top-k.
 
@@ -87,9 +89,9 @@ def recall_at_k(results: List[dict], query_item: dict, k: int) -> float:
             found.add(did if did in relevant_docs else cid)
 
     # Normalise against relevant docs (not chunks)
-    denom = len(relevant_docs) + len({c for c in chunk_rel if chunk_rel[c] > 0
-                                       and results and
-                                       c not in {_result_id(r) for r in results}})
+    denom = len(relevant_docs) + len(
+        {c for c in chunk_rel if chunk_rel[c] > 0 and results and c not in {_result_id(r) for r in results}}
+    )
     denom = len(relevant_docs)  # keep denominator at doc level
     return len(found.intersection(relevant_docs)) / denom
 
@@ -134,6 +136,7 @@ def ndcg_at_k(results: List[dict], query_item: dict, k: int = 10) -> float:
 # Latency statistics
 # ---------------------------------------------------------------------------
 
+
 def latency_percentiles(
     times_ms: Sequence[float],
     percentiles: Tuple[int, ...] = (50, 95, 99),
@@ -158,6 +161,7 @@ def latency_percentiles(
 # Signal / coverage stats
 # ---------------------------------------------------------------------------
 
+
 def signal_stats(results: List[dict]) -> Dict[str, float]:
     """Fraction of results carrying each retrieval signal."""
     if not results:
@@ -173,6 +177,7 @@ def signal_stats(results: List[dict]) -> Dict[str, float]:
 # ---------------------------------------------------------------------------
 # Diversity metrics
 # ---------------------------------------------------------------------------
+
 
 def diversity_stats(
     chunks: List[dict],
@@ -200,6 +205,7 @@ def diversity_stats(
 # Aggregate over multiple queries
 # ---------------------------------------------------------------------------
 
+
 def aggregate_metrics(per_query: List[dict]) -> Dict[str, float]:
     """Mean all numeric per-query metrics."""
     if not per_query:
@@ -207,6 +213,7 @@ def aggregate_metrics(per_query: List[dict]) -> Dict[str, float]:
 
     keys = [k for k in per_query[0] if isinstance(per_query[0][k], (int, float))]
     import statistics
+
     agg: Dict[str, float] = {}
     for k in keys:
         vals = [q[k] for q in per_query if isinstance(q.get(k), (int, float))]

@@ -37,6 +37,7 @@ def pytest_configure(config):
 def pytest_collection_modifyitems(config, items):
     """Skip llm_required tests when the LLM server is not reachable."""
     import urllib.request
+
     llm_url = os.getenv("LLM_BASE_URL", "http://localhost:8000/v1")
     try:
         urllib.request.urlopen(f"{llm_url}/models", timeout=2)
@@ -50,6 +51,7 @@ def pytest_collection_modifyitems(config, items):
             if item.get_closest_marker("llm_required"):
                 item.add_marker(skip_marker)
 
+
 # Force CPU for all ML models in tests to avoid OOM on GPU
 os.environ["EMBEDDING_DEVICE"] = "cpu"
 os.environ["RERANKER_DEVICE"] = "cpu"
@@ -57,6 +59,7 @@ os.environ["RERANKER_DEVICE"] = "cpu"
 # Explicitly patch config just in case it was already imported
 try:
     import rag_lab.config as config
+
     config.EMBEDDING_DEVICE = "cpu"
 except ImportError:
     pass
@@ -115,10 +118,7 @@ def _sha256_file(path: Path) -> str:
 
 
 def _snapshot_production_hashes(paths) -> dict:
-    return {
-        str(path): (_sha256_file(path) if path.exists() else "<missing>")
-        for path in paths
-    }
+    return {str(path): (_sha256_file(path) if path.exists() else "<missing>") for path in paths}
 
 
 def _sqlite_backup(src: Path, dst: Path) -> None:
@@ -236,11 +236,13 @@ def isolate_production_stores():
         # Close singletons that may still hold a handle into the copy.
         try:
             from rag_lab.cache.query_cache import reset_cache_instance
+
             reset_cache_instance()
         except Exception:
             pass
         try:
             from rag_lab.feedback.store import reset_feedback_store_instance
+
             reset_feedback_store_instance()
         except Exception:
             pass
@@ -251,15 +253,10 @@ def isolate_production_stores():
         after = _snapshot_production_hashes(_guarded_production_paths())
         shutil.rmtree(tmp, ignore_errors=True)
 
-        changed = {
-            path: (before[path], after[path])
-            for path in before
-            if before[path] != after[path]
-        }
+        changed = {path: (before[path], after[path]) for path in before if before[path] != after[path]}
         if changed:
             details = "\n".join(
-                f"  {path}\n    before: {old}\n    after:  {new}"
-                for path, (old, new) in sorted(changed.items())
+                f"  {path}\n    before: {old}\n    after:  {new}" for path, (old, new) in sorted(changed.items())
             )
             pytest.fail(
                 "PRODUCTION STORE MODIFIED BY TEST SUITE — isolation leak.\n"
@@ -278,10 +275,12 @@ def reset_ml_caches():
     """
     # Reset embedding model cache
     from rag_lab.embedding.encoder import reset_embedding_cache
+
     reset_embedding_cache()
 
     # Reset reranker cache
     from rag_lab.retrieval.reranker import reset_reranker_cache
+
     reset_reranker_cache()
 
     yield
@@ -390,4 +389,5 @@ def test_assets_dir():
         pathlib.Path: Path to the test assets directory.
     """
     from pathlib import Path
+
     return Path(__file__).parent / "assets"

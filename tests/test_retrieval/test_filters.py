@@ -11,6 +11,7 @@ from rag_lab.storage.metadata_store import MetadataStore
 # Fixture: populated metadata DB
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def metadata_conn(tmp_path):
     """
@@ -33,15 +34,15 @@ def metadata_conn(tmp_path):
     conn.commit()
 
     meta.upsert_document("doc_glossary", source_id="sdmx", status="active")
-    meta.upsert_document("doc_guide",    source_id="sdmx", status="active")
-    meta.upsert_document("doc_notas",                      status="active")
-    meta.upsert_document("doc_test",                       status="archived")
+    meta.upsert_document("doc_guide", source_id="sdmx", status="active")
+    meta.upsert_document("doc_notas", status="active")
+    meta.upsert_document("doc_test", status="archived")
     conn.commit()
 
     meta.assign_tag("doc_glossary", "glossary")
-    meta.assign_tag("doc_guide",    "guide")
-    meta.assign_tag("doc_notas",    "guide")
-    meta.assign_tag("doc_test",     "test")
+    meta.assign_tag("doc_guide", "guide")
+    meta.assign_tag("doc_notas", "guide")
+    meta.assign_tag("doc_test", "test")
     conn.commit()
 
     yield conn
@@ -51,6 +52,7 @@ def metadata_conn(tmp_path):
 # ---------------------------------------------------------------------------
 # FilterSpec.is_empty
 # ---------------------------------------------------------------------------
+
 
 class TestFilterSpecIsEmpty:
     def test_empty_filter_returns_none(self, metadata_conn):
@@ -77,6 +79,7 @@ class TestFilterSpecIsEmpty:
 # ---------------------------------------------------------------------------
 # resolve_filter
 # ---------------------------------------------------------------------------
+
 
 class TestResolveFilter:
     def test_filter_by_explicit_doc_ids(self, metadata_conn):
@@ -143,6 +146,7 @@ class TestResolveFilter:
 # filter_stats
 # ---------------------------------------------------------------------------
 
+
 class TestFilterStats:
     def test_filter_stats_total_and_matched(self, metadata_conn):
         spec = FilterSpec(source_id="sdmx", status=None)
@@ -164,6 +168,7 @@ class TestFilterStats:
 # ---------------------------------------------------------------------------
 # Graceful fallback when documents table is missing
 # ---------------------------------------------------------------------------
+
 
 class TestGracefulFallback:
     def test_graceful_fallback_missing_documents_table(self, tmp_path):

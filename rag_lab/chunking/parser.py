@@ -15,11 +15,12 @@ logger = logging.getLogger("rag_lab")
 @dataclass
 class Heading:
     """Represents a Markdown heading in the document."""
-    level: int          # Heading level (1-6)
-    title: str          # Heading text
-    position: int       # Line number (1-based)
-    children: List['Heading'] = field(default_factory=list)
-    parent: Optional['Heading'] = None
+
+    level: int  # Heading level (1-6)
+    title: str  # Heading text
+    position: int  # Line number (1-based)
+    children: List["Heading"] = field(default_factory=list)
+    parent: Optional["Heading"] = None
 
     def __post_init__(self) -> None:
         # Normalize explicit None from callers using the previous default.
@@ -40,7 +41,7 @@ class Heading:
             current = current.parent
         return parts
 
-    def add_child(self, heading: 'Heading') -> None:
+    def add_child(self, heading: "Heading") -> None:
         """Add a heading as a child of this heading."""
         self.children.append(heading)
         heading.parent = self
@@ -56,21 +57,23 @@ def parse_headings(text: str) -> List[Heading]:
         List of Heading objects in order of appearance.
     """
     headings = []
-    lines = text.split('\n')
+    lines = text.split("\n")
 
     # Match lines that start with # (Markdown heading)
-    heading_pattern = re.compile(r'^(#{1,6})\s+(.+)$')
+    heading_pattern = re.compile(r"^(#{1,6})\s+(.+)$")
 
     for line_num, line in enumerate(lines, start=1):
         match = heading_pattern.match(line.strip())
         if match:
             level = len(match.group(1))
             title = match.group(2).strip()
-            headings.append(Heading(
-                level=level,
-                title=title,
-                position=line_num,
-            ))
+            headings.append(
+                Heading(
+                    level=level,
+                    title=title,
+                    position=line_num,
+                )
+            )
 
     logger.info(f"Parsed {len(headings)} headings")
     return headings

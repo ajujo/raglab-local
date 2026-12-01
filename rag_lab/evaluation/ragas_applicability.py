@@ -9,6 +9,7 @@ Designed to run in the ``rag-lab`` environment (no ragas dependency).
 ``scripts/ragas_eval.py`` imports this module by adding the repo root to
 sys.path.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -44,6 +45,7 @@ VALID_DECISIONS: frozenset[str] = frozenset(
     }
 )
 
+
 class ApplicabilityEntry(NamedTuple):
     applicable: bool
     reason: str
@@ -76,17 +78,11 @@ def load_applicability_map(
         decision = ragas_meta.get("decision", "")
         if reason not in VALID_REASONS:
             raise ValueError(
-                f"Query {qid}: invalid applicability_reason '{reason}'. "
-                f"Valid values: {sorted(VALID_REASONS)}"
+                f"Query {qid}: invalid applicability_reason '{reason}'. Valid values: {sorted(VALID_REASONS)}"
             )
         if decision and decision not in VALID_DECISIONS:
-            raise ValueError(
-                f"Query {qid}: invalid decision '{decision}'. "
-                f"Valid values: {sorted(VALID_DECISIONS)}"
-            )
-        result[qid] = ApplicabilityEntry(
-            applicable=bool(applicable), reason=reason, decision=decision
-        )
+            raise ValueError(f"Query {qid}: invalid decision '{decision}'. Valid values: {sorted(VALID_DECISIONS)}")
+        result[qid] = ApplicabilityEntry(applicable=bool(applicable), reason=reason, decision=decision)
 
     return result
 
@@ -105,9 +101,7 @@ def split_by_applicability(
     not_applicable: list[dict] = []
     for row in per_query:
         qid = row.get("query_id", "")
-        entry = applicability_map.get(
-            qid, ApplicabilityEntry(applicable=True, reason="normal_in_corpus")
-        )
+        entry = applicability_map.get(qid, ApplicabilityEntry(applicable=True, reason="normal_in_corpus"))
         if entry.applicable:
             applicable.append(row)
         else:
@@ -147,11 +141,13 @@ def compute_no_answer_correctness(
     from rag_lab.evaluation.eval_utils import is_abstention
 
     negative_rows = [
-        row for row in rows
+        row
+        for row in rows
         if applicability_map.get(
             row.get("query_id", ""),
             ApplicabilityEntry(True, "normal_in_corpus"),
-        ).decision == "keep_as_no_answer_test"
+        ).decision
+        == "keep_as_no_answer_test"
     ]
 
     per_query_results = []
@@ -191,9 +187,7 @@ def build_applicability_report(
     Per-query scores are never modified.  Not-applicable rows remain visible
     in ``not_applicable_queries`` with their original scores.
     """
-    applicable_rows, not_applicable_rows = split_by_applicability(
-        per_query, applicability_map
-    )
+    applicable_rows, not_applicable_rows = split_by_applicability(per_query, applicability_map)
 
     report: dict = {
         "n_all": len(per_query),
@@ -212,9 +206,7 @@ def build_applicability_report(
 
     for row in not_applicable_rows:
         qid = row.get("query_id", "")
-        entry = applicability_map.get(
-            qid, ApplicabilityEntry(applicable=True, reason="normal_in_corpus")
-        )
+        entry = applicability_map.get(qid, ApplicabilityEntry(applicable=True, reason="normal_in_corpus"))
         record: dict = {
             "query_id": qid,
             "question": row.get("question", ""),

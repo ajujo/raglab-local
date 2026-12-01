@@ -28,26 +28,61 @@ def stores(tmp_path):
     t2, w2 = _make_blob([2, 3], [0.6, 0.9])
     t3, w3 = _make_blob([4, 5], [0.3, 0.4])
 
-    ds.add([
-        {"chunk_id": "c1", "doc_id": "doc1", "text": "SDMX data exchange standard",
-         "heading_path": "Intro", "tipo": "texto", "posicion_relativa": 0.1,
-         "n_tokens": 5, "line_start": 1, "line_end": 5,
-         "sparse_tokens": t1, "sparse_weights": w1,
-         "embedding_model_name": "bge", "embedding_model_version": "1",
-         "embedding_dim": 4, "sparse_format_version": 1},
-        {"chunk_id": "c2", "doc_id": "doc1", "text": "Metadata structure definition",
-         "heading_path": "Meta", "tipo": "texto", "posicion_relativa": 0.3,
-         "n_tokens": 4, "line_start": 6, "line_end": 10,
-         "sparse_tokens": t2, "sparse_weights": w2,
-         "embedding_model_name": "bge", "embedding_model_version": "1",
-         "embedding_dim": 4, "sparse_format_version": 1},
-        {"chunk_id": "c3", "doc_id": "doc2", "text": "Glossary of key terms",
-         "heading_path": "Glossary", "tipo": "texto", "posicion_relativa": 0.5,
-         "n_tokens": 4, "line_start": 1, "line_end": 3,
-         "sparse_tokens": t3, "sparse_weights": w3,
-         "embedding_model_name": "bge", "embedding_model_version": "1",
-         "embedding_dim": 4, "sparse_format_version": 1},
-    ])
+    ds.add(
+        [
+            {
+                "chunk_id": "c1",
+                "doc_id": "doc1",
+                "text": "SDMX data exchange standard",
+                "heading_path": "Intro",
+                "tipo": "texto",
+                "posicion_relativa": 0.1,
+                "n_tokens": 5,
+                "line_start": 1,
+                "line_end": 5,
+                "sparse_tokens": t1,
+                "sparse_weights": w1,
+                "embedding_model_name": "bge",
+                "embedding_model_version": "1",
+                "embedding_dim": 4,
+                "sparse_format_version": 1,
+            },
+            {
+                "chunk_id": "c2",
+                "doc_id": "doc1",
+                "text": "Metadata structure definition",
+                "heading_path": "Meta",
+                "tipo": "texto",
+                "posicion_relativa": 0.3,
+                "n_tokens": 4,
+                "line_start": 6,
+                "line_end": 10,
+                "sparse_tokens": t2,
+                "sparse_weights": w2,
+                "embedding_model_name": "bge",
+                "embedding_model_version": "1",
+                "embedding_dim": 4,
+                "sparse_format_version": 1,
+            },
+            {
+                "chunk_id": "c3",
+                "doc_id": "doc2",
+                "text": "Glossary of key terms",
+                "heading_path": "Glossary",
+                "tipo": "texto",
+                "posicion_relativa": 0.5,
+                "n_tokens": 4,
+                "line_start": 1,
+                "line_end": 3,
+                "sparse_tokens": t3,
+                "sparse_weights": w3,
+                "embedding_model_name": "bge",
+                "embedding_model_version": "1",
+                "embedding_dim": 4,
+                "sparse_format_version": 1,
+            },
+        ]
+    )
 
     fts = FTSStore(db_path=db_path)
     fts.initialize()
@@ -67,7 +102,9 @@ class TestHybridSearchV2:
 
         results = hybrid_search(
             "SDMX standard",
-            mock_vs, ds, fts,
+            mock_vs,
+            ds,
+            fts,
             query_dense=query_dense,
             query_sparse=query_sparse,
             top_k=3,
@@ -92,7 +129,9 @@ class TestHybridSearchV2:
         # diversity_mode="off" explicitly bypasses MMR so results remain sorted by rrf_score
         results = hybrid_search(
             "SDMX",
-            mock_vs, ds, fts,
+            mock_vs,
+            ds,
+            fts,
             query_dense=np.zeros(4, dtype="float32"),
             query_sparse={1: 1.0},
             top_k=5,
@@ -110,7 +149,9 @@ class TestHybridSearchV2:
 
         results = hybrid_search(
             "SDMX",
-            mock_vs, ds, fts,
+            mock_vs,
+            ds,
+            fts,
             query_dense=np.zeros(4, dtype="float32"),
             query_sparse={},
             top_k=5,
@@ -127,7 +168,9 @@ class TestHybridSearchV2:
 
         results = hybrid_search(
             "SDMX",
-            mock_vs, ds, fts,
+            mock_vs,
+            ds,
+            fts,
             query_dense=None,
             query_sparse=None,
             top_k=5,
@@ -147,7 +190,9 @@ class TestHybridSearchV2:
 
         results = hybrid_search(
             "SDMX",
-            mock_vs, ds, fts,
+            mock_vs,
+            ds,
+            fts,
             query_dense=np.zeros(4, dtype="float32"),
             query_sparse={1: 0.5},
             top_k=3,

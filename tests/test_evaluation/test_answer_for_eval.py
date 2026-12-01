@@ -1,11 +1,9 @@
 """Tests for eval_utils: strip_inline_citations_for_eval and is_abstention."""
 
-
 from rag_lab.evaluation.eval_utils import is_abstention, strip_inline_citations_for_eval
 
 
 class TestStripInlineCitationsForEval:
-
     # ------------------------------------------------------------------
     # Happy-path cases
     # ------------------------------------------------------------------
@@ -39,10 +37,7 @@ class TestStripInlineCitationsForEval:
         assert result == text
 
     def test_citation_mid_sentence(self):
-        text = (
-            "A codelist [[3] Fuente: SDMX_Glossary | Sección: Codelist | Líneas: 100-110] "
-            "defines allowed values."
-        )
+        text = "A codelist [[3] Fuente: SDMX_Glossary | Sección: Codelist | Líneas: 100-110] defines allowed values."
         result = strip_inline_citations_for_eval(text)
         assert "Fuente:" not in result
         assert "A codelist" in result
@@ -50,8 +45,7 @@ class TestStripInlineCitationsForEval:
 
     def test_citation_with_long_doc_id(self):
         text = (
-            "See section [[4] Fuente: SDMX_2-1_User_Guide_6 | "
-            "Sección: 4.3.2 Data Sets | Líneas: 541-555] for details."
+            "See section [[4] Fuente: SDMX_2-1_User_Guide_6 | Sección: 4.3.2 Data Sets | Líneas: 541-555] for details."
         )
         result = strip_inline_citations_for_eval(text)
         assert "Fuente:" not in result
@@ -119,8 +113,7 @@ class TestStripInlineCitationsForEval:
 
     def test_consecutive_citations_no_double_space(self):
         text = (
-            "Concept [[1] Fuente: A | Sección: S | Líneas: 1-2]"
-            "[[2] Fuente: B | Sección: T | Líneas: 3-4] is important."
+            "Concept [[1] Fuente: A | Sección: S | Líneas: 1-2][[2] Fuente: B | Sección: T | Líneas: 3-4] is important."
         )
         result = strip_inline_citations_for_eval(text)
         assert "  " not in result
@@ -141,16 +134,13 @@ class TestStripInlineCitationsForEval:
 
     def test_idempotent(self):
         # Applying twice should give the same result as applying once
-        text = (
-            "A concept [[1] Fuente: DocA | Sección: S | Líneas: 1-5] explained."
-        )
+        text = "A concept [[1] Fuente: DocA | Sección: S | Líneas: 1-5] explained."
         once = strip_inline_citations_for_eval(text)
         twice = strip_inline_citations_for_eval(once)
         assert once == twice
 
 
 class TestIsAbstention:
-
     def test_empty_answer_is_abstention(self):
         assert is_abstention("") is True
 
@@ -192,7 +182,10 @@ class TestIsAbstention:
         assert is_abstention("This information is not available in the current corpus.", None) is True
 
     def test_english_context_does_not_contain(self):
-        assert is_abstention("The context does not contain any information about the mandatory header elements.", None) is True
+        assert (
+            is_abstention("The context does not contain any information about the mandatory header elements.", None)
+            is True
+        )
 
     def test_english_cannot_find(self):
         assert is_abstention("I cannot find any reference to this in the provided documents.", None) is True

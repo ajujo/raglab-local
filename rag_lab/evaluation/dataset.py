@@ -40,35 +40,34 @@ def load_eval_samples(
     try:
         if queries_path.suffix in (".yaml", ".yml"):
             import yaml
+
             with open(queries_path, encoding="utf-8") as f:
                 data = yaml.safe_load(f)
         elif queries_path.suffix == ".json":
             with open(queries_path, encoding="utf-8") as f:
                 data = json.load(f)
         else:
-            raise EvaluationError(
-                f"Unsupported format: {queries_path.suffix} (use .yaml or .json)"
-            )
+            raise EvaluationError(f"Unsupported format: {queries_path.suffix} (use .yaml or .json)")
     except (OSError, IOError) as exc:
         raise FileNotFoundError(f"Cannot open {queries_path}: {exc}") from exc
     except Exception as exc:
         raise EvaluationError(f"Failed to parse {queries_path}: {exc}") from exc
 
-    raw_queries: list[dict] = (
-        data if isinstance(data, list) else data.get("queries", data)
-    )
+    raw_queries: list[dict] = data if isinstance(data, list) else data.get("queries", data)
     if not raw_queries:
         raise EvaluationError(f"No queries found in {queries_path}")
 
     filtered = [
-        q for q in raw_queries
-        if q.get("suite", EVAL_DEFAULT_SUITE) == suite
-        and (not validated_only or q.get("validated", True) is True)
+        q
+        for q in raw_queries
+        if q.get("suite", EVAL_DEFAULT_SUITE) == suite and (not validated_only or q.get("validated", True) is True)
     ]
 
     samples = [EvalSample.from_yaml_entry(q) for q in filtered]
     logger.info(
         "Loaded %d eval samples (suite=%s, validated_only=%s)",
-        len(samples), suite, validated_only,
+        len(samples),
+        suite,
+        validated_only,
     )
     return samples

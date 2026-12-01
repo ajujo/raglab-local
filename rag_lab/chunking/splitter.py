@@ -26,6 +26,7 @@ logger = logging.getLogger("rag_lab")
 @dataclass
 class Chunk:
     """Represents a single chunk of text from the document."""
+
     chunk_id: str
     doc_id: str
     text: str
@@ -51,16 +52,15 @@ class Chunk:
         }
 
 
-
 def _is_table_line(line: str) -> bool:
     """Check if a line is part of a Markdown table."""
     stripped = line.strip()
-    return '|' in stripped and stripped.startswith('|')
+    return "|" in stripped and stripped.startswith("|")
 
 
 def _is_numbered_list_line(line: str) -> bool:
     """Check if a line is part of a numbered list (e.g., '1. Agencies...')."""
-    return bool(re.match(r'^\d+\.\s+\S', line.strip()))
+    return bool(re.match(r"^\d+\.\s+\S", line.strip()))
 
 
 def _make_chunk_id(doc_id: str, line_start: int, text: str) -> str:
@@ -175,7 +175,7 @@ def chunk_document(
     all_headings = _collect_all_headings(roots)
     parent_map = _build_parent_map(roots)
 
-    lines = text.split('\n')
+    lines = text.split("\n")
     total_lines = len(lines)
 
     # Step 1: Collect all sections with their text and metadata
@@ -188,7 +188,7 @@ def chunk_document(
         else:
             end_line = total_lines
 
-        section_text = '\n'.join(lines[start_line:end_line]).strip()
+        section_text = "\n".join(lines[start_line:end_line]).strip()
         if not section_text:
             continue
 
@@ -196,26 +196,28 @@ def chunk_document(
 
         # Skip Table of Contents sections
         title_lower = heading.title.strip().lower()
-        if title_lower in ('contents', 'table of contents', 'índice', 'toc'):
+        if title_lower in ("contents", "table of contents", "índice", "toc"):
             logger.debug(f"Skipping TOC section: {heading_path}")
             continue
 
         # Collapse excessive whitespace
-        section_text = re.sub(r'\n{3,}', '\n\n', section_text)
+        section_text = re.sub(r"\n{3,}", "\n\n", section_text)
 
         relative_pos = start_line / total_lines
 
-        sections.append({
-            'heading': heading,
-            'heading_path': heading_path,
-            'text': section_text,
-            'tokens': _count_tokens(section_text),
-            'relative_pos': relative_pos,
-            'level': heading.level,
-            'parent_id': id(parent_map.get(id(heading))),
-            'line_start': start_line + 1,  # 1-based line numbers
-            'line_end': end_line,
-        })
+        sections.append(
+            {
+                "heading": heading,
+                "heading_path": heading_path,
+                "text": section_text,
+                "tokens": _count_tokens(section_text),
+                "relative_pos": relative_pos,
+                "level": heading.level,
+                "parent_id": id(parent_map.get(id(heading))),
+                "line_start": start_line + 1,  # 1-based line numbers
+                "line_end": end_line,
+            }
+        )
 
     # Step 2: Merge small sibling sections into combined chunks.
     # When consecutive headings at the same level under the same parent
@@ -228,10 +230,14 @@ def chunk_document(
     all_chunks = []
     for section in merged_sections:
         chunks = _create_chunks(
-            section['text'], doc_id, section['heading_path'],
-            section['relative_pos'], max_tokens, overlap,
-            line_start=section['line_start'],
-            line_end=section['line_end'],
+            section["text"],
+            doc_id,
+            section["heading_path"],
+            section["relative_pos"],
+            max_tokens,
+            overlap,
+            line_start=section["line_start"],
+            line_end=section["line_end"],
         )
         all_chunks.extend(chunks)
 
@@ -284,53 +290,54 @@ def _merge_sibling_sections(
         # check alone would incorrectly treat all roots as siblings.
         merge_cap = max_tokens * 2
         group = [current]
-        group_tokens = current['tokens']
+        group_tokens = current["tokens"]
         j = i + 1
 
         # Skip merging for root-level sections (no parent)
-        has_real_parent = current['parent_id'] != id(None)
+        has_real_parent = current["parent_id"] != id(None)
 
         while j < len(sections) and has_real_parent:
             candidate = sections[j]
             # Must be same level and same parent to be siblings
-            if (candidate['level'] == current['level']
-                    and candidate['parent_id'] == current['parent_id']
-                    and group_tokens + candidate['tokens'] <= merge_cap):
+            if (
+                candidate["level"] == current["level"]
+                and candidate["parent_id"] == current["parent_id"]
+                and group_tokens + candidate["tokens"] <= merge_cap
+            ):
                 group.append(candidate)
-                group_tokens += candidate['tokens']
+                group_tokens += candidate["tokens"]
                 j += 1
             else:
                 break
 
         if len(group) > 1:
             # Merge the group
-            merged_text = '\n\n'.join(s['text'] for s in group)
-            merged_path = group[0]['heading_path']
+            merged_text = "\n\n".join(s["text"] for s in group)
+            merged_path = group[0]["heading_path"]
             # Show range in heading path if multiple siblings merged
-            if group[-1]['heading_path'] != group[0]['heading_path']:
-                first_title = group[0]['heading'].title.strip()
-                last_title = group[-1]['heading'].title.strip()
-                parent_path_parts = merged_path.rsplit(' > ', 1)
+            if group[-1]["heading_path"] != group[0]["heading_path"]:
+                first_title = group[0]["heading"].title.strip()
+                last_title = group[-1]["heading"].title.strip()
+                parent_path_parts = merged_path.rsplit(" > ", 1)
                 if len(parent_path_parts) > 1:
                     merged_path = f"{parent_path_parts[0]} > {first_title} … {last_title}"
                 else:
                     merged_path = f"{first_title} … {last_title}"
 
-            result.append({
-                'heading': group[0]['heading'],
-                'heading_path': merged_path,
-                'text': merged_text,
-                'tokens': _count_tokens(merged_text),
-                'relative_pos': group[0]['relative_pos'],
-                'level': current['level'],
-                'parent_id': current['parent_id'],
-                'line_start': group[0].get('line_start', 0),
-                'line_end': group[-1].get('line_end', 0),
-            })
-            logger.debug(
-                f"Merged {len(group)} sibling sections: {merged_path} "
-                f"({group_tokens} tokens)"
+            result.append(
+                {
+                    "heading": group[0]["heading"],
+                    "heading_path": merged_path,
+                    "text": merged_text,
+                    "tokens": _count_tokens(merged_text),
+                    "relative_pos": group[0]["relative_pos"],
+                    "level": current["level"],
+                    "parent_id": current["parent_id"],
+                    "line_start": group[0].get("line_start", 0),
+                    "line_end": group[-1].get("line_end", 0),
+                }
             )
+            logger.debug(f"Merged {len(group)} sibling sections: {merged_path} ({group_tokens} tokens)")
             i = j
         else:
             result.append(current)
@@ -401,40 +408,44 @@ def _create_chunks(
         return []
 
     # Check for tables — if the section contains table lines, keep table content whole
-    text_lines = text.split('\n')
+    text_lines = text.split("\n")
     non_empty_lines = [line for line in text_lines if line.strip()]
     has_table = any(_is_table_line(line) for line in non_empty_lines)
 
     if has_table:
         # This section contains a table — keep as single chunk
         chunk_id = _make_chunk_id(doc_id, line_start, text)
-        return [Chunk(
-            chunk_id=chunk_id,
-            doc_id=doc_id,
-            text=text.strip(),
-            heading_path=heading_path,
-            tipo="tabla",
-            posicion_relativa=posicion_relativa,
-            n_tokens=_count_tokens(text),
-            line_start=line_start,
-            line_end=line_end,
-        )]
+        return [
+            Chunk(
+                chunk_id=chunk_id,
+                doc_id=doc_id,
+                text=text.strip(),
+                heading_path=heading_path,
+                tipo="tabla",
+                posicion_relativa=posicion_relativa,
+                n_tokens=_count_tokens(text),
+                line_start=line_start,
+                line_end=line_end,
+            )
+        ]
 
     # If the whole section fits in one chunk, return it directly
     total_tokens = _count_tokens(text)
     if total_tokens <= max_tokens:
         chunk_id = _make_chunk_id(doc_id, line_start, text)
-        return [Chunk(
-            chunk_id=chunk_id,
-            doc_id=doc_id,
-            text=text.strip(),
-            heading_path=heading_path,
-            tipo="texto",
-            posicion_relativa=posicion_relativa,
-            n_tokens=total_tokens,
-            line_start=line_start,
-            line_end=line_end,
-        )]
+        return [
+            Chunk(
+                chunk_id=chunk_id,
+                doc_id=doc_id,
+                text=text.strip(),
+                heading_path=heading_path,
+                tipo="texto",
+                posicion_relativa=posicion_relativa,
+                n_tokens=total_tokens,
+                line_start=line_start,
+                line_end=line_end,
+            )
+        ]
 
     # Split into overlapping chunks
     # Work with sentences/paragraphs for cleaner boundaries
@@ -457,7 +468,7 @@ def _create_chunks(
 
         if current_tokens + seg_tokens > max_tokens and current_segments:
             # Emit current chunk
-            chunk_text = '\n'.join(current_segments).strip()
+            chunk_text = "\n".join(current_segments).strip()
             if chunk_text:
                 # Calculate line range based on segment indices
                 chunk_line_start = line_start + int(current_seg_start * lines_per_segment)
@@ -467,17 +478,19 @@ def _create_chunks(
                 chunk_line_end = min(chunk_line_end, line_end)
 
                 chunk_id = _make_chunk_id(doc_id, chunk_line_start, chunk_text)
-                chunks.append(Chunk(
-                    chunk_id=chunk_id,
-                    doc_id=doc_id,
-                    text=chunk_text,
-                    heading_path=heading_path,
-                    tipo="texto",
-                    posicion_relativa=posicion_relativa,
-                    n_tokens=_count_tokens(chunk_text),
-                    line_start=chunk_line_start,
-                    line_end=chunk_line_end,
-                ))
+                chunks.append(
+                    Chunk(
+                        chunk_id=chunk_id,
+                        doc_id=doc_id,
+                        text=chunk_text,
+                        heading_path=heading_path,
+                        tipo="texto",
+                        posicion_relativa=posicion_relativa,
+                        n_tokens=_count_tokens(chunk_text),
+                        line_start=chunk_line_start,
+                        line_end=chunk_line_end,
+                    )
+                )
 
             # Backtrack for overlap: keep the last N tokens worth of segments
             overlap_segments: list[str] = []
@@ -510,24 +523,26 @@ def _create_chunks(
 
     # Emit the last chunk
     if current_segments:
-        chunk_text = '\n'.join(current_segments).strip()
+        chunk_text = "\n".join(current_segments).strip()
         if chunk_text:
             # Calculate line range for the last chunk
             chunk_line_start = line_start + int(current_seg_start * lines_per_segment)
             chunk_line_end = line_end
 
             chunk_id = _make_chunk_id(doc_id, chunk_line_start, chunk_text)
-            chunks.append(Chunk(
-                chunk_id=chunk_id,
-                doc_id=doc_id,
-                text=chunk_text,
-                heading_path=heading_path,
-                tipo="texto",
-                posicion_relativa=posicion_relativa,
-                n_tokens=_count_tokens(chunk_text),
-                line_start=chunk_line_start,
-                line_end=chunk_line_end,
-            ))
+            chunks.append(
+                Chunk(
+                    chunk_id=chunk_id,
+                    doc_id=doc_id,
+                    text=chunk_text,
+                    heading_path=heading_path,
+                    tipo="texto",
+                    posicion_relativa=posicion_relativa,
+                    n_tokens=_count_tokens(chunk_text),
+                    line_start=chunk_line_start,
+                    line_end=chunk_line_end,
+                )
+            )
 
     return chunks
 
@@ -545,7 +560,7 @@ def _split_into_segments(text: str) -> List[str]:
         List of text segments.
     """
     # Split by paragraphs first (double newline)
-    paragraphs = re.split(r'\n\s*\n', text)
+    paragraphs = re.split(r"\n\s*\n", text)
 
     segments = []
     for para in paragraphs:
@@ -554,7 +569,7 @@ def _split_into_segments(text: str) -> List[str]:
             continue
 
         # Always check for numbered lists and group them
-        lines = para.split('\n')
+        lines = para.split("\n")
         i = 0
         while i < len(lines):
             line = lines[i].strip()
@@ -565,7 +580,7 @@ def _split_into_segments(text: str) -> List[str]:
                 while j < len(lines) and _is_numbered_list_line(lines[j]):
                     list_lines.append(lines[j].strip())
                     j += 1
-                segments.append('\n'.join(list_lines))
+                segments.append("\n".join(list_lines))
                 i = j
             elif _count_tokens(para) > 200:
                 # Only split non-list lines into individual segments for long paragraphs

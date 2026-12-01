@@ -8,7 +8,6 @@ Invariants:
 Uses real SQLite/FTS stores and a real (temporary) ChromaDB collection.
 """
 
-
 import numpy as np
 import pytest
 
@@ -35,10 +34,24 @@ def real_stores(tmp_path):
     MetadataStore(conn=ds._conn).assign_tag("A", "keep")
 
     chunks = [
-        {"chunk_id": "a1", "doc_id": "A", "text": "alpha sdmx content",
-         "heading_path": "H", "line_start": 1, "line_end": 2, "n_tokens": 3},
-        {"chunk_id": "b1", "doc_id": "B", "text": "beta sdmx content",
-         "heading_path": "H", "line_start": 1, "line_end": 2, "n_tokens": 3},
+        {
+            "chunk_id": "a1",
+            "doc_id": "A",
+            "text": "alpha sdmx content",
+            "heading_path": "H",
+            "line_start": 1,
+            "line_end": 2,
+            "n_tokens": 3,
+        },
+        {
+            "chunk_id": "b1",
+            "doc_id": "B",
+            "text": "beta sdmx content",
+            "heading_path": "H",
+            "line_start": 1,
+            "line_end": 2,
+            "n_tokens": 3,
+        },
     ]
     ds.add(chunks)
 
@@ -60,7 +73,10 @@ def real_stores(tmp_path):
 
 def _run(ds, fts, vs, **kwargs):
     return hybrid_search(
-        "sdmx", vs, ds, fts,
+        "sdmx",
+        vs,
+        ds,
+        fts,
         query_dense=np.ones(1024, dtype=np.float32),
         query_sparse=None,
         top_k=10,
