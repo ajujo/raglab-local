@@ -66,6 +66,21 @@ queries:
     notes: >
       Basic definition. Training intro and Glossary have explicit definition sections.
       Technical notes give context but are less direct.
+    expected_answer: >-
+      Statistical Data and Metadata eXchange (SDMX) is an ISO international standard
+      (ISO 17369) and set of content-oriented guidelines for describing, exchanging,
+      and sharing statistical data and metadata between organisations. Sponsored by
+      seven international organisations (BIS, ECB, Eurostat, IMF, OECD, UNSD, and
+      World Bank), it combines an information model, standard exchange formats,
+      content-oriented guidelines, and an IT architecture with web services for
+      automated discovery, dissemination, and reporting.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Statistical Data and Metadata eXchange, SDMX"
+      - doc_id: SDMX-Training-introduction-2015
+        section: "1 SDMX in short"
+      - doc_id: SDMX-Training-introduction-2015
+        section: "3 Background: origin and purpose of SDMX"
 
   - id: q003
     text: "What is a Data Structure Definition in SDMX?"
@@ -82,6 +97,20 @@ queries:
     notes: >
       DSD is a core SDMX concept. Glossary has the canonical definition.
       Both technical notes and user guide provide usage context.
+    expected_answer: >-
+      A Data Structure Definition (DSD) is a set of structural metadata associated
+      with a Data Set that defines the structure of a multidimensional data cube by
+      specifying which statistical concepts act as Dimensions, Measures, and
+      Attributes, together with their coded or uncoded representations. Dimensions
+      identify series and observations (forming a key when combined with a time
+      value), the Primary Measure specifies the observed value, and Attributes
+      provide additional descriptive or qualifying metadata such as unit of measure,
+      confidentiality status, or series title.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Data Structure Definition, DSD"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.3.1 Defining Data Structures"
 
   - id: q005
     text: "What is a code list in SDMX?"
@@ -96,6 +125,19 @@ queries:
       Notas_Tecnicas_SDMX_2.1: 2
     notes: >
       Code list definition. Glossary has the definition; technical notes show usage.
+    expected_answer: >-
+      A code list (Codelist) is a predefined enumeration of codes, each with an
+      identifier (code value), name, and description, from which coded statistical
+      concepts take their valid values in data and metadata sets. Reusing common code
+      lists across structures improves interoperability and reduces the need for
+      mapping between systems. Since SDMX 2.1, a partial code list can also be
+      extracted from a larger full code list via a Constraint to expose only the
+      codes valid for a specific Data Structure Definition.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Codelist"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.4.1.2 Defining Data Structure Definitions (DSDs)"
 
   - id: q007
     text: "What is a concept scheme in SDMX?"
@@ -124,6 +166,21 @@ queries:
       SDMX_2-1_User_Guide_6: 2
     notes: >
       Structural artefact for data provision. Glossary is primary source.
+    expected_answer: >-
+      A Provision Agreement is a structural metadata artefact representing the
+      arrangement under which a Data Provider supplies data or metadata for a
+      specific structure usage, such as a Dataflow or Metadataflow. It links the Data
+      Provider to the flow (and thus to the underlying DSD or MSD), may attach
+      constraints that narrow the scope of data or metadata supplied, and serves in
+      an SDMX Registry as the anchor connecting a Registration (data source URL) to
+      its provider and structure.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Provision Agreement"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "8.4.3 Provisioning Metadata Repository"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "8.5.2 Registration Service"
 
   - id: q015
     text: "What is the difference between an attachment constraint and a content constraint in SDMX?"
@@ -141,6 +198,26 @@ queries:
       Constraint types. User Guide covers both in detail for data constraint usage.
       Glossary has canonical definitions. Technical notes discuss constraint application.
       Multi-doc query but User_Guide is deepest source.
+    expected_answer: >-
+      A Content Constraint specifies a subset of the possible content of a data or
+      metadata source, either the allowable content restricting valid values during
+      reporting and exchange or the actual content (keys and component values)
+      currently available in a data source, using cube regions or key sets, and
+      follows cascade and inheritance rules across DSD/MSD, Dataflow/Metadataflow,
+      and Provision Agreement levels. An Attachment Constraint (also called an
+      attachable constraint) instead defines reusable cube slices (subsets of data
+      sets, keys, or dimension values) solely to identify the target regions to which
+      data attributes (via a DSD Group) or reference metadata (via an MSD Constraint
+      Content Target) may be attached.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Constraint"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "8.2 Types of Constraint"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.4.1.1.4 Constraint Content Target"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "6.4 Querying Data"
 
   - id: q016
     text: "What is a dataflow in SDMX?"
@@ -189,6 +266,21 @@ queries:
     notes: >
       MSD definition. Glossary primary. User Guide covers usage context.
       Notas mentions it tangentially.
+    expected_answer: >-
+      A Metadata Structure Definition (MSD) is a structural metadata specification
+      that defines the allowed content and attachment rules of a Metadata Set for
+      reference metadata. Unlike a DSD, an MSD has no measures and can define
+      multiple Metadata Targets, which specify the types of SDMX objects or full or
+      partial data keys to which metadata may be attached, and one or more Report
+      Structures made up of optionally hierarchical Metadata Attributes linked to
+      concepts and their representations.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Metadata Structure Definition, MSD"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.4.1 Defining Metadata Structures"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "5.2 Identification of the Object Type to which the Metadata is to be Attached"
 
   - id: q019
     text: "What is a Data Provider Scheme in SDMX?"
@@ -287,6 +379,25 @@ queries:
     notes: >
       Time series representation is covered in depth in the user guide.
       Technical notes have complementary structural information.
+    expected_answer: >-
+      In SDMX, time series are structured as series of observations sharing the same
+      values across all identifying dimensions (the series key) and disambiguated by
+      the time dimension at the observation level. Each observation pairs a distinct
+      time value, expressed using an allowable SDMX time representation such as a
+      Gregorian period, standard reporting period, date-time, or time range, with an
+      observed value (OBS_VALUE) and any associated data attributes attached at the
+      data set, group, series, or observation level. By convention, central
+      institutions place the Frequency dimension first in the key structure, and SDMX
+      2.1 provides dedicated time-series message formats (GenericTimeSeriesData and
+      StructureSpecificTimeSeriesData) that restrict the observation dimension to
+      time.
+    expected_answer_sources:
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.3.1.1.2 Dimensions"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.3.2 Data Sets"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: '3.4.2.2 Positioning of the Dimension "Frequency"'
 
   - id: q006
     text: "What organisations maintain the SDMX standard?"
@@ -317,6 +428,25 @@ queries:
       SDMX_Glossary: 1
     notes: >
       Metadata reporting framework. User guide chapter 6 covers this in depth.
+    expected_answer: >-
+      SDMX handles reference metadata reporting through Metadata Structure
+      Definitions (MSDs) and Metadata Sets, allowing explanatory and quality metadata
+      to be structured, validated, and late-bound to data or structural artefacts
+      independently of data sets. An MSD defines Metadata Targets (specifying the
+      object types to which metadata can attach, such as data sets, identifiable
+      objects, full or partial data keys, attachment constraints, or reporting
+      periods) and one or more Report Structures made up of hierarchical Metadata
+      Attributes derived from concepts. Actual reported content is exchanged in a
+      Metadata Set conforming to a single MSD, containing one or more metadata
+      reports that pair a unique target reference with an attribute value set in
+      either generic or structure-specific format.
+    expected_answer_sources:
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.4 Metadata"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.4.2 Metadata Sets"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "5 Metadata Structure Definition (MSD)"
 
   - id: q010
     text: "What are the SDMX reporting periods?"
@@ -346,6 +476,27 @@ queries:
       SDMX_2-1_User_Guide_6: 2
     notes: >
       Version comparison. Technical notes for SDMX 2.1 cover evolution explicitly.
+    expected_answer: >-
+      Compared to SDMX 1.0 (which covered only basic data structures, XML and
+      EDIFACT data exchange, and SOAP/WSDL query guidelines) and SDMX 2.0 (which
+      added reference metadata and Registry XML interfaces), SDMX 2.1 simplifies and
+      extends the standard in several ways. It consolidates the four version 2.0 XML
+      data message formats (Generic, Compact, Cross-Sectional, and Utility) into two
+      core formats, GenericData and StructureSpecificData (plus their time-series
+      variants), allowing any dimension as the observation dimension or flat
+      ungrouped observations. SDMX 2.1 also expands Web Services with a RESTful
+      interface, standard functions, and error messages, replaces the term Key family
+      with Data Structure Definition in XML schemas and the Information Model,
+      replaces DSD groups with Attribute Relationships (retaining groups for
+      compatibility), removes the mandatory time-format attribute recommendation, and
+      enhances Constraints and MSD target attachment including full or partial keys.
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "2 General Notes on This Document"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.3.1 Format Optimizations and Differences"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "2.3 The History of SDMX and its Work Products"
 
   - id: q014
     text: "How do you retrieve statistical data using the SDMX RESTful web services API?"
@@ -361,6 +512,25 @@ queries:
     notes: >
       REST API queries (section 16.x of the User Guide). Multi-chunk answer covering
       URL structure, query parameters, response formats.
+    expected_answer: >-
+      To retrieve statistical data via the SDMX RESTful web services API, clients
+      issue HTTP requests to the service entry point using a URL pattern aligned with
+      the SDMX Information Model: http://[ws-entry-point]/data/{flowRef} for an
+      entire dataset, or http://[ws-entry-point]/data/{flowRef}/{key}/{providerRef}
+      with query parameters such as startPeriod, endPeriod, and detail (for example
+      detail=dataonly) to filter by dimension keys and time ranges. Because REST
+      focuses on identification and referencing rather than text search, clients
+      typically first discover available categories, dataflows, and the associated
+      DSD (for example via /dataflow/{agency}/{id}/{version}?references=descendants)
+      and optionally check content constraints or request key-only responses to
+      construct valid dimension selections.
+    expected_answer_sources:
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "6.2.1 REST and SOAP"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "15.4.1 REST"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "16.4.6 Query Database"
 
   - id: q022
     text: "What character encoding and format requirements apply to SDMX-ML messages?"
@@ -376,6 +546,26 @@ queries:
     notes: >
       SDMX-ML encoding/format requirements (section 3.3.1 of Notas). Technical notes
       cover character sets, namespaces, and XML requirements.
+    expected_answer: >-
+      All SDMX-ML messages must use UTF-8 character encoding and conform to XML
+      syntax derived from the SDMX Information Model (using W3C XML Schema data types
+      and facets, with structure-specific messages enabling XML parser validation
+      against the DSD schema and generic messages validating XML syntax while leaving
+      structural validation to applications). When interoperability and
+      transformation with SDMX-EDI (which uses ISO 8879-1 / ISO 8859-1 encoding) are
+      required, conversion tools must map between UTF-8 and ISO 8879-1 and the
+      Technical Notes recommend interoperability conventions such as ISO 8859-1
+      character sets for names (max 70 chars), descriptions (max 350 chars), and
+      uncoded text (max 1050 chars), identifiers up to 18 uppercase alphanumeric or
+      underscore characters starting with a letter, and dimension codes restricted to
+      A-Z, 0-9, and underscore.
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "Character Encodings"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.3.1 Format Optimizations and Differences"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.3.2 Data Types"
 
   - id: q023
     text: "What types of constraints can be applied to SDMX dataflows?"
@@ -425,6 +615,25 @@ queries:
     notes: >
       Format comparison. Technical notes have detailed comparison; training intro
       covers both at a high level. Historically low recall@5 — regression sentinel.
+    expected_answer: >-
+      SDMX-ML is the XML implementation of the SDMX Information Model for exchanging
+      statistical data, structural metadata, and reference metadata, whereas SDMX-EDI
+      is the UN/EDIFACT syntax format derived from GESMES/TS and limited to time
+      series data and related structural metadata. Key technical differences include
+      character encoding (SDMX-ML uses UTF-8 while SDMX-EDI uses ISO 8879-1 / ISO
+      8859-1), structural features (SDMX-ML supports structure annotations and
+      external URI references to dependent codelists and concepts, whereas SDMX-EDI
+      does not), validation (SDMX-ML structure-specific messages allow XML parser
+      validation of syntax, data types, and structure adherence, while SDMX-EDI
+      leaves validation to dedicated applications), and data typing (XML Schema types
+      versus EDIFACT syntax conventions).
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.3 SDMX-ML and SDMX-EDI: Comparison of Expressive Capabilities and Function"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.3.1 Format Optimizations and Differences"
+      - doc_id: SDMX-Training-introduction-2015
+        section: "4 The existing versions of SDMX"
 
   # --- multi_chunk_same_doc ------------------------------------------------
 
@@ -477,6 +686,21 @@ queries:
     notes: >
       Spanish query for "dataflow" concept. Notas covers it in Spanish. Tests dense
       retrieval cross-lingual alignment and whether hybrid surfaces the Spanish source.
+    expected_answer: >-
+      Un flujo de datos (Dataflow o Dataflow Definition) es una estructura abstracta
+      sin datos que describe, categoriza y restringe el contenido admisible de los
+      conjuntos de datos (Data Sets) que los proveedores suministran para distintos
+      periodos de referencia. Identifica la Data Structure Definition (DSD) que
+      define la estructura de los datos, asocia el conjunto de datos con una o más
+      categorías de los esquemas de categorías para facilitar su búsqueda y
+      descubrimiento, y puede incluir metadatos adicionales como la periodicidad de
+      reporte o restricciones sobre los códigos válidos de una dimensión (en
+      GESMES/TS este papel corresponde al término Data Set).
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.4.2.4 Identification of the Data Flows"
+      - doc_id: SDMX_Glossary
+        section: "Dataflow"
 
   - id: q028
     text: "¿Cómo se define una estructura de datos en SDMX y cuáles son sus componentes?"
@@ -493,6 +717,25 @@ queries:
     notes: >
       Spanish query about DSD. Notas is the Spanish-language primary source.
       Tests cross-lingual dense retrieval and BM25 language limitations.
+    expected_answer: >-
+      Una Data Structure Definition (DSD) se define especificando su identificación
+      (identificador y nombre) y asociando conceptos estadísticos con sus
+      representaciones (codificadas mediante listas de códigos o no codificadas) en
+      tres tipos principales de componentes: dimensiones (al menos una, que
+      identifican de forma única cada serie u observación e incluyen las dimensiones
+      especializadas de tiempo y medida), una medida primaria obligatoria con
+      identificador fijo OBS_VALUE para el valor observado, y atributos de datos que
+      aportan metadatos descriptivos o de calidad (como unidad de medida, estado de
+      observación o título) con su nivel de adjunción o relación de atributo y estado
+      obligatorio o condicional. Además, una DSD puede declarar grupos de dimensiones
+      para adjuntar atributos sin repetirlos.
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.4.1.2 Defining Data Structure Definitions (DSDs)"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.3.1.1 Data Structure Components"
+      - doc_id: SDMX_Glossary
+        section: "Data Structure Definition, DSD"
 
   # =========================================================================
   # OFFICIAL SUITE (extended — v1.8.1 curation) — q029-q072
@@ -554,6 +797,25 @@ queries:
       Corpus verification: Glossary top (Codelist def, HCL def), User_Guide at #5.
       Comparison query requiring both Codelist and Concept Scheme definitions from
       Glossary, plus structural usage context from User_Guide.
+    expected_answer: >-
+      Both a Codelist and a Concept Scheme are versioned Item Schemes maintained by
+      an agency whose items carry an identifier, name, and description, can be reused
+      across Data Structure Definitions and Metadata Structure Definitions, and
+      support simple single-parent hierarchies within the scheme. They differ in
+      purpose: a Concept Scheme groups and defines statistical Concepts that provide
+      the semantic meaning (and optional default core representation) of DSD and MSD
+      components, whereas a Codelist defines a predefined enumeration of Code values
+      from which coded concepts take their allowable values in data and metadata sets
+      and can be subsetted into a partial codelist via a Constraint.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Codelist"
+      - doc_id: SDMX_Glossary
+        section: "Concept Scheme"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.2.1 Defining Concepts"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.2.2 Defining Code Lists"
 
   - id: q032
     text: "How do training materials and the user guide complement each other in explaining the SDMX data model?"
@@ -638,6 +900,17 @@ queries:
     notes: >
       Corpus verification: Glossary #1 ("Hierarchical Codelist, HCL"). Acronym resolves
       correctly. Uncommon acronym test passed; HCL appears explicitly in Glossary.
+    expected_answer: >-
+      In SDMX terminology, HCL stands for Hierarchical Codelist, an organised
+      collection of codes that can participate in multiple parent-child relationships
+      through one or more hierarchies and formal levels. Unlike a standard Codelist,
+      where each code can have at most one parent and can be processed as a flat
+      list, an HCL derives and combines codes from one or more Codelists to define
+      multiple hierarchies over them, such as grouping geographic codes into
+      continents or regions.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Hierarchical Codelist, HCL"
 
   # --- table_or_structured_reference (verified) ----------------------------
 
@@ -700,6 +973,29 @@ queries:
     notes: >
       Corpus verification: Notas #1 (section 4.2.1 intro) + #2 (section 4.2.8 Time Format).
       Strongly confirmed — two distinct Notas chunks about time period formats in top-2.
+    expected_answer: >-
+      SDMX 2.1 organises time representations under the Observational Time Period
+      superset into Standard Time Periods and Distinct Time Ranges, all supporting
+      optional time zone offsets. Standard Time Periods include Basic Time Periods,
+      consisting of Gregorian Time Periods based on ISO 8601 (YYYY for year, YYYY-MM
+      for year-month, YYYY-MM-DD for day) and Date Time (YYYY-MM-DDThh:mm:ss for a
+      distinct point in time), as well as Standard Reporting Periods relative to a
+      reporting year start day (YYYY-A1 year, YYYY-Ss semester, YYYY-Tt trimester,
+      YYYY-Qq quarter, YYYY-Mmm month, YYYY-Www week, and YYYY-Dddd day). When an
+      observation does not fit a predefined period, a Distinct Time Range uses the
+      ISO 8601 start/duration interval format (YYYY-MM-DD(Thh:mm:ss)?/<duration> with
+      a positive duration).
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "4.2.1 Introduction"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "4.2.4 Gregorian Time Period"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "4.2.6 Standard Reporting Period"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "4.2.8 Time Format"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.3.1.1.2 Dimensions"
 
   - id: q041
     text: "What are the mandatory header elements in an SDMX data message?"
@@ -899,6 +1195,25 @@ queries:
       Corpus verification: Glossary #1 (Annotation definition) + #2 (Annotable Artefact).
       Strongly confirmed in top-5. Hard because annotation content spreads across artefact
       types but retrieval performs well here.
+    expected_answer: >-
+      Annotations are a flexible extension mechanism available on most SDMX
+      structural metadata artefacts (Annotable Artefacts) and on Data Sets to attach
+      additional user- or organisation-specific metadata. An SDMX Annotation has a
+      defined structure with four fields: Title, Type, URL, and Text, which
+      organisations may populate in any combination. Because plain annotations carry
+      no built-in formal semantics and do not support rich sub-structures like
+      reference metadata, systems can only process them beyond display if they
+      understand their conventions; predefined, unambiguous annotations designed for
+      automated parsing are known as Standard (or machine-actionable) Annotations.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Annotation"
+      - doc_id: SDMX_Glossary
+        section: "Annotable Artefact"
+      - doc_id: SDMX_Glossary
+        section: "Standard Annotation"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.4 Metadata"
 
   - id: q056
     text: "What is the SDMX information model and what are its layers or tiers?"
@@ -1012,6 +1327,23 @@ queries:
     notes: >
       Corpus verification: Notas #1-#3 (format optimisations, GenericData) confirmed.
       Training not confirmed in top-5; downgraded from 2 to 1.
+    expected_answer: >-
+      SDMX 2.1 consolidates the four version 2.0 XML data message formats into two
+      core data formats: GenericData and StructureSpecificData (tailored to a single
+      DSD), plus two time-series variations, GenericTimeSeriesData and
+      StructureSpecificTimeSeriesData, that share the same root structure and
+      processing rules but restrict the observation dimension to time. Both core
+      formats support series oriented on any observation dimension as well as flat
+      ungrouped observations, and all SDMX data messages support delete and
+      documentation-only messages. They differ mainly in validation: GenericData
+      leaves structural and data-type validation beyond XML syntax to applications,
+      whereas StructureSpecificData allows a generic XML parser to validate XML
+      syntax, data typing, and adherence to the DSD schema.
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.3.1 Format Optimizations and Differences"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "Validation"
 
   - id: q064
     text: "How are dimensions and attributes defined within an SDMX Data Structure Definition?"
@@ -1083,6 +1415,23 @@ queries:
       Corpus verification: User_Guide dominant (#1-#4); Notas weak. Doc_relevance
       reversed from original: User_Guide promoted to 3, Notas downgraded to 1.
       Multi-language content (localised Names/Descriptions) lives in User_Guide.
+    expected_answer: >-
+      SDMX 2.1 supports multilingual metadata across both structural and reference
+      metadata. In SDMX-ML structural artefacts (such as DSDs, MSDs, Category
+      Schemes, Dataflows, and Data Providers), localised names and descriptions carry
+      language tags via the xml:lang attribute (for example <com:Name
+      xml:lang="en">). For reference metadata, textual Metadata Attribute values can
+      be reported in parallel language values and optionally structured with XHTML
+      (common:StructuredText), and data type facets in SDMX-ML include the
+      isMultiLingual boolean facet to specify that a text value may occur in more
+      than one language.
+    expected_answer_sources:
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.4.1.2.1 Metadata Attribute"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "7.3.2.2 MSD SDMX-ML"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "4.1 Representations"
 
   # --- cross_lingual_es_en (verified) --------------------------------------
 
@@ -1102,6 +1451,25 @@ queries:
       Corpus verification: Notas #3+#4 + Glossary #1 in top-5. Glossary surfaced for
       this Spanish query (dense cross-lingual alignment) — added to doc_relevance at 2.
       Tests cross-lingual retrieval of message type definitions.
+    expected_answer: >-
+      En SDMX 2.1 los mensajes de datos en formato XML (SDMX-ML) se agrupan en dos
+      tipos principales: GenericData y StructureSpecificData (específico para una DSD
+      concreta), junto con sus dos variantes orientadas exclusivamente a series
+      temporales, GenericTimeSeriesData y StructureSpecificTimeSeriesData. Ambos
+      formatos principales admiten observaciones agrupadas en series según cualquier
+      dimensión de observación o sin agrupar, y todos los mensajes de datos permiten
+      mensajes de eliminación y mensajes solo de datos o solo de documentación;
+      además, SDMX contempla el formato SDMX-EDI (basado en UN/EDIFACT / GESMES/TS)
+      para el intercambio de series temporales.
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "3.3.1 Format Optimizations and Differences"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "Update and Delete Messages and Documentation Messages"
+      - doc_id: SDMX_Glossary
+        section: "SDMX-ML"
+      - doc_id: SDMX_Glossary
+        section: "SDMX-EDI"
 
   - id: q069
     text: "¿Qué es un esquema de conceptos en SDMX y para qué se utiliza?"
@@ -1118,6 +1486,20 @@ queries:
       Corpus verification: Glossary #1+#2 (Concept Scheme definitions) + Notas #4.
       Glossary more dominant than expected for Spanish query — promoted to 3. Notas
       confirmed at #4. Tests cross-lingual dense alignment for concept scheme.
+    expected_answer: >-
+      Un esquema de conceptos (Concept Scheme) es un conjunto de conceptos
+      estadísticos mantenido por una agencia de mantenimiento que agrupa dichos
+      conceptos y proporciona sus identificadores, nombres y definiciones. Se utiliza
+      como fuente de conceptos para construir tanto Data Structure Definitions (DSD)
+      como Metadata Structure Definitions (MSD), pudiendo definir una representación
+      básica (core representation, como una lista de códigos o un tipo de dato) para
+      cada concepto y reutilizarse de forma coherente entre distintas estructuras de
+      datos y metadatos.
+    expected_answer_sources:
+      - doc_id: SDMX_Glossary
+        section: "Concept Scheme"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "7.5 SDMX Cross Domain Concept Scheme"
 
   - id: q070
     text: "¿Cómo se utilizan las restricciones en SDMX para limitar los datos válidos?"
@@ -1133,6 +1515,27 @@ queries:
     notes: >
       Corpus verification: Notas #1+#2 (Constraints sections) + User_Guide #3+#4
       confirmed in top-5. Both sources confirmed; original grades correct.
+    expected_answer: >-
+      En SDMX, las restricciones de contenido (Content Constraints) limitan los datos
+      válidos especificando un subconjunto del cubo teórico definido por la DSD, ya
+      sea como contenido permitido (allowable content) para restringir los valores
+      aceptados al reportar o intercambiar datos, o como contenido real disponible
+      (actual content), mediante regiones del cubo (Cube Regions sobre selecciones de
+      miembros o códigos) o conjuntos de claves (Key Sets). Estas restricciones
+      pueden adjuntarse a la DSD, al Dataflow o al Provision Agreement (así como a
+      MSD, Metadataflow o fuentes de datos) y aplican reglas de herencia en cascada:
+      cada nivel inferior solo puede restringir aún más lo establecido en los niveles
+      superiores, prevaleciendo la restricción de nivel superior en caso de
+      conflicto.
+    expected_answer_sources:
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "8.1 Introduction"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "8.3.1 Scope of a Content Constraint"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "8.3.3 Inheritance of a Content Constraint"
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "6.4 Querying Data"
 
   # --- multi_chunk_same_doc (verified) -------------------------------------
 
@@ -1152,6 +1555,26 @@ queries:
       Corpus verification: User_Guide #1, Notas #2-#3 — Glossary NOT dominant. Doc_relevance
       updated: User_Guide promoted to 3, Notas added at 2, Glossary downgraded to 1.
       Dimension types (Time, Measure, regular) span User_Guide + Notas chunks.
+    expected_answer: >-
+      SDMX defines regular (ordinary) Dimensions plus two specialized dimension types
+      that can each appear at most once in a Data Structure Definition: the Time
+      Dimension and the Measure Dimension. Regular Dimensions are classificatory
+      variables referencing concepts (such as reference area, indicator, or
+      frequency) whose combined values form a key that identifies a series or
+      observation. The Time Dimension has a fixed identifier and represents the point
+      or period in time of an observation using allowable SDMX time representations
+      (Gregorian periods, standard reporting periods, date-time, or distinct time
+      ranges), enabling explicit time-series formats. The Measure Dimension takes its
+      representation from a Concept Scheme of measure concepts to represent multiple
+      measured properties or measurement types, allowing each measure concept to
+      specify its own representation within the superset of the Primary Measure.
+    expected_answer_sources:
+      - doc_id: SDMX_2-1_User_Guide_6
+        section: "4.3.1.1.2 Dimensions"
+      - doc_id: Notas_Tecnicas_SDMX_2.1
+        section: "8.3.1 Scope of a Content Constraint"
+      - doc_id: SDMX_Glossary
+        section: "Dimension"
 
   - id: q072
     text: "What role does the SDMX RESTful API play in accessing different types of metadata artefacts?"
