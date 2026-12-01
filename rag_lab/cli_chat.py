@@ -10,52 +10,34 @@ Permite conversaciones continuas con:
 
 import logging
 import sys
-from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from rich.console import Console
-from rich.prompt import Prompt
 
 from rag_lab.config import (
-    CHUNK_MAX_TOKENS,
-    CHUNK_OVERLAP,
-    EMBEDDING_BATCH_SIZE,
     EMBEDDING_DEVICE,
-    LLM_BASE_URL,
-    LLM_MAX_TOKENS,
-    LLM_MODEL,
     LLM_TEMPERATURE,
     RERANK_TOP_K,
     RERANKER_DEVICE,
     RETRIEVAL_TOP_K,
-    RRF_K,
     SOURCES,
 )
-from rag_lab.embedding.encoder import encode_chunks
-from rag_lab.feedback.store import parse_feedback_answer, record_response_feedback
-from rag_lab.generation.llm_client import generate_response
-from rag_lab.generation.prompt_builder import build_prompt, build_prompt_plan
 from rag_lab.exceptions import LLMContextOverflowError
-from rag_lab.retrieval.query_rewriter import rewrite_query
-from rag_lab.verification.pipeline import verify_and_score
-from rag_lab.performance.timer import PhaseTimer
+from rag_lab.feedback.store import parse_feedback_answer, record_response_feedback
 from rag_lab.performance.report import generate_report, save_report_json
-from rag_lab.config import ENABLE_CONSISTENCY_CHECK
-from rag_lab.retrieval.hybrid_search import hybrid_search
-from rag_lab.retrieval.query_processor import process_query
-from rag_lab.retrieval.reranker import rerank
+from rag_lab.query_engine import QueryRequest, QueryResult, QueryStores, run_query
 from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.fts_store import FTSStore
 from rag_lab.storage.vector_store import VectorStore
 
-logger = logging.getLogger("rag_lab")
+logger = logging.getLogger(__name__)
 console = Console()
 
 
 class ChatSession:
     """Sesión de chat con historial y configuración dinámica."""
 
-    def __init__(self, profile: bool = False):
+    def __init__(self, profile: bool = False, use_cache: bool = True):
         self.history: List[Dict[str, str]] = []
         self.active_docs: Optional[List[str]] = None  # None = todos
         self.mode: str = "standard"  # fast, standard, hyde
@@ -65,6 +47,8 @@ class ChatSession:
         self.embedding_device: str = EMBEDDING_DEVICE
         self.reranker_device: str = RERANKER_DEVICE
         self.profile: bool = profile
+        self.use_cache: bool = use_cache
+        self._last_result: Optional[QueryResult] = None
 
         # Flags de mejora del chat
         self.hyde_enabled: bool = False
@@ -93,90 +77,46 @@ class ChatSession:
 
     def _run_query(self, question: str) -> Tuple[str, List[str], object, List[dict]]:
         """Ejecutar una consulta RAG y devolver (respuesta, fuentes, verification, chunks)."""
-        # Procesar consulta
-        queries = process_query(
-            question,
-            use_hyde=self.hyde_enabled,
-            use_rewriting=self.rewrite_enabled,
+        rerank_top_k = getattr(self, "rerank_top_k", RERANK_TOP_K)
+        request = QueryRequest(
+            question=question,
+            hyde=getattr(self, "hyde_enabled", False),
+            rewrite=getattr(self, "rewrite_enabled", False),
+            fast=getattr(self, "mode", "standard") == "fast",
+            retrieval_top_k=getattr(self, "top_k", RETRIEVAL_TOP_K),
+            rerank_top_k=rerank_top_k,
+            context_top_k=rerank_top_k,
+            doc_ids=self._get_doc_ids(),
+            embedding_device=getattr(self, "embedding_device", EMBEDDING_DEVICE),
+            reranker_device=getattr(self, "reranker_device", RERANKER_DEVICE),
+            temperature=getattr(self, "temperature", LLM_TEMPERATURE),
+            use_cache=getattr(self, "use_cache", True),
+            cache_namespace="chat",
+            profile=getattr(self, "profile", False),
         )
+        stores = QueryStores(
+            vector_store=self.vector_store,
+            fts_store=self.fts_store,
+            doc_store=self.doc_store,
+            cache=getattr(self, "cache", None),
+        )
+        result = run_query(request, stores)
+        self._last_result = result
 
-        # Obtener embeddings de consulta
-        all_query_data = []
-        for q in queries:
-            dense_emb, sparse_dict = encode_chunks(
-                [{"text": q["text"]}],
-                batch_size=1,
-                device=self.embedding_device,
-            )
-            query_dense = dense_emb[0]
-            query_sparse = next(iter(sparse_dict.values()), {}) if sparse_dict else {}
-            all_query_data.append((query_dense, query_sparse))
-
-        # Búsqueda híbrida
-        all_results = []
-        doc_ids = self._get_doc_ids()
-        for query_dense, query_sparse in all_query_data:
-            results = hybrid_search(
-                question,
-                self.vector_store,
-                self.doc_store,
-                self.fts_store,
-                query_dense=query_dense,
-                query_sparse=query_sparse,
-                top_k=self.top_k,
-                doc_ids=doc_ids,
-            )
-            all_results.extend(results)
-
-        # Filtrar por documentos activos
-        all_results = self._filter_results(all_results)
-
-        # Deduplicar
-        seen = set()
-        unique_results = []
-        for r in all_results:
-            cid = r.get("chunk_id")
-            if cid and cid not in seen:
-                seen.add(cid)
-                unique_results.append(r)
-
-        # Reranking (salto en modo fast)
-        if self.mode != "fast" and unique_results:
-            unique_results = rerank(
-                question,
-                unique_results[:min(20, len(unique_results))],
-                top_k=min(self.rerank_top_k, len(unique_results)),
-                device=self.reranker_device,
-            )
-
-        if not unique_results:
+        if not result.retrieved_chunks:
             return "No se encontraron resultados relevantes.", [], None, []
 
-        # Construir prompt con presupuesto de contexto (RAG-08)
-        plan = build_prompt_plan(question, unique_results[:self.rerank_top_k])
-        # Solo los fragmentos realmente enviados se usan aguas abajo.
-        effective_chunks = plan.used_chunks
-
-        # Generar respuesta dentro de la ventana del modelo
-        response = generate_response(
-            plan.system, plan.user, temperature=self.temperature,
-            prompt_tokens=plan.prompt_tokens,
-            total_max_tokens=plan.output_tokens,
-        )
-
-        # Extraer fuentes
+        effective_chunks = self._filter_results(result.chunks)
         sources = list({r.get("doc_id", "desconocido") for r in effective_chunks})
+        if result.verification is None:
+            return (
+                result.response or "No se pudo generar una respuesta.",
+                sources,
+                None,
+                effective_chunks,
+            )
 
-        # Use rerank_score if available, fallback to retrieval score
-        retrieval_scores = [r.get("rerank_score", r.get("score", 0.5)) for r in effective_chunks]
-        verification = verify_and_score(
-            response or "No se pudo generar una respuesta.",
-            effective_chunks,
-            retrieval_scores,
-            enable_consistency_check=ENABLE_CONSISTENCY_CHECK,
-        )
-
-        return verification.response, sources, verification, effective_chunks
+        return result.verification.response, sources, result.verification, effective_chunks
 
     def handle_command(self, command: str, *args) -> Optional[str]:
         """Manejar comandos internos."""
@@ -259,6 +199,18 @@ class ChatSession:
                 self.feedback_enabled = False
                 return "Feedback desactivado."
             return "Uso: /feedback [on|off]"
+        elif cmd == "cache":
+            use_cache = getattr(self, "use_cache", True)
+            if not args:
+                return f"Caché: {'activada' if use_cache else 'desactivada'}"
+            val = args[0].lower()
+            if val == "on":
+                self.use_cache = True
+                return "Caché activada: las consultas reutilizarán resultados de recuperación en caché."
+            elif val == "off":
+                self.use_cache = False
+                return "Caché desactivada."
+            return "Uso: /cache [on|off]"
         elif cmd in ("quit", "exit", "bye"):
             return "__QUIT__"
         else:
@@ -276,6 +228,7 @@ Comandos disponibles:
   /hyde [on|off] - Activa/desactiva HyDE (hipótesis con LLM)
   /rewrite [on|off] - Activa/desactiva query rewriting
   /feedback [on|off] - Activa/desactiva prompt de feedback
+  /cache [on|off] - Activa/desactiva caché de recuperación
   /quit           - Sale del chat
 """
 
@@ -322,7 +275,8 @@ Comandos disponibles:
         console.print(
             f"[dim]Estado: HyDE={'ON' if self.hyde_enabled else 'OFF'}, "
             f"Rewriting={'ON' if self.rewrite_enabled else 'OFF'}, "
-            f"Feedback={'ON' if self.feedback_enabled else 'OFF'}[/dim]"
+            f"Feedback={'ON' if self.feedback_enabled else 'OFF'}, "
+            f"Caché={'ON' if getattr(self, 'use_cache', True) else 'OFF'}[/dim]"
         )
         console.print("[dim]Escribe /help para ver los comandos disponibles.[/dim]")
         console.print("[dim]Escribe tu pregunta o un comando con /[/dim]\n")
@@ -360,6 +314,14 @@ Comandos disponibles:
                 console.print(f"[bold red]⚠️ Context Error:[/bold red] {exc}")
                 continue
 
+            last_result = getattr(self, "_last_result", None)
+            if last_result is not None and last_result.cache_hit:
+                cache_key_short = last_result.cache_key[:12] if last_result.cache_key else ""
+                console.print(
+                    f"[dim]cache hit · key={cache_key_short}… · "
+                    f"corpus={last_result.corpus_fingerprint}[/dim]"
+                )
+
             # Si no hay resultados, saltar feedback
             if verification is None:
                 console.print(f"\n[bold magenta]🤖 RAG-Lab:[/bold magenta] {response}")
@@ -379,6 +341,10 @@ Comandos disponibles:
             if sources:
                 console.print(f"[dim]Fuentes: {', '.join(sources)}[/dim]")
 
+            if getattr(self, "profile", False) and last_result is not None:
+                console.print(f"\n{generate_report(last_result.phase_durations)}")
+                save_report_json(last_result.phase_durations)
+
             # Feedback prompt
             if self.feedback_enabled:
                 self._collect_feedback(
@@ -397,9 +363,10 @@ def run_chat(
     cpu_embedding: bool = False,
     cpu_reranker: bool = False,
     profile: bool = False,
+    no_cache: bool = False,
 ) -> None:
     """Ejecutar el modo chat interactivo."""
-    session = ChatSession(profile=profile)
+    session = ChatSession(profile=profile, use_cache=not no_cache)
 
     if cpu_embedding:
         session.embedding_device = "cpu"

@@ -26,8 +26,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (paralelo tras `B-22` y `B-27`):** `B-23` → `B-24` (Antigravity Hydrogen medio) en paralelo con `B-28` (Antigravity Hydrogen medio)
 
 - [ ] **B-24 — Migrar `rag_lab/cli_chat.py` al motor compartido + caché (`--no-cache`, `/cache`), `use_for_sparse` y `--profile` (`G-02`, 3/4)**
-  - **Estado:** `TODO`
-  - **Rama:** `feat/b-24`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-24`
   - **ALLOWED_DIR:** `rag_lab/cli_chat.py,rag_lab/cli.py` *(+ `tests/`)*
   - **Depende de:** `B-23`
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)`
@@ -37,6 +37,12 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `use_for_sparse=False` no contamina el vector sparse en `chat` y `--profile` imprime `generate_report()` y llama a `save_report_json()` por turno.
     - Nuevos tests offline en `tests/test_cli/test_chat_commands.py` (y actualización de `TestCliChatEncoding` en `tests/test_fase0_regressions.py`) en verde.
     - `ALLOWED_DIR="rag_lab/cli_chat.py,rag_lab/cli.py" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia:**
+    | Verificación | Comando | Resultado | Exit code |
+    |---|---|---|---|
+    | Linter archivos tocados | `ruff check rag_lab/cli_chat.py rag_lab/cli.py tests/test_cli/test_chat_commands.py tests/test_fase0_regressions.py` | `All checks passed!` | `0` |
+    | Suite CLI y regresiones | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu python -m pytest tests/test_cli/ tests/test_fase0_regressions.py -v` | `104 passed, 1 warning in 44.34s` | `0` |
+    | Gate global (`ALLOWED_DIR`) | `ALLOWED_DIR="rag_lab/cli_chat.py,rag_lab/cli.py" ./scripts/check-all.sh` | `compileall`, `ruff check`, `ruff format --check`, `mypy rag_lab` (`0` errores en 82 archivos), `1367 passed, 1 skipped` (`Fallos: 0`) | `0` |
 
 > **Cierre de la Oleada 2 (recordatorio obligatorio tras el último ticket `B-22`–`B-28`):** Actualizar `FEATURE_MAP.md` (secciones Core transversal para `rag_lab/query_engine.py`, **F1** para `rag_lab/ingest/{preparation,pipeline}.py` + `cli_ingest.py`, **F9** para `chat --no-cache` + `/cache`, y **F12** para `e2e_runner.py` vía motor compartido) y marcar `G-01` y `G-02` como `DONE` en `BACKLOG.md` antes de preparar la Oleada 3 (`G-05`).
 

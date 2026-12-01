@@ -199,10 +199,20 @@ def chat(
         "--profile",
         help="Show performance metrics per query.",
     ),
+    no_cache: bool = typer.Option(
+        False,
+        "--no-cache",
+        help="Bypass query cache for this session.",
+    ),
 ) -> None:
     """Start an interactive chat session with document filtering."""
     setup_logging("INFO")
-    run_chat(cpu_embedding=cpu_embedding, cpu_reranker=cpu_reranker, profile=profile)
+    run_chat(
+        cpu_embedding=cpu_embedding,
+        cpu_reranker=cpu_reranker,
+        profile=profile,
+        no_cache=no_cache,
+    )
 
 
 # =============================================================================
