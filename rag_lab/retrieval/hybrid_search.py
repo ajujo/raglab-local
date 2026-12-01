@@ -108,6 +108,28 @@ def hybrid_search(
     diversity_mode: Optional[str] = None,
     doc_cap: Optional[int] = None,
     mmr_lambda: Optional[float] = None,
+    _return_stats: Literal[True] = True,
+) -> tuple[List[dict], _SearchStats]: ...
+
+
+@overload
+def hybrid_search(
+    query: str,
+    vector_store: VectorStore,
+    doc_store: DocStore,
+    fts_store: FTSStore,
+    query_dense: np.ndarray | None = None,
+    query_sparse: Dict[int, float] | None = None,
+    top_k: int | None = None,
+    rrf_k: int | None = None,
+    doc_ids: Optional[List[str]] = None,
+    filter_spec: Optional[FilterSpec] = None,
+    dense_weight: float | None = None,
+    bm25_weight: float | None = None,
+    sparse_weight: float | None = None,
+    diversity_mode: Optional[str] = None,
+    doc_cap: Optional[int] = None,
+    mmr_lambda: Optional[float] = None,
     _return_stats: bool = False,
 ) -> List[dict] | tuple[List[dict], _SearchStats]: ...
 

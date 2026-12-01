@@ -5,11 +5,9 @@ sin inventar información ni contradecir las fuentes.
 """
 
 import logging
-import re
 from dataclasses import dataclass
 from typing import Callable, List
 
-from rag_lab.generation.llm_client import generate_response
 from rag_lab.exceptions import LLMContextOverflowError
 
 logger = logging.getLogger("rag_lab")

@@ -32,7 +32,7 @@ Result shape per chunk (five-score + three rank fields):
 """
 
 import logging
-from typing import List, Optional
+from typing import List
 
 logger = logging.getLogger("rag_lab")
 

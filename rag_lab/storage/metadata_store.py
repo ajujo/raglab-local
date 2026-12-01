@@ -1,7 +1,7 @@
 import logging
 import sqlite3
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from rag_lab import config
 

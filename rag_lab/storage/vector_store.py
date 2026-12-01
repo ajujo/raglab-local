@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Tuple, Union, cast
+from typing import TYPE_CHECKING, Any, List, Optional, Sequence, Union, cast
 
 import numpy as np
 
@@ -19,7 +19,6 @@ if TYPE_CHECKING:
 
 from rag_lab import config
 from rag_lab.config import (
-    EMBEDDING_MODEL,
     VECTOR_HNSW_SPACE,
     VECTOR_HNSW_M,
     VECTOR_HNSW_CONSTRUCTION_EF,
