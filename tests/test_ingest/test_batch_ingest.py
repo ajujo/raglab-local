@@ -443,7 +443,7 @@ class TestValidationFailure:
         p.write_text("content", encoding="utf-8")
 
         vs = _make_mock_vs()
-        with patch("rag_lab.cli_ingest._prepare_no_db") as mock_prep:
+        with patch("rag_lab.ingest.preparation.prepare_document") as mock_prep:
             from rag_lab.cli_ingest import _PrepResult
             mock_prep.return_value = _PrepResult(
                 source_path=p, doc_id="bad_doc", content_hash="abc",
@@ -466,7 +466,7 @@ class TestValidationFailure:
         p.write_text("x", encoding="utf-8")
         vs = _make_mock_vs()
 
-        with patch("rag_lab.cli_ingest._prepare_no_db") as mock_prep:
+        with patch("rag_lab.ingest.preparation.prepare_document") as mock_prep:
             from rag_lab.cli_ingest import _PrepResult
             mock_prep.return_value = _PrepResult(
                 source_path=p, doc_id="bad2", content_hash="",
@@ -824,7 +824,7 @@ class TestCacheFingerprint:
 
         fp_before = get_corpus_fingerprint(ds._conn)
 
-        with patch("rag_lab.cli_ingest._prepare_no_db") as mock_prep:
+        with patch("rag_lab.ingest.preparation.prepare_document") as mock_prep:
             from rag_lab.cli_ingest import _PrepResult
             mock_prep.return_value = _PrepResult(
                 source_path=p, doc_id="fp_fail", content_hash="",
