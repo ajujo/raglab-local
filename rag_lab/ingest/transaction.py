@@ -26,10 +26,14 @@ Usage::
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import TYPE_CHECKING, Any, List, Literal, Optional
 
-from rag_lab.storage.vector_store import VectorStore
 from rag_lab.exceptions import VersioningError
+# Re-exported so tests can patch("rag_lab.ingest.transaction.VectorStore").
+from rag_lab.storage.vector_store import VectorStore as VectorStore
+
+if TYPE_CHECKING:
+    from rag_lab.ingest.versioning import VersionHandle
 
 logger = logging.getLogger("rag_lab")
 
@@ -116,7 +120,8 @@ class IngestRunStore:
         status: Optional[str] = None,
         limit: int = 50,
     ) -> List[dict]:
-        where, params = [], []
+        where: list[str] = []
+        params: list[Any] = []
         if doc_id:
             where.append("doc_id = ?")
             params.append(doc_id)
@@ -332,7 +337,7 @@ class IngestTransaction:
         self._vs = vector_store
         self._new_chunk_ids: List[str] = list(chunk_ids) if chunk_ids else []
         self._content_hash = content_hash
-        self._handle = None
+        self._handle: Optional["VersionHandle"] = None
         self._run_store = IngestRunStore(doc_store._conn)
         self.run_id: Optional[str] = None
 
@@ -395,12 +400,12 @@ class IngestTransaction:
             )
         logger.info(f"Rollback complete: run_id={self.run_id}")
 
-    def __exit__(self, exc_type, exc_val, exc_tb) -> bool:
+    def __exit__(self, exc_type, exc_val, exc_tb) -> Literal[False]:
         from rag_lab.ingest import versioning
 
         if exc_type is None:
             try:
-                if self._handle is None:
+                if self._handle is None or self.run_id is None:
                     raise VersioningError(
                         "no snapshot handle; refusing to commit"
                     )
@@ -420,12 +425,13 @@ class IngestTransaction:
                     f"IngestTransaction commit failed: run_id={self.run_id} "
                     f"doc={self.doc_id!r} error={exc}"
                 )
-                self._run_store.update(
-                    self.run_id,
-                    status="FAILED",
-                    finished_at=_now(),
-                    error_message=str(exc)[:500],
-                )
+                if self.run_id:
+                    self._run_store.update(
+                        self.run_id,
+                        status="FAILED",
+                        finished_at=_now(),
+                        error_message=str(exc)[:500],
+                    )
                 try:
                     self.rollback()
                 except Exception:
@@ -435,12 +441,13 @@ class IngestTransaction:
                     )
                 raise
         else:
-            self._run_store.update(
-                self.run_id,
-                status="FAILED",
-                finished_at=_now(),
-                error_message=str(exc_val)[:500] if exc_val else "unknown error",
-            )
+            if self.run_id:
+                self._run_store.update(
+                    self.run_id,
+                    status="FAILED",
+                    finished_at=_now(),
+                    error_message=str(exc_val)[:500] if exc_val else "unknown error",
+                )
             logger.error(
                 f"IngestTransaction failed: run_id={self.run_id} "
                 f"doc={self.doc_id!r} error={exc_val}"
