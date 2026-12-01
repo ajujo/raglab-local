@@ -52,8 +52,6 @@ module = [
     "rag_lab.cli_docs",
     "rag_lab.cli_eval",
     "rag_lab.cli_ingest",
-    "rag_lab.doc_manager.cli",
-    "rag_lab.doc_manager.doc_store",
     "rag_lab.doctor",
     "rag_lab.embedding.encoder",
     "rag_lab.evaluation.e2e_runner",

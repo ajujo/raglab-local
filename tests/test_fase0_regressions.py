@@ -1,7 +1,6 @@
 """Regression tests for Fase 0 bug fixes.
 
 Covers:
-- Bug 2: _delete_chunks_from_chroma uses where filter, not broken query_embedding
 - Bug 3: cli_chat._run_query encodes each query variant exactly once (no triple-encoding)
 - Bug 4: ingest command does not write chunks.jsonl
 - Bug 5: chunk_id is unique across chunks with identical first 100 chars
@@ -12,42 +11,6 @@ import json
 import pytest
 from pathlib import Path
 from unittest.mock import MagicMock, patch, call
-
-
-# ---------------------------------------------------------------------------
-# Bug 2: _delete_chunks_from_chroma uses where= filter
-# ---------------------------------------------------------------------------
-
-class TestDeleteChunksFromChroma:
-    def test_uses_where_filter_not_query_embedding(self, tmp_path):
-        """_delete_chunks_from_chroma must call collection.delete(where=...) directly."""
-        from rag_lab.doc_manager.doc_store import DocManager
-
-        manager = DocManager(db_path=tmp_path / "test.db")
-
-        mock_collection = MagicMock()
-        mock_vector_store = MagicMock()
-        mock_vector_store._collection = mock_collection
-
-        with patch("rag_lab.doc_manager.doc_store.VectorStore", return_value=mock_vector_store):
-            manager._delete_chunks_from_chroma("some_doc")
-
-        mock_collection.delete.assert_called_once_with(where={"doc_id": "some_doc"})
-
-    def test_does_not_call_query_before_delete(self, tmp_path):
-        """The old buggy code called vector_store.query() first — must not happen."""
-        from rag_lab.doc_manager.doc_store import DocManager
-
-        manager = DocManager(db_path=tmp_path / "test.db")
-
-        mock_collection = MagicMock()
-        mock_vector_store = MagicMock()
-        mock_vector_store._collection = mock_collection
-
-        with patch("rag_lab.doc_manager.doc_store.VectorStore", return_value=mock_vector_store):
-            manager._delete_chunks_from_chroma("some_doc")
-
-        mock_vector_store.query.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
