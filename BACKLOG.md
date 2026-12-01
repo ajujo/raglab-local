@@ -26,16 +26,23 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (paralelo tras `B-22` y `B-27`):** `B-23` → `B-24` (Antigravity Hydrogen medio) en paralelo con `B-28` (Antigravity Hydrogen medio)
 
 - [ ] **B-22 — Crear motor compartido de consulta `rag_lab/query_engine.py` (`G-02`, 1/4)**
-  - **Estado:** `TODO`
-  - **Rama:** `feat/b-22`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-22` *(desde `p1-f1-cache-v2`, commit `a7f82fe`)*
   - **ALLOWED_DIR:** `rag_lab/query_engine.py` *(+ `tests/`)*
   - **Depende de:** —
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
   - **Criterios de aceptación:**
-    - Existe `rag_lab/query_engine.py` con `QueryRequest`, `QueryStores`, `QueryResult` y `run_query()`, sin dependencias de Typer ni Rich.
-    - Respeta `use_for_sparse`, deduplicación por `chunk_id` (incluido `None`), filtro `doc_ids`, presupuesto `build_prompt_plan` (RAG-08), `PhaseTimer` con `profile=True`, caché por `namespace` + `filters` (con bypass seguro ante `CorpusFingerprintError`) y control explícito de verificación en resultados/respuestas vacías.
-    - Tests offline en `tests/test_query_engine/test_query_engine.py` en verde; `mypy` y `ruff format --check` limpios sobre el módulo nuevo.
-    - `ALLOWED_DIR="rag_lab/query_engine.py" ./scripts/check-all.sh` termina con `exit code 0`.
+    - [x] Existe `rag_lab/query_engine.py` con `QueryRequest`, `QueryStores`, `QueryResult` y `run_query()`, sin dependencias de Typer ni Rich.
+    - [x] Respeta `use_for_sparse`, deduplicación por `chunk_id` (incluido `None`), filtro `doc_ids`, presupuesto `build_prompt_plan` (RAG-08), `PhaseTimer` con `profile=True`, caché por `namespace` + `filters` (con bypass seguro ante `CorpusFingerprintError`) y control explícito de verificación en resultados/respuestas vacías.
+    - [x] Tests offline en `tests/test_query_engine/test_query_engine.py` en verde; `mypy` y `ruff format --check` limpios sobre el módulo nuevo.
+    - [x] `ALLOWED_DIR="rag_lab/query_engine.py" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia / Bloqueo:**
+
+    | Comprobación | Comando exacto | Resultado observado | Exit code |
+    | :--- | :--- | :--- | :---: |
+    | Linter, formato y tipado del módulo | `/Users/ajujo/miniconda3/envs/rag/bin/ruff format --check rag_lab/query_engine.py tests/test_query_engine/test_query_engine.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/query_engine.py tests/test_query_engine/ && /Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/query_engine.py` | `2 files already formatted`, `All checks passed!`, `Success: no issues found in 1 source file` | `0` |
+    | Suite unitaria offline del motor | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_query_engine/ -v` | `11 passed in 0.78s` en `tests/test_query_engine/test_query_engine.py` | `0` |
+    | Gate global `check-all.sh` | `ALLOWED_DIR="rag_lab/query_engine.py" ./scripts/check-all.sh` | `ALLOWED_DIR` (`rag_lab/query_engine.py + tests/`), secretos, `compileall`, `ruff check`, `ruff format --check` (`3 files already formatted`), `mypy rag_lab` (`80 source files`), `pytest` (`1331 passed, 1 skipped, 1 warning in 93.57s`), `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-23 — Migrar `rag-lab query` en `rag_lab/cli.py` al motor compartido (`G-02`, 2/4)**
   - **Estado:** `TODO`
