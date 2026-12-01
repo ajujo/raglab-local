@@ -18,12 +18,83 @@ Tablero vivo único de tareas pendientes para el desarrollo y mantenimiento asis
 
 Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de menor a mayor complejidad.
 
-### Oleada 3 — Candado de calidad (G-05)
+### Oleada 4 — Fase 1: Dataset con referencia y métricas RAGAS (G-07)
 
-> **Estrategia de paralelización (`G-05`, cero solapamiento de archivos):**
-> - ~~**Ronda 1 (paralelo):**~~ `B-29`, `B-32`, `B-33`, `B-34` (OpenBot) + `B-30`, `B-31` (Antigravity Hydrogen) *(completada)*
-> - ~~**Ronda 2 (tras merge de `B-29`):**~~ `B-35` (Antigravity Hydrogen) *(completada)*
-> - ~~**Ronda 3 (cierre tras merge de `B-29`–`B-35`):**~~ `B-36` (Antigravity Hydrogen) *(completada)*
+> **Estrategia de paralelización (`G-07`, cero solapamiento de archivos):**
+> - **Ronda 1 (paralelo — código/tests offline):** `B-37` (Antigravity Hydrogen) + `B-38` (OpenBot)
+> - **Ronda 2 (paralelo tras merge de `B-37`):** `B-39` (Antigravity Hydrogen) + `B-40` (Antigravity `/poteto-mode` + Neon High)
+> - **Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)
+
+- [ ] **B-37 — Módulo puro `rag_lab/evaluation/reference_eval.py` y tests offline (`G-07`, 1/5)**
+  - **Estado:** `TODO`
+  - **Bloque:** `Código + tests offline`
+  - **Rama:** `feat/B-37`
+  - **ALLOWED_DIR:** `rag_lab/evaluation/reference_eval.py`
+  - **Dependencias:** Ninguna (Ronda 1)
+  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
+  - **Objetivo:** Crear `rag_lab/evaluation/reference_eval.py` en Python puro (sin dependencias de `ragas`/`datasets`, 100% tipado `mypy`) con catálogo de métricas (`REFERENCE_FREE_METRICS = {"faithfulness", "answer_relevancy"}`, `REFERENCE_BASED_METRICS = {"answer_correctness", "context_recall", "context_precision"}`), `load_reference_map()`, `hydrate_expected_answers()`, `partition_rows_by_reference()`, `plan_metric_execution()`, `build_reference_report()` (con desglose `by_language` y `by_category`) y `validate_reference_annotations()`, junto con suite offline en `tests/test_evaluation/test_reference_eval.py`.
+  - **Criterios de aceptación:**
+    - Sin imports de `ragas` ni `datasets` en `rag_lab/evaluation/reference_eval.py`.
+    - `mypy rag_lab` → `0` errores.
+    - `pytest tests/test_evaluation/test_reference_eval.py -v` cubre hidratación, partición 0/parcial/100%, degradación mixta, error en 0 referencias puras, agregación por idioma/categoría y validador (`exit code 0`).
+    - `ALLOWED_DIR="rag_lab/evaluation/reference_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+
+- [ ] **B-38 — Filtro `--with-reference-only` en `dataset.py` y `cli_eval.py` (`G-07`, 2/5)**
+  - **Estado:** `TODO`
+  - **Bloque:** `Código + tests offline`
+  - **Rama:** `bot/b-38`
+  - **ALLOWED_DIR:** `rag_lab/evaluation/dataset.py,rag_lab/cli_eval.py`
+  - **Dependencias:** Ninguna (Ronda 1, paralelo con `B-37`)
+  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
+  - **Objetivo:** Añadir parámetro opcional `with_expected_answer_only: bool = False` a `load_eval_samples()` en `rag_lab/evaluation/dataset.py` y flag `--with-reference-only` a `eval_run()` en `rag_lab/cli_eval.py`, más tests offline en `tests/test_evaluation/test_dataset.py` y `tests/test_evaluation/test_cli_eval.py`.
+  - **Criterios de aceptación:**
+    - Sin el flag, `load_eval_samples()` y `rag-lab eval run` mantienen conducta idéntica (62 oficiales).
+    - Con `with_expected_answer_only=True` / `--with-reference-only`, filtra solo muestras con `expected_answer` no vacío y sale limpiamente si resultan 0 muestras.
+    - `pytest tests/test_evaluation/test_dataset.py tests/test_evaluation/test_cli_eval.py -v` → `exit code 0`.
+    - `ALLOWED_DIR="rag_lab/evaluation/dataset.py,rag_lab/cli_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+
+- [ ] **B-39 — Conectar métricas con referencia en `scripts/ragas_eval.py` y tests offline (`G-07`, 3/5)**
+  - **Estado:** `TODO`
+  - **Bloque:** `Código + tests offline`
+  - **Rama:** `feat/B-39`
+  - **ALLOWED_DIR:** `scripts/ragas_eval.py`
+  - **Dependencias:** `B-37` (Ronda 2)
+  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
+  - **Objetivo:** Integrar `rag_lab.evaluation.reference_eval` en `scripts/ragas_eval.py` para soportar `answer_correctness`, `context_recall`, `context_precision`, `--metrics auto`, `--embedding-model` (default `BAAI/bge-small-en-v1.5`), `--no-hydrate-reference`, ejecución en 2 pasadas compatibles con `ragas==0.1.21` (columna `ground_truth`, propagación explícita de `llm` y `embeddings` a `evaluate()` y a `answer_correctness.answer_similarity` si existe) y bloque `reference_metrics` en consola y JSON, preservando compatibilidad total con runs sin referencia; añadir tests offline con dobles en `tests/test_evaluation/test_ragas_eval_script.py` (sin requerir `ragas` en env `rag`).
+  - **Criterios de aceptación:**
+    - Runs sin `expected_answer` con `--metrics faithfulness,answer_relevancy` o `--metrics auto` no fallan y conservan claves JSON previas.
+    - Runs parciales (ej. 24/62) ejecutan Pasada 1 sobre 62 filas y Pasada 2 solo sobre las 24 con `ground_truth`, dejando `null` en las 38 restantes y poblando `reference_metrics`.
+    - `pytest tests/test_evaluation/test_ragas_eval_script.py -v` corre en env `rag` sin instalar `ragas` (`exit code 0`).
+    - `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+
+- [ ] **B-40 — Anotación auditada de 24 `expected_answer` en `data/benchmark_queries.yaml` (`G-07`, 4/5)**
+  - **Estado:** `TODO`
+  - **Bloque:** `Anotación del dataset (validable offline)`
+  - **Rama:** `feat/B-40`
+  - **ALLOWED_DIR:** `data/benchmark_queries.yaml`
+  - **Dependencias:** `B-37` (Ronda 2, paralelo con `B-39`)
+  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
+  - **Objetivo:** Redactar y auditar 24 `expected_answer` (+ `expected_answer_sources`) en `data/benchmark_queries.yaml` (todas `suite: official`, `validated: true`, `answer_relevancy_applicable: true`; 5 ES + 19 EN; 8 definiciones: `q001, q003, q005, q011, q018, q027, q037, q069`; 9 procedimientos/especificación: `q004, q009, q014, q022, q028, q040, q055, q067, q070`; 7 comparativas/taxonomías: `q008, q012, q015, q031, q063, q068, q071`) directamente desde las fuentes del corpus (sin copiar outputs de `v1.21_baseline.jsonl`), y añadir `tests/test_evaluation/test_reference_dataset.py` usando `validate_reference_annotations()`. **Autorización explícita del usuario:** para las 3 fuentes EN ausentes en `corpus_referencia/` (`SDMX_Glossary.md`, `SDMX_2-1_User_Guide_6.md`, `SDMX-Training-introduction-2015.md`), queda autorizada la lectura en **solo-lectura** sobre `data/cleaned/*.md` exclusivamente durante `B-40`, sin modificar ni versionar ningún archivo de `data/cleaned/`.
+  - **Criterios de aceptación:**
+    - Exactamente 24 queries en `suite: official` (`validated: true`, `answer_relevancy_applicable: true`) con `expected_answer` y `expected_answer_sources` no vacíos (5 ES + 19 EN; 0 en `suite: negative`).
+    - Cada `expected_answer_sources` referencia un `doc_id` de `doc_relevance` con sección verificada del texto fuente.
+    - Sin cambios en `id`, `text`, `suite`, `validated`, `doc_relevance` ni bloques `ragas` existentes (`test_format.py` y `test_ragas_applicability.py` intactos).
+    - `git status` sin cambios en `data/cleaned/`.
+    - `ALLOWED_DIR="data/benchmark_queries.yaml" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
+
+- [ ] **B-41 — Entorno `ragas`, línea base `v1.22` con referencia y cierre de `G-07` (`G-07`, 5/5)**
+  - **Estado:** `TODO`
+  - **Bloque:** `Línea base RAGAS (requiere LLM + env ragas)`
+  - **Rama:** `feat/B-41`
+  - **ALLOWED_DIR:** `data/eval_runs,docs,FEATURE_MAP.md,BACKLOG.md`
+  - **Dependencias:** `B-38`, `B-39`, `B-40` (Ronda 3) + vLLM local + `OPENROUTER_API_KEY`
+  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
+  - **Objetivo:** Recrear/verificar `conda env ragas` (`ragas==0.1.21` desde `environments/ragas_requirements.txt`), ejecutar smoke test real (3 queries anotadas) y corrida completa `v1.22` (`rag-lab eval run --suite official` + `scripts/ragas_eval.py --metrics auto`), versionar el informe `data/eval_runs/v1.22_reference_baseline_ragas.json`, documentar resultados en `docs/RAGAS_USAGE.md`, `docs/BENCHMARK_STATUS.md`, `docs/BENCHMARK_HISTORY.md`, `FEATURE_MAP.md` y cerrar `G-07` en `BACKLOG.md`.
+  - **Criterios de aceptación:**
+    - Smoke test en `ragas==0.1.21` devuelve valores finitos en `[0, 1]` para las 5 métricas (`faithfulness`, `answer_relevancy`, `answer_correctness`, `context_recall`, `context_precision`) sin errores de embeddings/API.
+    - `data/eval_runs/v1.22_reference_baseline_ragas.json` contiene `n_queries=62`, `applicability.n_applicable=55` y `reference_metrics.n_with_reference=24` (`0` errores fatales).
+    - `conda env rag` sigue sin `ragas` instalado y sin secretos en `git diff`.
+    - `ALLOWED_DIR="data/eval_runs,docs,FEATURE_MAP.md,BACKLOG.md" ./scripts/check-all.sh` → `Fallos: 0`, `exit code 0`.
 
 ---
 
@@ -31,7 +102,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `/grill-me` antes de trocearlas en tareas atómicas.
 
-> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → ~~**Oleada 2 (`G-02` + `G-01`)**~~ *(completada `B-22`–`B-28`)* → **Oleada 3 (`G-05`)** → **Oleada 4 (`G-07` → `G-06`)**. Las siguientes oleadas se trocearán sobre el código real actualizado.
+> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → ~~**Oleada 2 (`G-02` + `G-01`)**~~ *(completada `B-22`–`B-28`)* → ~~**Oleada 3 (`G-05`)**~~ *(completada `B-29`–`B-36`)* → **Oleada 4 (`G-07` → `G-06`)**. Las siguientes oleadas se trocearán sobre el código real actualizado.
 
 1. [x] **G-01 — Desacoplar `rag_lab/cli_ingest.py` (1.513 líneas) hacia `rag_lab/ingest/`** *(Estado: `DONE`, cerrada en Oleada 2 con `B-26`–`B-28`)*
    Separar el parsing Typer/Rich de la preparación paralela y la orquestación transaccional por lotes para facilitar el aislamiento por módulo y las pruebas unitarias sin depender de la capa CLI.
