@@ -56,8 +56,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 ### Oleada 1 — Limpieza de cimientos (`G-03` + `G-04`)
 
-- [ ] **B-16 — Retirar subsistema legacy `rag_lab/doc_manager/` (`G-03`, 1A)**
-  - **Estado:** `TODO`
+- [X] **B-16 — Retirar subsistema legacy `rag_lab/doc_manager/` (`G-03`, 1A)**
+  - **Estado:** `DONE`
   - **Rama:** `—` *(usar `feat/B-16` o `bot/B-16`)*
   - **ALLOWED_DIR:** `rag_lab/doc_manager,pyproject.toml,FEATURE_MAP.md,AGENTS.md`
   - **Dependencias / Coordinación:** Puede lanzarse **inmediatamente** (sin dependencias previas).
@@ -83,8 +83,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Evidencia / Bloqueo:** Pendiente.
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)` — Contrato compartido entre `FeedbackStore`, `cli.py` y `cli_chat.py` preservando el comportamiento del prompt `[s/n]`.
 
-- [ ] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)**
-  - **Estado:** `READY_FOR_MERGE`
+- [X] **B-18 — Corregir `DOCDSTORE_SQLITE_PATH` → `DOCSTORE_SQLITE_PATH` y resolución dinámica en `rag_lab/config.py` (`G-04`, 1/4)**
+  - **Estado:** `DONE`
   - **Rama:** `feat/B-18` *(desde `p1-f1-cache-v2`)*
   - **ALLOWED_DIR:** `rag_lab/config.py`
   - **Dependencias / Coordinación:** Puede lanzarse **inmediatamente** en paralelo con `B-16` (solo toca `rag_lab/config.py`).
