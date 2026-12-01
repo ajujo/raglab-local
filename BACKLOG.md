@@ -38,26 +38,6 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - Nuevos tests offline en `tests/test_cli/test_chat_commands.py` (y actualización de `TestCliChatEncoding` en `tests/test_fase0_regressions.py`) en verde.
     - `ALLOWED_DIR="rag_lab/cli_chat.py,rag_lab/cli.py" ./scripts/check-all.sh` termina con `exit code 0`.
 
-- [ ] **B-28 — Adelgazar `rag_lab/cli_ingest.py` a capa CLI fina y retirar código muerto pre-P0C (`G-01`, 3/3)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-28`
-  - **ALLOWED_DIR:** `rag_lab/cli_ingest.py,rag_lab/ingest/__init__.py` *(+ `tests/`)*
-  - **Depende de:** `B-27`
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen / esfuerzo medio — sin poteto-mode)`
-  - **Criterios de aceptación:**
-    - `rag_lab/cli_ingest.py` queda como capa Typer/Rich fina (< 400 líneas), sin cambios en comandos ni flags (`ingest`, `runs`, `batches`, `show`, `rollback`, `retry`), delegando a `rag_lab.ingest.preparation` y `rag_lab.ingest.pipeline`.
-    - Eliminadas las 10 funciones muertas pre-P0C (`_confirmed_owner`, `_identity_owner_conflict`, `_legacy_proof`, `_manifest_owner`, `_manifest_hash_for_path`, `_stored_content_md5`, `_incoming_chunk_set`, `_has_document_data`, `_active_run_id`, `_table_exists`) y `_norm_path`; preservados wrappers finos de compatibilidad (`_PrepResult`, `_prepare_no_db`, `_collect_paths`, `_manifest_has_hash`, `_run_batch_ingest`, `_ingest_one`) y actualizados los 3 patches de `_prepare_no_db` en `tests/test_ingest/test_batch_ingest.py`.
-    - Toda la suite `tests/test_ingest/`, `tests/test_storage/test_fts5_idempotency.py` y `tests/test_fase0_regressions.py` en verde.
-    - `ALLOWED_DIR="rag_lab/cli_ingest.py,rag_lab/ingest/__init__.py" ./scripts/check-all.sh` termina con `exit code 0`.
-  - **Evidencias:**
-
-    | Comprobación | Comando exacto | Resultado observado | Exit code |
-    | :--- | :--- | :--- | :---: |
-    | Tamaño `cli_ingest.py` | `wc -l rag_lab/cli_ingest.py` | `374 rag_lab/cli_ingest.py` | `0` |
-    | Linter archivos tocados | `ruff check rag_lab/cli_ingest.py rag_lab/ingest/__init__.py tests/test_ingest/test_batch_ingest.py` | `All checks passed!` | `0` |
-    | Suite focalizada CPU | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu python -m pytest tests/test_ingest/ tests/test_storage/test_fts5_idempotency.py tests/test_fase0_regressions.py -v --tb=short` | `358 passed in 27.01s` | `0` |
-    | Gate global (`ALLOWED_DIR`) | `ALLOWED_DIR="rag_lab/cli_ingest.py,rag_lab/ingest/__init__.py" ./scripts/check-all.sh` | `compileall` OK, `ruff` OK, `mypy rag_lab` (`82 source files`) OK, `pytest` (`1360 passed, 1 skipped`), `Fallos: 0` | `0` |
-
 > **Cierre de la Oleada 2 (recordatorio obligatorio tras el último ticket `B-22`–`B-28`):** Actualizar `FEATURE_MAP.md` (secciones Core transversal para `rag_lab/query_engine.py`, **F1** para `rag_lab/ingest/{preparation,pipeline}.py` + `cli_ingest.py`, **F9** para `chat --no-cache` + `/cache`, y **F12** para `e2e_runner.py` vía motor compartido) y marcar `G-01` y `G-02` como `DONE` en `BACKLOG.md` antes de preparar la Oleada 3 (`G-05`).
 
 ---
@@ -109,6 +89,7 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-28 — Adelgazar `rag_lab/cli_ingest.py` a capa CLI fina y retirar código muerto pre-P0C (`G-01`, 3/3)** (`Estado: DONE`, `e53e6fd`, merge `08a9409`) — reducido `rag_lab/cli_ingest.py` de `1513` a `374` líneas como capa Typer/Rich fina delegando a `rag_lab.ingest.preparation` y `rag_lab.ingest.pipeline` vía `_render_ingest_event`, eliminadas las 10 funciones muertas pre-P0C y `_norm_path`, preservados los wrappers finos de compatibilidad (`_PrepResult`, `_prepare_no_db`, `_collect_paths`, `_manifest_has_hash`, `_run_batch_ingest`, `_ingest_one`), re-exportadas las APIs en `rag_lab/ingest/__init__.py` y actualizados los 3 patches de `_prepare_no_db` en `tests/test_ingest/test_batch_ingest.py`; verificado con `ruff check` (`All checks passed!`), `pytest tests/test_ingest/ tests/test_storage/test_fts5_idempotency.py tests/test_fase0_regressions.py -v --tb=short` (`358 passed in 27.01s`), `ALLOWED_DIR="rag_lab/cli_ingest.py,rag_lab/ingest/__init__.py" ./scripts/check-all.sh` (`1360 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.74s`, `exit code 0`).
 - [x] **B-23 — Migrar `rag-lab query` en `rag_lab/cli.py` al motor compartido (`G-02`, 2/4)** (`Estado: DONE`, `d5e9f83`, merge `8f88bbd`) — migrado `cli.py:query()` al motor compartido `run_query(..., cache_namespace="cli", raise_on_verification_error=False)` eliminando la secuencia duplicada inline y preservando salida Rich, hints, feedback `[s/n]`, `--profile` y manejo de excepciones; actualizados `_CliHarness` en `tests/test_cli/test_query_cache_modes.py`, `tests/test_cli/test_cli_commands.py` y `tests/test_ingest/test_p0_hardening.py` (`13 passed in 1.26s`, `ruff check` OK), `ALLOWED_DIR="rag_lab/cli.py" ./scripts/check-all.sh` (`1360 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.56s`, `exit code 0`).
 - [x] **B-27 — Extraer orquestación transaccional de ingesta a `rag_lab/ingest/pipeline.py` (`G-01`, 2/3)** (`Estado: DONE`, `b1d8543`, merge `7f6ab4a`) — creado `rag_lab/ingest/pipeline.py` (`IngestEvent`, `run_batch_ingest`, `ingest_single_document`, `resume_or_retry_legacy_runs`, publicación transaccional única y guardia TOCTOU sobre `ownership.evaluate`) sin dependencias de Typer ni Rich y con tests offline en `tests/test_ingest/test_pipeline.py`, verificado con `ruff format --check` + `ruff check` + `mypy rag_lab/ingest` (`0` errores), `pytest tests/test_ingest/ -v` (`332 passed in 28.83s`), `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` (`1352 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.94s`, `exit code 0`).
 - [x] **B-25 — Migrar `rag_lab/evaluation/e2e_runner.py` al motor compartido sin caché (`G-02`, 4/4)** (`Estado: DONE`, `9fbb1ac`, merge `173f953`) — migrado `EvalRunner.run_single()` al motor compartido `run_query(..., use_cache=False)` manteniendo el esquema JSONL de `EvalResult` y captura de errores por muestra, con tests offline en `tests/test_evaluation/test_e2e_runner.py`, integrado en `p1-f1-cache-v2` y verificado conjuntamente tras el merge con `pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.94s`, `exit code 0`).
