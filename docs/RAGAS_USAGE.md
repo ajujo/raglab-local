@@ -10,22 +10,22 @@ RAGAS y sus dependencias (langchain, datasets, torch) son incompatibles con el e
 `rag-lab`. La evaluación se divide en dos pasos independientes que se comunican por fichero:
 
 ```
-[env rag-lab]                        [env ragas]
+[env rag]                            [env ragas]
 rag-lab eval run  →  JSONL  →  ragas_eval.py  →  resultados JSON
 ```
 
-Nunca instalar ragas, langchain ni datasets en el entorno `rag-lab`.
+Nunca instalar `ragas`, `langchain` ni `datasets` en el entorno `rag`.
 
 ---
 
-## Paso 1 — Capturar salida del pipeline (env rag-lab)
+## Paso 1 — Capturar salida del pipeline (env rag)
 
 ```bash
-conda activate rag-lab
+conda activate rag
 
 rag-lab eval run \
   --suite official \
-  --output data/eval_runs/v1.21_baseline.jsonl
+  --output data/eval_runs/v1.22_reference_baseline.jsonl
 ```
 
 ### Opciones de `rag-lab eval run`
@@ -36,6 +36,7 @@ rag-lab eval run \
 | `--output PATH` | `data/eval_runs/<suite>_<timestamp>.jsonl` | Fichero de salida. Usar nombre con versión para comparaciones. |
 | `--limit N` | — | Evalúa solo las primeras N queries. Útil para smoke tests rápidos. |
 | `--queries q001,q002` | — | IDs concretos separados por comas. |
+| `--with-reference-only` | `False` | Filtra solo las queries con `expected_answer` no vacío (`24` en `official`). |
 | `--top-k N` | `50` | Pool de candidatos del retriever antes del reranking. |
 | `--rerank-top-k N` | `8` | Chunks pasados al LLM. Reducir a 4-5 mejora latencia y posiblemente answer_relevancy. |
 | `--temperature F` | `0.0` | Temperatura del LLM. Mantener en 0.0 para reproducibilidad. |
@@ -91,9 +92,9 @@ el error y el runner continúa con la siguiente query — el fichero queda parci
 conda activate ragas
 
 python scripts/ragas_eval.py \
-  --input  data/eval_runs/v1.21_baseline.jsonl \
-  --metrics faithfulness,answer_relevancy \
-  --output data/eval_runs/v1.21_baseline_ragas.json
+  --input  data/eval_runs/v1.22_reference_baseline.jsonl \
+  --metrics auto \
+  --output data/eval_runs/v1.22_reference_baseline_ragas.json
 ```
 
 ### Opciones de `scripts/ragas_eval.py`
@@ -101,76 +102,81 @@ python scripts/ragas_eval.py \
 | Opción | Por defecto | Descripción |
 |--------|-------------|-------------|
 | `--input PATH` | requerido | Fichero JSONL producido por `rag-lab eval run`. |
-| `--metrics` | `faithfulness` | Métricas separadas por comas. Ver tabla de métricas. |
+| `--metrics` | `faithfulness` | Métricas separadas por comas o `auto` (ejecuta `faithfulness,answer_relevancy` en pasada 1 y `answer_correctness,context_recall,context_precision` en pasada 2 sobre las filas con referencia). |
 | `--output PATH` | — | Si se especifica, guarda los resultados en JSON. |
-| `--answer-field` | `answer_for_eval` | Campo a pasar a RAGAS como respuesta. `answer_for_eval` (defecto) usa la respuesta limpia sin citas. `answer` usa la respuesta completa. Ver sección "answer vs answer_for_eval" arriba. |
+| `--answer-field` | `answer_for_eval` | Campo a pasar a RAGAS como respuesta. `answer_for_eval` (defecto) usa la respuesta limpia sin citas. `answer` usa la respuesta completa. |
+| `--queries-yaml` | `data/benchmark_queries.yaml` | YAML para splitting de aplicabilidad e hidratación de `expected_answer`. Pasar `none` para desactivar. |
+| `--embedding-model` | `BAAI/bge-small-en-v1.5` | Modelo de embeddings HuggingFace en CPU usado por `answer_relevancy` y `answer_correctness`. |
+| `--no-hydrate-reference` | `False` | Desactiva la hidratación automática de `expected_answer` desde `benchmark_queries.yaml`. |
 
 **Compatibilidad con JSONL antiguos:** si el fichero no contiene `answer_for_eval` (generado
-antes de v1.21 eval), `ragas_eval.py` cae automáticamente a usar `answer`. No hace falta
-pasar ningún flag extra.
+antes de v1.21 eval), `ragas_eval.py` cae automáticamente a usar `answer`. Si el JSONL no tiene
+`expected_answer`, `ragas_eval.py` lo hidrata desde `data/benchmark_queries.yaml` salvo con
+`--no-hydrate-reference`.
 
 ### Métricas disponibles
 
 | Métrica | Tipo | Necesita ground truth | Qué mide |
 |---------|------|-----------------------|----------|
-| `faithfulness` | Reference-free | No | Fracción de afirmaciones en la respuesta que están respaldadas por los contextos recuperados. Mide alucinación: si el LLM inventa algo que no está en los chunks, baja. |
-| `answer_relevancy` | Reference-free | No | Grado en que la respuesta aborda directamente la pregunta formulada. Genera preguntas sintéticas desde la respuesta y mide similitud con la original. |
-| `context_recall` | Reference-based | Sí (`expected_answer`) | Fracción de la información de la respuesta de referencia que aparece en los contextos recuperados. Requiere respuestas anotadas — **no disponible todavía**. |
-| `context_precision` | Reference-based | Sí (`expected_answer`) | Precisión de los contextos recuperados respecto a la respuesta de referencia. Requiere respuestas anotadas — **no disponible todavía**. |
+| `faithfulness` | Reference-free | No | Fracción de afirmaciones en la respuesta respaldadas por los contextos recuperados. |
+| `answer_relevancy` | Reference-free | No | Grado en que la respuesta aborda directamente la pregunta formulada. |
+| `answer_correctness` | Reference-based | Sí (`expected_answer`) | Combinación ponderada de factualidad (`0.75`) y similitud semántica (`0.25`) frente a `expected_answer` (`24` queries anotadas en `official`). |
+| `context_recall` | Reference-based | Sí (`expected_answer`) | Fracción de las sentencias de `expected_answer` atribuibles a los contextos entregados al generador. |
+| `context_precision` | Reference-based | Sí (`expected_answer`) | Precisión ordenada de los contextos recuperados frente a `expected_answer`. |
+
+Cuando hay filas con `expected_answer`, `scripts/ragas_eval.py` ejecuta dos pasadas (pasada 1 reference-free sobre todas las filas; pasada 2 reference-based solo sobre las filas con referencia) e incluye el bloque `reference_metrics` con desglose `by_language` y `by_category`.
 
 ### Configuración del juez LLM
 
-RAGAS usa un LLM externo para evaluar las métricas que requieren razonamiento
-(`faithfulness`, `answer_relevancy`). El juez está configurado en `.env`:
+RAGAS usa un LLM externo para evaluar las métricas (`faithfulness`, `answer_relevancy`,
+`answer_correctness`, `context_recall`, `context_precision`). El juez está configurado en `.env`:
 
 ```bash
 OPENROUTER_API_KEY=sk-or-v1-...
-OPENROUTER_JUDGE_MODEL=deepseek/deepseek-v4-flash
+OPENROUTER_JUDGE_MODEL=deepseek/deepseek-v4.1-flash
 ```
 
-El juez es deliberadamente **distinto** al LLM generador (Qwen3.6-27B local) para
-evitar *self-preference bias* — los modelos tienden a puntuar más alto sus propias
-respuestas cuando actúan como juez.
-
-**Coste estimado:** 65 queries × 2 métricas ≈ $0.10–0.30 por corrida completa
-con DeepSeek v4 Flash. Verificar en [openrouter.ai](https://openrouter.ai).
+El juez es deliberadamente **distinto** al LLM generador local para evitar *self-preference bias*.
 
 ---
 
-## Smoke test rápido (5 queries, ~5 min)
+## Smoke test rápido (3 queries anotadas, ~3 min)
 
 ```bash
-# Paso 1
-conda activate rag-lab
-rag-lab eval run --suite official --limit 5 --output /tmp/smoke.jsonl
+# Paso 1 (env rag)
+conda activate rag
+EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu rag-lab eval run \
+  --suite official --with-reference-only --queries q001,q003,q027 \
+  --output /tmp/smoke.jsonl
 
-# Paso 2
+# Paso 2 (env ragas)
 conda activate ragas
-python scripts/ragas_eval.py --input /tmp/smoke.jsonl --metrics faithfulness
+CUDA_VISIBLE_DEVICES="" python scripts/ragas_eval.py \
+  --input /tmp/smoke.jsonl --metrics auto --output /tmp/smoke_ragas.json
 ```
 
-Útil para verificar que el pipeline funciona antes de lanzar la suite completa.
+Valida las 5 métricas (`faithfulness`, `answer_relevancy`, `answer_correctness`, `context_recall`, `context_precision`) en `[0, 1]` antes de lanzar la suite completa.
 
 ---
 
-## Ciclo completo de evaluación (~25 min)
+## Ciclo completo de evaluación
 
 ```bash
 # Definir versión
 VERSION="v1.22"
 
-# Paso 1: captura de pipeline (env rag-lab, ~13 min)
-conda activate rag-lab
-rag-lab eval run \
+# Paso 1: captura de pipeline (env rag, ~20 min)
+conda activate rag
+EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu rag-lab eval run \
   --suite official \
-  --output data/eval_runs/${VERSION}_baseline.jsonl
+  --output data/eval_runs/${VERSION}_reference_baseline.jsonl
 
-# Paso 2: evaluación RAGAS (env ragas, ~10 min)
+# Paso 2: evaluación RAGAS (env ragas, ~7 min)
 conda activate ragas
-python scripts/ragas_eval.py \
-  --input  data/eval_runs/${VERSION}_baseline.jsonl \
-  --metrics faithfulness,answer_relevancy \
-  --output data/eval_runs/${VERSION}_baseline_ragas.json
+CUDA_VISIBLE_DEVICES="" python scripts/ragas_eval.py \
+  --input  data/eval_runs/${VERSION}_reference_baseline.jsonl \
+  --metrics auto \
+  --output data/eval_runs/${VERSION}_reference_baseline_ragas.json
 ```
 
 Añadir el resultado a `docs/BENCHMARK_HISTORY.md` y `docs/BENCHMARK_STATUS.md`.
@@ -180,25 +186,17 @@ Añadir el resultado a `docs/BENCHMARK_HISTORY.md` y `docs/BENCHMARK_STATUS.md`.
 ## Notas de mantenimiento del entorno ragas
 
 ```bash
-# Versiones instaladas (2026-06-08)
-# ragas==0.1.21  (0.4.x tiene bug de importación con langchain-community>=0.2)
-# langchain-openai==0.1.25
-# sentence-transformers==5.5.1  (para answer_relevancy, embeddings en CPU)
-
-# Si el entorno se rompe, recrear con:
+# Recreación limpia del entorno ragas (Python 3.11 + ragas==0.1.21)
 conda create -n ragas python=3.11 -y
-conda activate ragas
-pip install "ragas==0.1.21" langchain-openai sentence-transformers langchain-google-vertexai
+/Users/ajujo/miniconda3/envs/ragas/bin/pip install --no-deps -r environments/ragas_requirements.txt
+/Users/ajujo/miniconda3/envs/ragas/bin/pip install sentence-transformers
 ```
 
-**Por qué ragas 0.1.21 y no 0.4.x:** la versión 0.4.x tiene un import en tiempo de carga
-`from langchain_community.chat_models.vertexai import ChatVertexAI` que falla con
-`langchain-community>=0.2` (el módulo se movió a `langchain-google-vertexai`).
-La 0.1.21 importa limpio y tiene todas las métricas reference-free que necesitamos.
-
-**Testset generation no disponible:** RAGAS 0.1.21 no incluye generación de testsets sintéticos.
-Esta funcionalidad fue añadida en 0.2.x. No se actualiza RAGAS en esta rama para evitar
-romper la compatibilidad existente.
+- **Por qué `--no-deps` con `environments/ragas_requirements.txt`:** el snapshot fijado incluye `instructor==1.15.1` (que declara `jiter<0.14`) junto a `jiter==0.15.0`, por lo que `pip install -r` sin `--no-deps` falla en resolución (`ResolutionImpossible`). Instalar las dependencias fijadas con `--no-deps` evita el bloqueo manteniendo `ragas==0.1.21`.
+- **Por qué `pip install sentence-transformers` aparte:** `environments/ragas_requirements.txt` no incluye `sentence-transformers` ni `torch`, necesarios en runtime para `ragas.embeddings.HuggingfaceEmbeddings` en CPU (`BAAI/bge-small-en-v1.5`). Instalarlo únicamente en `ragas`; mantener `conda env rag` sin `ragas`.
+- **Inicialización de `RunConfig` en `ragas==0.1.21`:** `AnswerCorrectness` hereda de `(MetricWithLLM, MetricWithEmbeddings)` y `MetricWithLLM.init()` no invoca `super().init()`, dejando `embeddings.run_config` sin asignar cuando `AnswerSimilarity` llama a `embed_text()`. `scripts/ragas_eval.py` llama explícitamente a `embeddings.set_run_config(RunConfig())` antes de `evaluate()`.
+- **Por qué `ragas==0.1.21` y no `0.4.x`:** la versión `0.4.x` tiene un import en tiempo de carga `from langchain_community.chat_models.vertexai import ChatVertexAI` que falla con `langchain-community>=0.2` (el módulo se movió a `langchain-google-vertexai`).
+- **Testset generation no disponible:** RAGAS 0.1.21 no incluye generación de testsets sintéticos (añadida en 0.2.x). No se actualiza RAGAS en esta rama para preservar compatibilidad.
 
 ---
 

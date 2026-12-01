@@ -282,8 +282,11 @@ def main() -> None:
     # Configure metrics with judge LLM + local embeddings (CPU)
     from ragas import evaluate
     from ragas.embeddings import HuggingfaceEmbeddings
+    from ragas.run_config import RunConfig
 
     embeddings = HuggingfaceEmbeddings(model=args.embedding_model)
+    if hasattr(embeddings, "set_run_config"):
+        embeddings.set_run_config(RunConfig())
 
     per_query: list[dict[str, Any]] = [
         {

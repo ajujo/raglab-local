@@ -40,8 +40,8 @@ rag-lab tags --help
 
 # Scripts standalone
 python scripts/audit_answer_verifier.py --dry-run
-python scripts/ragas_eval.py --input data/eval_runs/v1.21_baseline.jsonl        # requiere env conda 'ragas'
-python scripts/ragas_diagnose.py --input data/eval_runs/v1.21_baseline.jsonl    # requiere env conda 'ragas'
+python scripts/ragas_eval.py --input data/eval_runs/v1.22_reference_baseline.jsonl --metrics auto   # requiere env conda 'ragas'
+python scripts/ragas_diagnose.py --input data/eval_runs/v1.21_baseline.jsonl                       # requiere env conda 'ragas'
 ```
 
 ---
@@ -200,8 +200,10 @@ pytest tests/integration/ -v
 - **Carpeta(s) permitida(s):** `rag_lab/benchmark/`, `rag_lab/evaluation/`, `rag_lab/cli_eval.py`, `scripts/ragas_eval.py`, `scripts/ragas_diagnose.py`, `tests/test_benchmark/`, `tests/test_evaluation/`
 - **Punto de entrada:**
   - `rag-lab benchmark [run] [--queries PATH] [--variants ...] [--output PATH]` (`python -m rag_lab.benchmark`)
-  - `rag-lab eval run|list|show` (`rag_lab/evaluation/e2e_runner.py` delega en `rag_lab.query_engine:run_query(..., use_cache=False)` sin caché)
-  - `python scripts/ragas_eval.py ...` y `python scripts/ragas_diagnose.py ...` *(env `ragas`)*
+  - `rag-lab eval run|list|show` (`--with-reference-only` filtra las 24 queries anotadas con `expected_answer`; `rag_lab/evaluation/e2e_runner.py` delega en `rag_lab.query_engine:run_query(..., use_cache=False)` sin caché)
+  - `rag_lab.evaluation.reference_eval` (hidratación, particionado, plan de 2 pasadas y reporte `reference_metrics` con desglose `by_language`/`by_category`)
+  - `python scripts/ragas_eval.py --input ... --metrics auto` (2 pasadas: reference-free + reference-based; inicializa `RunConfig` en `HuggingfaceEmbeddings`) y `python scripts/ragas_diagnose.py ...` *(env `ragas`)*
+  - Línea base `v1.22` con referencia versionada: `data/eval_runs/v1.22_reference_baseline_ragas.json`
 - **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.logging_config`, `rag_lab.query_engine`, `rag_lab.embedding`, `rag_lab.storage`, `rag_lab.retrieval`, `rag_lab.cache`, `rag_lab.generation`, `rag_lab.verification`
 - **Pasos exactos de verificación:**
   ```bash
