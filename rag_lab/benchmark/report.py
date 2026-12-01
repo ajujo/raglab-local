@@ -17,7 +17,6 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import Optional
 
 
 logger = logging.getLogger(__name__)
@@ -104,15 +103,14 @@ def format_markdown(report: dict) -> str:
     overall = report.get("overall", {})
     per_category = report.get("per_category", {})
     weak = report.get("weak_queries", [])
-    strong = report.get("strong_queries", [])
 
     lines = [
         "# Benchmark Report",
         "",
         "## Configuration",
         "",
-        f"| Field | Value |",
-        f"|-------|-------|",
+        "| Field | Value |",
+        "|-------|-------|",
         f"| Variant | `{meta.get('variant', '?')}` |",
         f"| Queries | {meta.get('n_queries', '?')} |",
         f"| top_k | {meta.get('top_k', '?')} |",

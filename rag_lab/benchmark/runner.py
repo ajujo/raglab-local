@@ -12,11 +12,8 @@ Usage
 
 import json
 import logging
-import time
 from pathlib import Path
-from typing import Dict, List, Optional, Union
-
-import numpy as np
+from typing import List, Optional, Union
 
 from rag_lab import config
 from rag_lab.benchmark.metrics import (
@@ -166,7 +163,10 @@ class BenchmarkRunner:
                 QueryCache, make_cache_key, get_corpus_fingerprint,
             )
             try:
-                _corpus_fp = get_corpus_fingerprint(self.doc_store._conn)
+                conn = self.doc_store._conn
+                if conn is None:
+                    raise RuntimeError("DocStore connection is not initialized")
+                _corpus_fp = get_corpus_fingerprint(conn)
             except Exception as exc:
                 # Do not compare variants through a cache built on unknown state.
                 logger.warning(
@@ -210,8 +210,8 @@ class BenchmarkRunner:
                 # not just the query text and generic top_k/rrf_k.
                 cache_hit = False
                 chunks, stats = [], {}
-                ck = None
-                if _query_cache is not None and _corpus_fp is not None:
+                ck: Optional[str] = None
+                if _query_cache is not None and _corpus_fp is not None and _make_cache_key is not None:
                     ck = _make_cache_key(
                         qtext,
                         namespace="benchmark",
@@ -256,7 +256,7 @@ class BenchmarkRunner:
                         chunks, stats = [], {"latency_ms": 0, "candidate_pool_size": 0,
                                             "n_dense": 0, "n_bm25": 0, "n_sparse": 0}
                     # Store in cache under the same effective-request key.
-                    if _query_cache is not None and _corpus_fp is not None and chunks:
+                    if _query_cache is not None and _corpus_fp is not None and ck is not None and chunks:
                         _query_cache.set(ck, _corpus_fp, chunks, query_norm=qtext.lower())
 
                 lat = stats.get("latency_ms", 0.0)
