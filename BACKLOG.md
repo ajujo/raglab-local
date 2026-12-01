@@ -62,16 +62,23 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
     - `ALLOWED_DIR="rag_lab/evaluation/e2e_runner.py" ./scripts/check-all.sh` termina con `exit code 0`.
 
 - [ ] **B-27 — Extraer orquestación transaccional de ingesta a `rag_lab/ingest/pipeline.py` (`G-01`, 2/3)**
-  - **Estado:** `TODO`
-  - **Rama:** `feat/b-27`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-27` *(desde `p1-f1-cache-v2`, commit `b1d8543`)*
   - **ALLOWED_DIR:** `rag_lab/ingest` *(+ `tests/`)*
   - **Depende de:** `B-26`
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
   - **Criterios de aceptación:**
-    - Existe `rag_lab/ingest/pipeline.py` (`IngestEvent`, `run_batch_ingest`, `ingest_single_document`, `resume_or_retry_legacy_runs`, helper único de publicación transaccional y guardia TOCTOU sobre `ownership.evaluate`), con 0 imports de `typer` ni `rich`.
-    - Mantiene estrictamente la garantía *single-writer*, `versioning.recover_pending_ops` previo, deduplicación de `doc_id` en lote con `ownership.normalize_path`, rollback transaccional y actualización advisory del manifest solo tras commit.
-    - Tests unitarios offline en `tests/test_ingest/test_pipeline.py` sin importar `cli_ingest.py`, en verde; `mypy` y `ruff format --check` limpios.
-    - `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` termina con `exit code 0`.
+    - [x] Existe `rag_lab/ingest/pipeline.py` (`IngestEvent`, `run_batch_ingest`, `ingest_single_document`, `resume_or_retry_legacy_runs`, helper único de publicación transaccional y guardia TOCTOU sobre `ownership.evaluate`), con 0 imports de `typer` ni `rich`.
+    - [x] Mantiene estrictamente la garantía *single-writer*, `versioning.recover_pending_ops` previo, deduplicación de `doc_id` en lote con `ownership.normalize_path`, rollback transaccional y actualización advisory del manifest solo tras commit.
+    - [x] Tests unitarios offline en `tests/test_ingest/test_pipeline.py` sin importar `cli_ingest.py`, en verde; `mypy` y `ruff format --check` limpios.
+    - [x] `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia / Bloqueo:**
+
+    | Comprobación | Comando exacto | Resultado observado | Exit code |
+    | :--- | :--- | :--- | :---: |
+    | Linter, formato y tipado del módulo | `/Users/ajujo/miniconda3/envs/rag/bin/ruff format --check rag_lab/ingest/pipeline.py tests/test_ingest/test_pipeline.py && /Users/ajujo/miniconda3/envs/rag/bin/ruff check rag_lab/ingest/pipeline.py tests/test_ingest/test_pipeline.py && /Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/ingest` | `2 files already formatted`, `All checks passed!`, `Success: no issues found in 11 source files` | `0` |
+    | Suite unitaria offline de ingesta | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_ingest/ -v` | `332 passed in 28.83s` (incluye `tests/test_ingest/test_pipeline.py`) | `0` |
+    | Gate global `check-all.sh` | `ALLOWED_DIR="rag_lab/ingest" ./scripts/check-all.sh` | `ALLOWED_DIR` (`rag_lab/ingest + tests/`), secretos, `compileall`, `ruff check`, `ruff format --check` (`2 files already formatted`), `mypy rag_lab` (`82 source files`), `pytest` (`1352 passed, 1 skipped, 1 warning in 87.49s`), `Fallos: 0`, `Advertencias: 0` | `0` |
 
 - [ ] **B-28 — Adelgazar `rag_lab/cli_ingest.py` a capa CLI fina y retirar código muerto pre-P0C (`G-01`, 3/3)**
   - **Estado:** `TODO`
