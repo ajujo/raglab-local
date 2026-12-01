@@ -5,7 +5,6 @@ a real (temporary) ChromaDB collection.  Only the embedding encoder is faked so
 the tests are deterministic and fast.
 """
 
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -14,7 +13,6 @@ import pytest
 from rag_lab.storage.docstore import DocStore
 from rag_lab.storage.fts_store import FTSStore
 from rag_lab.storage.vector_store import VectorStore
-from rag_lab.ingest.transaction import IngestRunStore
 from rag_lab.cli_ingest import _run_batch_ingest
 
 
@@ -121,7 +119,6 @@ class TestFailedReingestPreservesPrevious:
         v2 = _write(tmp, "guia.md", _doc_with_sections(("Alpha", 60), ("Beta", 60), ("Gamma", 120)))
         from rag_lab.storage.metadata_store import MetadataStore
 
-        real_upsert = MetadataStore.upsert_document
         calls = {"n": 0}
 
         def boom(self, *a, **k):
@@ -162,7 +159,6 @@ class TestRollbackVersionSafety:
         _run(env, f2, force=True)
         ids_v2 = _chunk_ids(ds, "doc")
         vec_v2 = _chroma_ids(vs, "doc")
-        run_v2 = _run_ids(ds, "doc")[-1]
 
         # Rolling back the old run must be refused and must not change anything.
         result = versioning.admin_rollback(run_v1, ds._conn, vs)

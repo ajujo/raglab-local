@@ -17,7 +17,6 @@ from pathlib import Path
 import pytest
 
 from rag_lab.ingest.frontmatter import (
-    FrontmatterData,
     extract_h1_title,
     parse_frontmatter,
 )

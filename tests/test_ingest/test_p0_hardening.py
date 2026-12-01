@@ -41,7 +41,10 @@ class StrictFakeVS:
         ids, embs, docs, metas = [], [], [], []
         for cid, (did, emb, doc, meta) in self.vectors.items():
             if did == doc_id:
-                ids.append(cid); embs.append(emb); docs.append(doc); metas.append(meta)
+                ids.append(cid)
+                embs.append(emb)
+                docs.append(doc)
+                metas.append(meta)
         return {"ids": ids, "embeddings": embs, "documents": docs, "metadatas": metas}
 
     def delete_by_doc_id(self, doc_id):
@@ -190,11 +193,17 @@ def test_begin_does_not_capture_running_attempt_as_previous(ds):
 def test_manifest_records_multiple_explicit_ids(tmp_path, monkeypatch):
     from rag_lab.ingest import manifest as m
     monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
-    a = tmp_path / "fileA.md"; a.write_text("# A\n")
-    b = tmp_path / "fileB.md"; b.write_text("# B\n")
+    a = tmp_path / "fileA.md"
+    a.write_text("# A\n")
+    b = tmp_path / "fileB.md"
+    b.write_text("# B\n")
     m.create_manifest(a, force=True, doc_id="id-a")
     m.create_manifest(b, force=True, doc_id="id-b")
-    entries = [json.loads(l) for l in (tmp_path / "ingested.jsonl").read_text().splitlines() if l.strip()]
+    entries = [
+        json.loads(line)
+        for line in (tmp_path / "ingested.jsonl").read_text().splitlines()
+        if line.strip()
+    ]
     ids = {e["doc_id"] for e in entries}
     assert ids == {"id-a", "id-b"}
 
@@ -212,11 +221,14 @@ def _fake_encode(chunk_dicts, batch_size=8, device="cpu"):
 
 @pytest.fixture
 def batch_env(tmp_path, monkeypatch):
-    data_dir = tmp_path / "data"; data_dir.mkdir()
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data_dir)
     monkeypatch.setattr("rag_lab.embedding.encoder.encode_chunks", _fake_encode)
-    d = DocStore(db_path=tmp_path / "b.sqlite"); d.initialize()
-    vs = VectorStore(storage_path=tmp_path / "chroma"); vs.initialize()
+    d = DocStore(db_path=tmp_path / "b.sqlite")
+    d.initialize()
+    vs = VectorStore(storage_path=tmp_path / "chroma")
+    vs.initialize()
     yield {"ds": d, "vs": vs, "tmp": tmp_path}
     d.close()
 
@@ -231,9 +243,12 @@ def _front(tag, doc_id):
 def test_resolved_identity_recorded_and_cross_batch_collision(batch_env):
     from rag_lab.cli_ingest import _run_batch_ingest
     ds, vs, tmp = batch_env["ds"], batch_env["vs"], batch_env["tmp"]
-    (tmp / "a").mkdir(); (tmp / "b").mkdir()
-    p1 = tmp / "a" / "guia.md"; p1.write_text(_front("Uno", "shared-id"))
-    p2 = tmp / "b" / "guia.md"; p2.write_text(_front("Dos", "shared-id"))
+    (tmp / "a").mkdir()
+    (tmp / "b").mkdir()
+    p1 = tmp / "a" / "guia.md"
+    p1.write_text(_front("Uno", "shared-id"))
+    p2 = tmp / "b" / "guia.md"
+    p2.write_text(_front("Dos", "shared-id"))
 
     s1 = _run_batch_ingest(
         paths=[p1], doc_store=ds, vector_store=vs, force=False, device="cpu", strict=False,
@@ -261,12 +276,15 @@ def test_resolved_identity_recorded_and_cross_batch_collision(batch_env):
 
 def test_filter_fails_closed_when_docstore_unopened(tmp_path):
     db = tmp_path / "f.sqlite"
-    ds = DocStore(db_path=db); ds.initialize()
+    ds = DocStore(db_path=db)
+    ds.initialize()
     ds._conn.execute("INSERT INTO documents(doc_id, title, status) VALUES ('D','D','active')")
     ds._conn.commit()
     ds.add([_chunk("d1", "D")])
-    fts = FTSStore(db_path=db); fts.initialize()
-    vs = VectorStore(storage_path=tmp_path / "chroma"); vs.initialize()
+    fts = FTSStore(db_path=db)
+    fts.initialize()
+    vs = VectorStore(storage_path=tmp_path / "chroma")
+    vs.initialize()
     vs.add(
         ids=["d1"], embeddings=np.ones((1, 1024), dtype=np.float32),
         documents=["alpha"], metadatas=[{"doc_id": "D", "heading_path": "H"}],
@@ -468,10 +486,13 @@ def test_replayed_commit_preserves_generation(ds):
 def test_same_content_other_path_is_allowed(batch_env):
     from rag_lab.cli_ingest import _run_batch_ingest
     ds, vs, tmp = batch_env["ds"], batch_env["vs"], batch_env["tmp"]
-    (tmp / "a").mkdir(); (tmp / "b").mkdir()
+    (tmp / "a").mkdir()
+    (tmp / "b").mkdir()
     content = _front("Uno", "shared-id")
-    p1 = tmp / "a" / "guia.md"; p1.write_text(content)
-    p2 = tmp / "b" / "guia.md"; p2.write_text(content)  # identical content
+    p1 = tmp / "a" / "guia.md"
+    p1.write_text(content)
+    p2 = tmp / "b" / "guia.md"
+    p2.write_text(content)  # identical content
 
     assert _run_batch_ingest(
         paths=[p1], doc_store=ds, vector_store=vs, force=False, device="cpu", strict=False,

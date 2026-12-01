@@ -5,8 +5,6 @@ Tests:
 """
 
 import pytest
-import tempfile
-from pathlib import Path
 
 from rag_lab.ingest.cleaner import clean_document
 from rag_lab.exceptions import DocumentIngestionError

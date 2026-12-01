@@ -21,7 +21,6 @@ from rag_lab.ingest import versioning as v
 from rag_lab.ingest.transaction import (
     IngestTransaction, IngestRunStore, IngestDocumentStore, IngestBatchStore,
 )
-from rag_lab.ingest.manifest import compute_md5
 from rag_lab.exceptions import VersioningError, LLMContextOverflowError
 from rag_lab.cli_ingest import _run_batch_ingest, _ingest_one
 
@@ -40,9 +39,12 @@ def _body(tag="A"):
 
 @pytest.fixture
 def stores(tmp_path, monkeypatch):
-    d = DocStore(db_path=tmp_path / "db.sqlite"); d.initialize()
-    vs = VectorStore(storage_path=tmp_path / "chroma"); vs.initialize()
-    data = tmp_path / "data"; data.mkdir()
+    d = DocStore(db_path=tmp_path / "db.sqlite")
+    d.initialize()
+    vs = VectorStore(storage_path=tmp_path / "chroma")
+    vs.initialize()
+    data = tmp_path / "data"
+    data.mkdir()
     monkeypatch.setattr("rag_lab.config.DATA_DIR", data)
 
     def encode(rows, **kw):
@@ -83,9 +85,12 @@ def _run(d, vs, p, force=True, resume=None):
 
 def test_failed_foreign_run_cannot_grant_ownership(stores):
     d, vs, t = _seed(*stores)
-    p = t / "b" / "source.md"; p.parent.mkdir(); p.write_text(_body("FOREIGN"))
+    p = t / "b" / "source.md"
+    p.parent.mkdir()
+    p.write_text(_body("FOREIGN"))
     r = IngestRunStore(d._conn)
-    r.create("foreign_failed", "shared", str(p)); r.update("foreign_failed", status="FAILED")
+    r.create("foreign_failed", "shared", str(p))
+    r.update("foreign_failed", status="FAILED")
     summary = _run(d, vs, p)
     assert summary["committed"] == 0
     assert _ids(d, vs) == ({"old"}, {"old"})
@@ -97,9 +102,12 @@ def test_failed_foreign_run_cannot_repoint_active_owner(stores):
     d._conn.execute("INSERT OR REPLACE INTO document_versions(doc_id, active_run_id, generation, chunk_ids) "
                     "VALUES ('shared','owner',1,?)", (json.dumps(["old"]),))
     d._conn.commit()
-    p = t / "b" / "source.md"; p.parent.mkdir(); p.write_text(_body("FOREIGN"))
+    p = t / "b" / "source.md"
+    p.parent.mkdir()
+    p.write_text(_body("FOREIGN"))
     r = IngestRunStore(d._conn)
-    r.create("foreign_failed", "shared", str(p)); r.update("foreign_failed", status="FAILED")
+    r.create("foreign_failed", "shared", str(p))
+    r.update("foreign_failed", status="FAILED")
     assert _run(d, vs, p)["committed"] == 0
     assert _ids(d, vs) == ({"old"}, {"old"})
 
@@ -118,8 +126,12 @@ def test_identical_legacy_content_allowed(stores, route):
     from rag_lab.chunking.splitter import chunk_document
 
     d, vs, t = _seed(*stores)
-    p = t / "b" / "source.md"; p.parent.mkdir(); p.write_text(_body())
-    a = t / "a" / "source.md"; a.parent.mkdir(); a.write_bytes(p.read_bytes())
+    p = t / "b" / "source.md"
+    p.parent.mkdir()
+    p.write_text(_body())
+    a = t / "a" / "source.md"
+    a.parent.mkdir()
+    a.write_bytes(p.read_bytes())
     (config.DATA_DIR / "ingested.jsonl").unlink(missing_ok=True)
 
     d._conn.execute("DELETE FROM chunks WHERE doc_id='shared'")
@@ -156,7 +168,9 @@ def test_identical_legacy_content_allowed(stores, route):
 @pytest.mark.parametrize("route", ["batch", "retry"])
 def test_distinct_legacy_content_refused(stores, route):
     d, vs, t = _seed(*stores)
-    p = t / "b" / "source.md"; p.parent.mkdir(); p.write_text(_body("DIFFERENT"))
+    p = t / "b" / "source.md"
+    p.parent.mkdir()
+    p.write_text(_body("DIFFERENT"))
     (config.DATA_DIR / "ingested.jsonl").write_text(
         json.dumps(dict(doc_id="shared", path=str(t / "a" / "source.md"), hash="oldhash")) + "\n")
     if route == "batch":
@@ -230,7 +244,8 @@ def test_cli_resume_recovers_before_selection(stores, monkeypatch):
     monkeypatch.setattr(cli, "_run_batch_ingest",
                         lambda **kw: calls.append(kw) or dict(batch_id=b, committed=0, skipped=0,
                                                               failed=0, total_chunks=0, elapsed_s=0))
-    app = Typer(); app.add_typer(cli.ingest_app, name="ingest")
+    app = Typer()
+    app.add_typer(cli.ingest_app, name="ingest")
     out = CliRunner().invoke(app, ["ingest", "--resume", "--cpu-embedding"])
     assert out.exit_code == 0
     assert calls, "--resume must recover the WRITING journal before choosing resumable rows"

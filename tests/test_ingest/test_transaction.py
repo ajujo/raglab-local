@@ -1,7 +1,6 @@
 """Unit tests for IngestTransaction and IngestRunStore."""
 
 import pytest
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from rag_lab.storage.docstore import DocStore

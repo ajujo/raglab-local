@@ -255,8 +255,10 @@ class TestPrepareNoDb:
 
         t1 = threading.Thread(target=worker, args=(p1,))
         t2 = threading.Thread(target=worker, args=(p2,))
-        t1.start(); t2.start()
-        t1.join(); t2.join()
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
 
         assert results["thread_doc1"].ok
         assert results["thread_doc2"].ok
@@ -882,7 +884,7 @@ class TestIngestDocumentStore:
         assert idc.find_committed("doc_fail", "aaa") is False
 
     def test_list_resumable_returns_pending_failed_rolled_back(self, idc, batch_id):
-        id1 = idc.create(batch_id, "d1", "/p1.md")
+        idc.create(batch_id, "d1", "/p1.md")
         id2 = idc.create(batch_id, "d2", "/p2.md")
         id3 = idc.create(batch_id, "d3", "/p3.md")
         id4 = idc.create(batch_id, "d4", "/p4.md")

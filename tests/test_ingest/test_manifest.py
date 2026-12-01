@@ -6,7 +6,6 @@ Tests:
 
 import pytest
 import json
-from pathlib import Path
 
 from rag_lab.ingest.manifest import create_manifest
 
