@@ -4,16 +4,27 @@ Reranks candidate chunks using a cross-encoder model for higher precision.
 """
 
 import logging
-from typing import List, Optional
+from collections.abc import Sequence
+from typing import List, Protocol, cast
+
+import numpy as np
+from numpy.typing import NDArray
 
 from rag_lab.config import RERANK_TOP_K, RERANKER_DEVICE, RERANKER_USE_HEADING_CONTEXT
 from rag_lab.exceptions import EmbeddingError
 
 logger = logging.getLogger("rag_lab")
 
+
+class _RerankerModel(Protocol):
+    def compute_score(
+        self, pairs: list[list[str]], /
+    ) -> Sequence[float] | NDArray[np.floating]: ...
+
+
 # Global reranker cache — keyed by device so switching devices forces a reload.
-_reranker_cache: Optional[object] = None
-_reranker_cache_device: Optional[str] = None
+_reranker_cache: _RerankerModel | None = None
+_reranker_cache_device: str | None = None
 
 
 def reset_reranker_cache() -> None:
@@ -65,8 +76,8 @@ def build_reranker_text(chunk: dict, use_heading_context: bool = True) -> str:
 def rerank(
     query: str,
     chunks: List[dict],
-    top_k: int = None,
-    device: str = None,
+    top_k: int | None = None,
+    device: str | None = None,
 ) -> List[dict]:
     """Rerank chunks using cross-encoder scoring.
 
@@ -115,7 +126,7 @@ def rerank(
         return chunks[:top_k]
 
 
-def load_reranker(device: str = None) -> object:
+def load_reranker(device: str | None = None) -> _RerankerModel:
     """Load the BGE reranker model.
 
     Returns the cached model when the requested device matches the cached device.
@@ -140,10 +151,13 @@ def load_reranker(device: str = None) -> object:
 
     try:
         from FlagEmbedding import FlagReranker
-        _reranker_cache = FlagReranker(
-            "BAAI/bge-reranker-v2-m3",
-            use_fp16=True,
-            device=device,
+        _reranker_cache = cast(
+            _RerankerModel,
+            FlagReranker(
+                "BAAI/bge-reranker-v2-m3",
+                use_fp16=True,
+                device=device,
+            ),
         )
         _reranker_cache_device = device
         logger.info(f"Loaded BGE reranker on {device}")

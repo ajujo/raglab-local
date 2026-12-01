@@ -10,7 +10,7 @@ Storage format (sparse_format_version = 1):
 
 import logging
 import sqlite3
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, cast
 
 import numpy as np
 
@@ -80,7 +80,7 @@ def rank_candidates_by_sparse(
     query_sparse: Dict[int, float],
     candidate_ids: List[str],
     sparse_data: Dict[str, Tuple[Optional[bytes], Optional[bytes]]],
-) -> List[dict]:
+) -> list[dict[str, str | float]]:
     """Score and rank a candidate pool by sparse similarity.
 
     Args:
@@ -91,10 +91,10 @@ def rank_candidates_by_sparse(
     Returns:
         List of {"id": chunk_id, "sparse_score": float}, sorted descending.
     """
-    results = []
+    results: list[dict[str, str | float]] = []
     for cid in candidate_ids:
         blobs = sparse_data.get(cid, (None, None))
         score = sparse_score(query_sparse, blobs[0], blobs[1])
         results.append({"id": cid, "sparse_score": score})
-    results.sort(key=lambda x: x["sparse_score"], reverse=True)
+    results.sort(key=lambda result: cast(float, result["sparse_score"]), reverse=True)
     return results

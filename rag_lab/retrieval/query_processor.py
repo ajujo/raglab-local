@@ -4,7 +4,7 @@ Transforms the user's question into representations optimal for retrieval.
 """
 
 import logging
-from typing import List
+from typing import NotRequired, TypedDict
 
 from rag_lab.config import (
     HYDE_ENABLED,
@@ -29,12 +29,20 @@ from rag_lab.retrieval.query_rewriter import rewrite_query
 logger = logging.getLogger("rag_lab")
 
 
+class _QueryVariant(TypedDict):
+    text: str
+    type: str
+    use_for_dense: NotRequired[bool]
+    use_for_bm25: NotRequired[bool]
+    use_for_sparse: NotRequired[bool]
+
+
 def process_query(
     query: str,
     use_hyde: bool = False,
     use_rewriting: bool = False,
     top_k: int = 20,
-) -> List[dict]:
+) -> list[_QueryVariant]:
     """Process a user query for retrieval.
 
     Args:
@@ -44,7 +52,7 @@ def process_query(
         top_k: Number of results to retrieve.
 
     Returns:
-        List of query dicts with 'text', 'dense', 'sparse' keys.
+        Query variants with text and type, plus optional retrieval flags.
     """
     # Step 1: Query rewriting (if enabled)
     if use_rewriting:
@@ -61,7 +69,7 @@ def process_query(
             ),
         )
 
-    queries = [{"text": query, "type": "original"}]
+    queries: list[_QueryVariant] = [{"text": query, "type": "original"}]
 
     # Step 2: HyDE (if enabled, operates on the potentially rewritten query)
     if use_hyde:
@@ -166,7 +174,7 @@ _STOP_WORDS = frozenset({
 })
 
 
-def _filtered_terms(query: str) -> list:
+def _filtered_terms(query: str) -> list[str]:
     """Return query words that are not stop words, lowercased, stripped of punctuation."""
     words = query.lower().replace("¿", "").replace("?", "").split()
     stripped = [w.strip("'\"(),.:;") for w in words]
