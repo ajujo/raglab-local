@@ -252,6 +252,19 @@ rag-lab benchmark run --suite official --variants full --no-cache
 
 ---
 
+## Versión y cierre v1.22
+
+- **Cierre `v1.22` (`G-01`–`G-07`, `B-45`–`B-47`):** Completado el desacoplamiento de `cli_ingest.py`, la unificación en `query_engine.py`, el endurecimiento global de `ruff`/`mypy`, la evaluación con referencia (`n=24`) y la consolidación `G-06` (`Control-A`, `LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks): `answer_relevancy_applicable = 0.9532` (`0/55` ceros), `faithfulness_applicable = 0.9348`, `context_recall = 0.5937`, `context_precision = 0.7116`, `answer_correctness = 0.5911` y `no_answer_correctness = 1.000` (`3/3`).
+
+## Validación operativa y mejoras a corto plazo (post-v1.22)
+
+1. **Validación de inferencia acelerada en GPU dedicada:** ejecutar en RTX 5090 / Arch Linux con `Qwen3.8-27B Q6` para medir la caída de latencia frente a Mac Studio FP16 y verificar el `trust_score` real tras `B-46`.
+2. **Calibración opcional de `LLM_TOKENIZER_MODEL` en `.env`:** obtener en `prompt_tokens` el conteo exacto de tokens del modelo en lugar de la cota conservadora por bytes UTF-8.
+3. **Higiene del repositorio Git:** limpieza y archivo de ramas históricas previas a `v1.22`.
+4. **Evolución v2 a corto plazo:** exposición de `rag-lab` como servidor **MCP** o API REST ligera para integración directa con Open WebUI, Claude Code y flujos diarios de normalización estadística (ISTAC), además de ampliación controlada del corpus.
+
+---
+
 ## Próximo trabajo recomendado
 
 **Recomendación:** pausa activa de desarrollo de features. Usar el sistema en producción
