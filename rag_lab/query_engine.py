@@ -264,13 +264,18 @@ def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
 
     if not unique_results:
         if request.verify_on_empty_retrieval:
+            verify_empty_kwargs: dict[str, Any] = {
+                "enable_consistency_check": eff_consistency,
+            }
+            if request.context_window is not None:
+                verify_empty_kwargs["context_window"] = request.context_window
             with _timed_phase(timer, "verification", request.profile):
                 try:
                     verification = verify_and_score(
                         "",
                         [],
                         [],
-                        enable_consistency_check=eff_consistency,
+                        **verify_empty_kwargs,
                     )
                 except Exception as exc:
                     if request.raise_on_verification_error:
@@ -311,13 +316,18 @@ def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
         if bool(response) or request.verify_on_empty_response:
             text_to_verify = response if response else (request.empty_response_fallback or "")
             retrieval_scores = [_extract_retrieval_score(c) for c in effective_chunks]
+            verify_kwargs: dict[str, Any] = {
+                "enable_consistency_check": eff_consistency,
+            }
+            if request.context_window is not None:
+                verify_kwargs["context_window"] = request.context_window
             with _timed_phase(timer, "verification", request.profile):
                 try:
                     verification = verify_and_score(
                         text_to_verify,
                         effective_chunks,
                         retrieval_scores,
-                        enable_consistency_check=eff_consistency,
+                        **verify_kwargs,
                     )
                 except Exception as exc:
                     if request.raise_on_verification_error:

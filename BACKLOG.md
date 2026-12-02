@@ -33,11 +33,20 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - ~~**Ronda 3 (tras merge de `B-44` — requiere LLM real + env `ragas`, cribado 24q + consolidación 62q):** `B-45` (`Antigravity (/poteto-mode + Gemini 4 Neon High)`)~~ *(completada y mergeada en `p1-f1-cache-v2` — cierra `G-06`)*
 
 - [ ] **B-46 — Propagar `context_window` a `verify_and_score()` / `consistency_check`**
-  - **Estado:** `TODO`
+  - **Estado:** `READY_FOR_MERGE` (rama `feat/B-46` desde `p1-f1-cache-v2`)
   - **Dependencias:** `B-45`
   - **ALLOWED_DIR:** `rag_lab/verification,rag_lab/query_engine.py` *(más `tests/` permitido por defecto)*
   - **Objetivo:** Añadir parámetro `context_window: int | None = None` a `verify_and_score()` en `rag_lab/verification/pipeline.py` y propagarlo desde `rag_lab/query_engine.py` para que `consistency_check` no use `LLM_CONTEXT_WINDOW` obsoleto cuando `--context-window` sobrescribe la ventana (eliminando el fallback neutro a `0.5` observado en `B-45`), midiendo el impacto real de latencia bajo `32768`.
   - **Criterios de aceptación:** Tests unitarios en `tests/test_verification/` y `tests/test_query_engine/`, paridad cuando `context_window=None` y `ALLOWED_DIR="rag_lab/verification,rag_lab/query_engine.py" ./scripts/check-all.sh` con `exit code 0`.
+  - **Resumen:** Añadido `context_window: int | None = None` a `verify_and_score()` en `rag_lab/verification/pipeline.py` (propagado a `generate_response()` solo cuando no es `None`, manteniendo paridad exacta cuando es `None`) y propagado `request.context_window` desde `rag_lab/query_engine.py` en ambas rutas de verificación (`verify_on_empty_retrieval` y flujo principal). Añadidos tests unitarios offline en `tests/test_verification/test_verification.py` (`test_verify_and_score_propagates_context_window`) y `tests/test_query_engine/test_query_engine.py` (`test_prompt_strategy_and_context_window_propagation`).
+  - **Evidencia:**
+
+    | Comprobación | Comando | Resultado | Exit |
+    |---|---|---|---|
+    | Tests unitarios dirigidos | `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_verification/ tests/test_query_engine/ -v` | `70 passed in 0.70s` | `0` |
+    | Tipado estático dirigido | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/verification/pipeline.py rag_lab/query_engine.py` | `Success: no issues found in 2 source files` | `0` |
+    | Linter y formato dirigidos | `/Users/ajujo/miniconda3/envs/rag/bin/ruff check ... && /Users/ajujo/miniconda3/envs/rag/bin/ruff format --check ...` | `All checks passed!` / `4 files already formatted` | `0` |
+    | Gate global (`ALLOWED_DIR`) | `ALLOWED_DIR="rag_lab/verification,rag_lab/query_engine.py" ./scripts/check-all.sh` | `1437 passed, 1 skipped`, `Fallos: 0`, `mypy rag_lab OK` (`84` archivos) | `0` |
 
 - [ ] **B-47 — Añadir `--max-workers` configurable en `scripts/ragas_eval.py`**
   - **Estado:** `TODO`
