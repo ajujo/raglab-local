@@ -31,6 +31,22 @@ _REPO_ROOT = Path(__file__).parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+# Conservative concurrency for the judge: OpenRouter answers 402
+# in_flight_budget_exhausted (and sometimes TimeoutError) when too many
+# 8-chunk prompts are judged at once.
+DEFAULT_MAX_WORKERS = 3
+
+
+def _positive_int(value: str) -> int:
+    """argparse type for ``--max-workers``: an integer >= 1."""
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"--max-workers must be an integer >= 1, got {value!r}") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError(f"--max-workers must be >= 1, got {parsed}")
+    return parsed
+
 
 def load_env() -> None:
     """Load .env from repo root if present."""
@@ -197,6 +213,15 @@ def main() -> None:
         default=False,
         help="Do not hydrate missing expected_answer values from benchmark_queries.yaml",
     )
+    parser.add_argument(
+        "--max-workers",
+        type=_positive_int,
+        default=DEFAULT_MAX_WORKERS,
+        help=(
+            "Maximum concurrent RAGAS judge requests (default: 3). "
+            "Lower it if OpenRouter returns 402 in_flight_budget_exhausted or TimeoutError."
+        ),
+    )
     args = parser.parse_args()
 
     load_env()
@@ -284,9 +309,10 @@ def main() -> None:
     from ragas.embeddings import HuggingfaceEmbeddings
     from ragas.run_config import RunConfig
 
+    run_config = RunConfig(max_workers=args.max_workers)
     embeddings = HuggingfaceEmbeddings(model=args.embedding_model)
     if hasattr(embeddings, "set_run_config"):
-        embeddings.set_run_config(RunConfig())
+        embeddings.set_run_config(run_config)
 
     per_query: list[dict[str, Any]] = [
         {
@@ -306,7 +332,13 @@ def main() -> None:
         for metric in metrics_p1:
             _configure_metric(metric, judge, embeddings)
         print("\nRunning RAGAS evaluation (pass 1: reference-free)...")
-        result_p1 = evaluate(dataset_p1, metrics=metrics_p1, llm=judge, embeddings=embeddings)
+        result_p1 = evaluate(
+            dataset_p1,
+            metrics=metrics_p1,
+            llm=judge,
+            embeddings=embeddings,
+            run_config=run_config,
+        )
         df_p1 = result_p1.to_pandas()
         for i in range(len(ok_rows)):
             for name in plan.reference_free:
@@ -324,7 +356,13 @@ def main() -> None:
         for metric in metrics_p2:
             _configure_metric(metric, judge, embeddings)
         print("\nRunning RAGAS evaluation (pass 2: reference-based)...")
-        result_p2 = evaluate(dataset_p2, metrics=metrics_p2, llm=judge, embeddings=embeddings)
+        result_p2 = evaluate(
+            dataset_p2,
+            metrics=metrics_p2,
+            llm=judge,
+            embeddings=embeddings,
+            run_config=run_config,
+        )
         df_p2 = result_p2.to_pandas()
         for j, orig_idx in enumerate(ref_indices):
             for name in plan.reference_based:
