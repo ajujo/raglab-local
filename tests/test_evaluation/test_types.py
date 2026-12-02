@@ -87,6 +87,12 @@ class TestEvalResult:
             "expected_doc_ids",
             "doc_relevance",
             "error",
+            "prompt_strategy",
+            "query_type",
+            "n_used_chunks",
+            "n_dropped_chunks",
+            "prompt_tokens",
+            "output_tokens",
         }
         assert required_keys == set(d.keys())
 
