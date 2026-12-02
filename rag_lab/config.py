@@ -116,10 +116,10 @@ LLM_TEMPERATURE = 0.1
 LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "2048"))
 
 # --- Presupuesto de contexto (RAG-08) -------------------------------------
-# Ventana de contexto efectiva del modelo servido. El default coincide con la
-# del modelo cargado en la auditoría (qwen3-14b, 8192). Sobrescribible por env
-# sin tocar el servidor.
-LLM_CONTEXT_WINDOW: int = int(os.getenv("LLM_CONTEXT_WINDOW", "8192"))
+# Ventana de contexto efectiva del modelo servido. Promovida a 32768 tras B-45
+# (G-06 Control-A) para evitar recorte de chunks (2.63/8 -> 8.00/8) en prompts
+# RAG; sobrescribible por variable de entorno LLM_CONTEXT_WINDOW.
+LLM_CONTEXT_WINDOW: int = int(os.getenv("LLM_CONTEXT_WINDOW", "32768"))
 
 # Margen de seguridad (tokens) reservado para desviaciones de tokenización
 # entre el tokenizer local (BGE-M3/XLM-R) y el tokenizer real del backend.
