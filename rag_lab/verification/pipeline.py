@@ -232,7 +232,13 @@ def verify_and_score(
         consistency_result = run_consistency_check(
             response=response,
             retrieved_chunks=retrieved_chunks,
-            llm_call=lambda prompt: generate_response("", prompt),
+            llm_call=lambda prompt: generate_response(
+                "",
+                prompt,
+                force_no_thinking=True,
+                max_tokens=256,
+                temperature=0.0,
+            ),
             max_retries=2,
         )
         logger.info(

@@ -60,8 +60,9 @@ def _context_text(chunks: List[dict]) -> str:
     return "".join(_render_chunk(i, c) for i, c in enumerate(chunks, 1))
 
 
-def _build_user_prompt(context: str, query: str) -> str:
-    return USER_PROMPT_TEMPLATE.format(context=context, question=query)
+def _build_user_prompt(context: str, query: str, template: str | None = None) -> str:
+    tmpl = template if template is not None else USER_PROMPT_TEMPLATE
+    return tmpl.format(context=context, question=query)
 
 
 def _resolve_token_counter() -> Callable[[str], int]:
@@ -82,6 +83,7 @@ def build_prompt_plan(
     chunks: List[dict],
     *,
     system_prompt: str = None,
+    user_prompt_template: str | None = None,
     window: int = None,
     max_output_tokens: int = None,
     safety_margin: int = None,
@@ -95,6 +97,8 @@ def build_prompt_plan(
         query: User's question.
         chunks: Retrieved chunk dicts, best first.
         system_prompt: Override system prompt (default from config).
+        user_prompt_template: Override user prompt template with ``{context}``
+            and ``{question}`` placeholders (default from config).
         window: Model context window in tokens (default ``LLM_CONTEXT_WINDOW``).
         max_output_tokens: Desired answer tokens *before* the thinking
             multiplier (default ``LLM_MAX_TOKENS``).
@@ -124,35 +128,43 @@ def build_prompt_plan(
     # Output budget the client will request (thinking multiplier included),
     # capped so the prompt always has room.
     requested_output = desired_output * LLM_THINKING_TOKEN_MULTIPLIER
-    # Budget available to the prompt while guaranteeing min output + margin.
-    prompt_budget = window - safety_margin - min_output_tokens
+    # Maximum prompt budget that still guarantees min output + safety margin.
+    max_prompt_budget = window - safety_margin - min_output_tokens
+    # Prefer reserving desired_output before packing chunks so answers with
+    # inline citations are not starved, falling back to min_output_tokens if
+    # the base prompt alone does not leave room for desired_output.
+    reserved_output = max(min_output_tokens, desired_output)
+    desired_prompt_budget = window - safety_margin - reserved_output
 
-    base_user = _build_user_prompt("", query)
+    base_user = _build_user_prompt("", query, user_prompt_template)
     base_tokens = _estimate(system) + _estimate(base_user)
-    if base_tokens > prompt_budget:
+    if base_tokens > max_prompt_budget:
         raise LLMContextOverflowError(
             "Prompt base (system prompt + question) exceeds the model context "
-            f"budget ({base_tokens} > {prompt_budget} of window {window}). "
+            f"budget ({base_tokens} > {max_prompt_budget} of window {window}). "
             "Reduce the system prompt or the question length.",
             required_tokens=base_tokens,
-            budget_tokens=prompt_budget,
+            budget_tokens=max_prompt_budget,
             window=window,
         )
+
+    prompt_budget = desired_prompt_budget if base_tokens <= desired_prompt_budget else max_prompt_budget
 
     running = base_tokens
     used: List[dict] = []
     dropped: List[dict] = []
-    for chunk in chunks:
+    for idx, chunk in enumerate(chunks):
         rendered = _render_chunk(len(used) + 1, chunk)
         cost = _estimate(rendered)
         if running + cost <= prompt_budget:
             used.append(chunk)
             running += cost
         else:
-            dropped.append(chunk)
+            dropped.extend(chunks[idx:])
+            break
 
     context = _context_text(used)
-    user = _build_user_prompt(context, query)
+    user = _build_user_prompt(context, query, user_prompt_template)
     prompt_tokens = _estimate(system) + _estimate(user)
 
     # Output budget that actually fits alongside the final prompt.

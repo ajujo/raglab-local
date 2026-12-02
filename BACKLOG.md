@@ -33,7 +33,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (tras merge de `B-44` — requiere LLM real + env `ragas`, cribado 24q + consolidación 62q):** `B-45` (`Antigravity (/poteto-mode + Gemini 4 Neon High)`)
 
 - [ ] **B-42 — Hardening de presupuesto de contexto y acotación de `consistency_check` (`G-06`, 1/4)**
-  - **Estado:** `TODO`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-42`
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
   - **Dependencias:** Ninguna *(paralelo con `B-43`)*
   - **ALLOWED_DIR:** `rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example` *(más `tests/` permitido por defecto)*
@@ -52,6 +53,13 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Criterios de aceptación:**
     - Nuevos tests offline en `tests/test_generation/` y `tests/test_verification/` que cubran: prefijo estricto con chunks de tamaño heterogéneo, reserva de salida con fallback a `min_output_tokens`, `user_prompt_template` opcional, overrides de env con defaults preservados, y kwargs exactos (`force_no_thinking=True, max_tokens=256, temperature=0.0`) en `consistency_check`.
     - `ALLOWED_DIR="rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example" ./scripts/check-all.sh` termina con `exit code 0` (incluyendo tests P0 y `tests/test_cli/test_query_cache_modes.py`).
+  - **Evidencia:**
+    | Verificación | Comando | Resultado | Exit code |
+    | :--- | :--- | :--- | :---: |
+    | Tests focalizados (`generation`, `verification`, `query_cache_modes`) | `/Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_generation/ tests/test_verification/ tests/test_cli/test_query_cache_modes.py -v` | `95 passed in 0.98s` | `0` |
+    | Tipado estático (`mypy`) | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/generation/prompt_builder.py rag_lab/config.py rag_lab/verification/pipeline.py --follow-imports=silent` | `Success: no issues found in 3 source files` | `0` |
+    | Linter y formato (`ruff`) | `/Users/ajujo/miniconda3/envs/rag/bin/ruff check ...` / `ruff format --check ...` | `All checks passed!` / `5 files already formatted` | `0` |
+    | Gate global (`check-all.sh` con `ALLOWED_DIR`) | `ALLOWED_DIR="rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example" ./scripts/check-all.sh` | `1405 passed, 1 skipped` (`compileall`, `ruff`, `mypy`, `ALLOWED_DIR` y secretos OK; `Fallos: 0`) | `0` |
 
 - [ ] **B-43 — Módulo puro `rag_lab/generation/prompt_profiles.py` (E8 + E9) y tests offline (`G-06`, 2/4)**
   - **Estado:** `TODO`
