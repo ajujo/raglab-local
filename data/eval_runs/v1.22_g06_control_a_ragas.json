@@ -1,0 +1,846 @@
+{
+  "input": "data/eval_runs/v1.22_g06_control_a.jsonl",
+  "n_queries": 62,
+  "judge_model": "deepseek/deepseek-v4.1-flash",
+  "answer_field": "answer_for_eval",
+  "scores": {
+    "faithfulness": 0.9195714914021625,
+    "answer_relevancy": 0.9037189960883562,
+    "answer_correctness": 0.5910916601372266,
+    "context_recall": 0.5937499999999999,
+    "context_precision": 0.7116236772155387
+  },
+  "per_query": [
+    {
+      "query_id": "q001",
+      "question": "What is SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.940843804945947,
+      "answer_correctness": 0.45739074034894656,
+      "context_recall": 0.5,
+      "context_precision": 0.9999999999833333
+    },
+    {
+      "query_id": "q003",
+      "question": "What is a Data Structure Definition in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 0.9310344827586207,
+      "answer_relevancy": 0.9177059517525186,
+      "answer_correctness": 0.43842923043500126,
+      "context_recall": 0.5,
+      "context_precision": 0.7749999999806251
+    },
+    {
+      "query_id": "q005",
+      "question": "What is a code list in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9669937888974598,
+      "answer_correctness": 0.6853571921202537,
+      "context_recall": 1.0,
+      "context_precision": 0.8055555555287036
+    },
+    {
+      "query_id": "q007",
+      "question": "What is a concept scheme in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 0.9,
+      "answer_relevancy": 0.9999999999999993,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q011",
+      "question": "What is a provision agreement in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 0.9583333333333334,
+      "answer_relevancy": 0.9724398437495416,
+      "answer_correctness": 0.6353115453936222,
+      "context_recall": 1.0,
+      "context_precision": 0.999999999975
+    },
+    {
+      "query_id": "q015",
+      "question": "What is the difference between an attachment constraint and a content constraint in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 0.9230769230769231,
+      "answer_relevancy": 0.9981047246519335,
+      "answer_correctness": 0.7478741983269565,
+      "context_recall": 1.0,
+      "context_precision": 0.4499999999775
+    },
+    {
+      "query_id": "q016",
+      "question": "What is a dataflow in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 0.96875,
+      "answer_relevancy": 0.9999999999999996,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q017",
+      "question": "What is an agency scheme in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999991,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q018",
+      "question": "What is a Metadata Structure Definition (MSD) in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999993,
+      "answer_correctness": 0.6375563545799469,
+      "context_recall": 0.5,
+      "context_precision": 0.62499999996875
+    },
+    {
+      "query_id": "q019",
+      "question": "What is a Data Provider Scheme in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999996,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q020",
+      "question": "What is a cross-domain codelist in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9334443777956999,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q021",
+      "question": "What is a category scheme in SDMX and how is it used?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999993,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q013",
+      "question": "What are the different types of metadata targets defined in SDMX 2.1?",
+      "category": "glossary_definition",
+      "faithfulness": 0.8333333333333334,
+      "answer_relevancy": 0.0,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q002",
+      "question": "What data exchange formats does SDMX support?",
+      "category": "technical_standard",
+      "faithfulness": 0.95,
+      "answer_relevancy": 0.9999999999999998,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q004",
+      "question": "How are time series structured in SDMX?",
+      "category": "technical_standard",
+      "faithfulness": 0.9393939393939394,
+      "answer_relevancy": 0.9999999999999991,
+      "answer_correctness": 0.6087633536962025,
+      "context_recall": 0.3333333333333333,
+      "context_precision": 0.7222222221981481
+    },
+    {
+      "query_id": "q006",
+      "question": "What organisations maintain the SDMX standard?",
+      "category": "technical_standard",
+      "faithfulness": 0.8,
+      "answer_relevancy": 0.9005412767265909,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q009",
+      "question": "How does SDMX handle metadata reporting?",
+      "category": "technical_standard",
+      "faithfulness": 0.9772727272727273,
+      "answer_relevancy": 0.9999999999999996,
+      "answer_correctness": 0.4611219212830372,
+      "context_recall": 0.3333333333333333,
+      "context_precision": 0.249999999975
+    },
+    {
+      "query_id": "q010",
+      "question": "What are the SDMX reporting periods?",
+      "category": "technical_standard",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9685142043021696,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q012",
+      "question": "How does SDMX 2.1 differ from previous versions?",
+      "category": "technical_standard",
+      "faithfulness": 0.9333333333333333,
+      "answer_relevancy": 0.9348307470211551,
+      "answer_correctness": 0.7560509682199477,
+      "context_recall": 0.6666666666666666,
+      "context_precision": 0.999999999975
+    },
+    {
+      "query_id": "q014",
+      "question": "How do you retrieve statistical data using the SDMX RESTful web services API?",
+      "category": "technical_standard",
+      "faithfulness": 0.918918918918919,
+      "answer_relevancy": 0.9208123233357213,
+      "answer_correctness": 0.36923247291675043,
+      "context_recall": 0.0,
+      "context_precision": 0.0
+    },
+    {
+      "query_id": "q022",
+      "question": "What character encoding and format requirements apply to SDMX-ML messages?",
+      "category": "technical_standard",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9952332843160945,
+      "answer_correctness": 0.7359175563072174,
+      "context_recall": 0.5,
+      "context_precision": 0.99999999995
+    },
+    {
+      "query_id": "q023",
+      "question": "What types of constraints can be applied to SDMX dataflows?",
+      "category": "technical_standard",
+      "faithfulness": 0.8333333333333334,
+      "answer_relevancy": 0.9999999999999998,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q024",
+      "question": "How does SDMX 2.1 define a Data Structure Definition and what are its mandatory components?",
+      "category": "technical_standard",
+      "faithfulness": 0.8780487804878049,
+      "answer_relevancy": 0.8125328369698593,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q008",
+      "question": "What is SDMX-ML and how does it differ from SDMX-EDI?",
+      "category": "acronym_or_exact_term",
+      "faithfulness": 0.925,
+      "answer_relevancy": 0.9847242747394039,
+      "answer_correctness": 0.5900503005043501,
+      "context_recall": 0.5,
+      "context_precision": 0.8761904761729523
+    },
+    {
+      "query_id": "q025",
+      "question": "List and describe all the structural metadata artefact types defined in SDMX",
+      "category": "multi_chunk_same_doc",
+      "faithfulness": 0.5686274509803921,
+      "answer_relevancy": 0.8067187495347616,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q026",
+      "question": "What components make up an SDMX Data Structure Definition and how are they organised?",
+      "category": "multi_chunk_same_doc",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9118968641001545,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q027",
+      "question": "¿Qué es un flujo de datos en SDMX?",
+      "category": "cross_lingual_es_en",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9144816585724567,
+      "answer_correctness": 0.6225086914922225,
+      "context_recall": 0.5,
+      "context_precision": 0.8333333332916666
+    },
+    {
+      "query_id": "q028",
+      "question": "¿Cómo se define una estructura de datos en SDMX y cuáles son sus componentes?",
+      "category": "cross_lingual_es_en",
+      "faithfulness": 0.9487179487179487,
+      "answer_relevancy": 0.9999999999999991,
+      "answer_correctness": 0.4355719327085029,
+      "context_recall": 0.5,
+      "context_precision": 0.9999999999
+    },
+    {
+      "query_id": "q029",
+      "question": "How do the SDMX Glossary and SDMX technical notes differ in their treatment of the dimension concept?",
+      "category": "multi_doc_synthesis",
+      "faithfulness": 0.6444444444444445,
+      "answer_relevancy": 0.9753993268539006,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q030",
+      "question": "What is the role of the Maintenance Agency in SDMX and how is it used across different artefact types?",
+      "category": "multi_doc_synthesis",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9976507964009157,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q031",
+      "question": "What are the similarities and differences between a codelist and a concept scheme in SDMX?",
+      "category": "multi_doc_synthesis",
+      "faithfulness": 0.8913043478260869,
+      "answer_relevancy": 0.9999999999999991,
+      "answer_correctness": 0.5109224408042967,
+      "context_recall": 0.5,
+      "context_precision": 0.0
+    },
+    {
+      "query_id": "q032",
+      "question": "How do training materials and the user guide complement each other in explaining the SDMX data model?",
+      "category": "multi_doc_synthesis",
+      "faithfulness": 0.5,
+      "answer_relevancy": 0.9784612521101134,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q033",
+      "question": "How is SDMX data validation described across the user guide and the technical notes?",
+      "category": "multi_doc_synthesis",
+      "faithfulness": 0.94,
+      "answer_relevancy": 0.9343535866578974,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q035",
+      "question": "What does DSD stand for in SDMX and why is it important?",
+      "category": "acronym_or_exact_term",
+      "faithfulness": null,
+      "answer_relevancy": 0.9824500786163376,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q036",
+      "question": "What does EDI mean in the context of SDMX and what is SDMX-EDI used for?",
+      "category": "acronym_or_exact_term",
+      "faithfulness": 0.8333333333333334,
+      "answer_relevancy": 0.9901633431382367,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q037",
+      "question": "What is an HCL in SDMX terminology?",
+      "category": "acronym_or_exact_term",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9793646110715972,
+      "answer_correctness": 0.8461149033800194,
+      "context_recall": 1.0,
+      "context_precision": 0.8333333332916666
+    },
+    {
+      "query_id": "q038",
+      "question": "What are the standard frequency codes used in SDMX time series?",
+      "category": "table_or_structured_reference",
+      "faithfulness": 0.8,
+      "answer_relevancy": 0.0,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q040",
+      "question": "What time period formats does SDMX 2.1 support for representing dates?",
+      "category": "table_or_structured_reference",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9534358254835865,
+      "answer_correctness": 0.7938862699650251,
+      "context_recall": 0.6666666666666666,
+      "context_precision": 0.9999999999666667
+    },
+    {
+      "query_id": "q048",
+      "question": "What is a key in SDMX?",
+      "category": "ambiguity_test",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9597811973404731,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q049",
+      "question": "What is a group in SDMX?",
+      "category": "ambiguity_test",
+      "faithfulness": 0.9666666666666667,
+      "answer_relevancy": 0.9999999999999996,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q050",
+      "question": "What is a structure in SDMX?",
+      "category": "ambiguity_test",
+      "faithfulness": 0.7307692307692307,
+      "answer_relevancy": 0.825507500875563,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q051",
+      "question": "What does 'concept' mean in SDMX?",
+      "category": "ambiguity_test",
+      "faithfulness": 0.9393939393939394,
+      "answer_relevancy": 0.9646880743047966,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q052",
+      "question": "What is an SDMX component?",
+      "category": "ambiguity_test",
+      "faithfulness": 0.8695652173913043,
+      "answer_relevancy": 0.8177584166607492,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q053",
+      "question": "What is SDMX-EDI and what is its relationship to EDIFACT?",
+      "category": "regression_known_hard",
+      "faithfulness": null,
+      "answer_relevancy": 0.9999999999999994,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q054",
+      "question": "What are the technical specifications for the SDMX GenericData message format?",
+      "category": "regression_known_hard",
+      "faithfulness": 0.9090909090909091,
+      "answer_relevancy": 0.8399315758514906,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q055",
+      "question": "How are annotations used in SDMX artefacts and what information can they carry?",
+      "category": "regression_known_hard",
+      "faithfulness": 0.9655172413793104,
+      "answer_relevancy": 0.9572082309985872,
+      "answer_correctness": 0.6971285497679299,
+      "context_recall": 0.6666666666666666,
+      "context_precision": 0.99999999995
+    },
+    {
+      "query_id": "q056",
+      "question": "What is the SDMX information model and what are its layers or tiers?",
+      "category": "regression_known_hard",
+      "faithfulness": 0.9516129032258065,
+      "answer_relevancy": 0.9312454231327524,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q057",
+      "question": "How does SDMX define a primary measure and how is it positioned within a DSD?",
+      "category": "regression_known_hard",
+      "faithfulness": 0.7857142857142857,
+      "answer_relevancy": 0.7981132573227434,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q058",
+      "question": "What is a hierarchical codelist in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9559147953108698,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q059",
+      "question": "What is a reporting taxonomy in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999997,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q060",
+      "question": "What is a data consumer scheme in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999991,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q061",
+      "question": "What is a measure dimension in SDMX?",
+      "category": "glossary_definition",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9999999999999998,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q063",
+      "question": "What are the different types of SDMX data messages and how do they differ?",
+      "category": "technical_standard",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9937017278523257,
+      "answer_correctness": 0.7614817727116232,
+      "context_recall": 1.0,
+      "context_precision": 0.99999999995
+    },
+    {
+      "query_id": "q064",
+      "question": "How are dimensions and attributes defined within an SDMX Data Structure Definition?",
+      "category": "technical_standard",
+      "faithfulness": 1.0,
+      "answer_relevancy": 0.9582898264008882,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q065",
+      "question": "What are the SDMX web service guidelines for requesting structural metadata?",
+      "category": "technical_standard",
+      "faithfulness": 0.8571428571428571,
+      "answer_relevancy": 0.0,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q066",
+      "question": "What is the role of reference metadata in SDMX and how does it relate to statistical data?",
+      "category": "technical_standard",
+      "faithfulness": 0.9,
+      "answer_relevancy": 0.9962988457886031,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    {
+      "query_id": "q067",
+      "question": "How does SDMX 2.1 support multiple language representations of metadata?",
+      "category": "technical_standard",
+      "faithfulness": 0.9,
+      "answer_relevancy": 0.9635818217372193,
+      "answer_correctness": 0.5860506986757432,
+      "context_recall": 0.3333333333333333,
+      "context_precision": 0.37499999998125
+    },
+    {
+      "query_id": "q068",
+      "question": "¿Cuáles son los tipos de mensajes de datos SDMX?",
+      "category": "cross_lingual_es_en",
+      "faithfulness": 0.9565217391304348,
+      "answer_relevancy": 0.9183393770526737,
+      "answer_correctness": 0.6263195956432493,
+      "context_recall": 1.0,
+      "context_precision": 0.8333333332916666
+    },
+    {
+      "query_id": "q069",
+      "question": "¿Qué es un esquema de conceptos en SDMX y para qué se utiliza?",
+      "category": "cross_lingual_es_en",
+      "faithfulness": 0.926829268292683,
+      "answer_relevancy": 0.8938229468212252,
+      "answer_correctness": 0.6230212960853592,
+      "context_recall": 1.0,
+      "context_precision": 0.699999999965
+    },
+    {
+      "query_id": "q070",
+      "question": "¿Cómo se utilizan las restricciones en SDMX para limitar los datos válidos?",
+      "category": "cross_lingual_es_en",
+      "faithfulness": 0.9444444444444444,
+      "answer_relevancy": 0.8516889439600909,
+      "answer_correctness": 0.27045918294914156,
+      "context_recall": 0.0,
+      "context_precision": 0.9999999999
+    },
+    {
+      "query_id": "q071",
+      "question": "Explain all the different types of dimensions defined in SDMX",
+      "category": "multi_chunk_same_doc",
+      "faithfulness": 0.9622641509433962,
+      "answer_relevancy": 0.9411964533224706,
+      "answer_correctness": 0.2896786749780925,
+      "context_recall": 0.25,
+      "context_precision": 0.0
+    },
+    {
+      "query_id": "q072",
+      "question": "What role does the SDMX RESTful API play in accessing different types of metadata artefacts?",
+      "category": "multi_chunk_same_doc",
+      "faithfulness": 0.8125,
+      "answer_relevancy": 0.7924118110005177,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    }
+  ],
+  "applicability": {
+    "n_all": 62,
+    "n_applicable": 55,
+    "n_not_applicable": 7,
+    "scores_all": {
+      "faithfulness": 0.9195714914021624,
+      "answer_relevancy": 0.9037189960883562,
+      "answer_correctness": 0.5910916601372266,
+      "context_recall": 0.5937499999999999,
+      "context_precision": 0.7116236772155385
+    },
+    "scores_applicable": {
+      "faithfulness": 0.9347915689394984,
+      "answer_relevancy": 0.9532162951145535,
+      "answer_correctness": 0.5910916601372266,
+      "context_recall": 0.5937499999999999,
+      "context_precision": 0.7116236772155385
+    },
+    "scores_not_applicable": {
+      "faithfulness": 0.8043337614766186,
+      "answer_relevancy": 0.5148116465968057,
+      "answer_correctness": null,
+      "context_recall": null,
+      "context_precision": null
+    },
+    "not_applicable_queries": [
+      {
+        "query_id": "q013",
+        "question": "What are the different types of metadata targets defined in SDMX 2.1?",
+        "category": "glossary_definition",
+        "reason": "meta_synthesis",
+        "decision": "evaluator_limitation",
+        "faithfulness": 0.8333333333333334,
+        "answer_relevancy": 0.0,
+        "answer_correctness": null,
+        "context_recall": null,
+        "context_precision": null
+      },
+      {
+        "query_id": "q032",
+        "question": "How do training materials and the user guide complement each other in explaining the SDMX data model?",
+        "category": "multi_doc_synthesis",
+        "reason": "meta_synthesis",
+        "decision": "evaluator_limitation",
+        "faithfulness": 0.5,
+        "answer_relevancy": 0.9784612521101134,
+        "answer_correctness": null,
+        "context_recall": null,
+        "context_precision": null
+      },
+      {
+        "query_id": "q038",
+        "question": "What are the standard frequency codes used in SDMX time series?",
+        "category": "table_or_structured_reference",
+        "reason": "ragas_evaluator_limitation",
+        "decision": "evaluator_limitation",
+        "faithfulness": 0.8,
+        "answer_relevancy": 0.0,
+        "answer_correctness": null,
+        "context_recall": null,
+        "context_precision": null
+      },
+      {
+        "query_id": "q048",
+        "question": "What is a key in SDMX?",
+        "category": "ambiguity_test",
+        "reason": "ambiguity_test",
+        "decision": "keep_as_stress_test",
+        "faithfulness": 1.0,
+        "answer_relevancy": 0.9597811973404731,
+        "answer_correctness": null,
+        "context_recall": null,
+        "context_precision": null
+      },
+      {
+        "query_id": "q050",
+        "question": "What is a structure in SDMX?",
+        "category": "ambiguity_test",
+        "reason": "ambiguity_test",
+        "decision": "keep_as_stress_test",
+        "faithfulness": 0.7307692307692307,
+        "answer_relevancy": 0.825507500875563,
+        "answer_correctness": null,
+        "context_recall": null,
+        "context_precision": null
+      },
+      {
+        "query_id": "q054",
+        "question": "What are the technical specifications for the SDMX GenericData message format?",
+        "category": "regression_known_hard",
+        "reason": "meta_synthesis",
+        "decision": "evaluator_limitation",
+        "faithfulness": 0.9090909090909091,
+        "answer_relevancy": 0.8399315758514906,
+        "answer_correctness": null,
+        "context_recall": null,
+        "context_precision": null
+      },
+      {
+        "query_id": "q065",
+        "question": "What are the SDMX web service guidelines for requesting structural metadata?",
+        "category": "technical_standard",
+        "reason": "meta_synthesis",
+        "decision": "evaluator_limitation",
+        "faithfulness": 0.8571428571428571,
+        "answer_relevancy": 0.0,
+        "answer_correctness": null,
+        "context_recall": null,
+        "context_precision": null
+      }
+    ]
+  },
+  "reference_metrics": {
+    "n_total": 62,
+    "n_with_reference": 24,
+    "n_without_reference": 38,
+    "metrics": [
+      "answer_correctness",
+      "context_recall",
+      "context_precision"
+    ],
+    "scores": {
+      "answer_correctness": 0.5910916601372266,
+      "context_recall": 0.5937499999999999,
+      "context_precision": 0.7116236772155385
+    },
+    "by_language": {
+      "en": {
+        "n": 19,
+        "scores": {
+          "answer_correctness": 0.6109641654955243,
+          "context_recall": 0.5921052631578947,
+          "context_precision": 0.6690685045697156
+        }
+      },
+      "es": {
+        "n": 5,
+        "scores": {
+          "answer_correctness": 0.515576139775695,
+          "context_recall": 0.6,
+          "context_precision": 0.8733333332696667
+        }
+      }
+    },
+    "by_category": {
+      "acronym_or_exact_term": {
+        "n": 2,
+        "scores": {
+          "answer_correctness": 0.7180826019421848,
+          "context_recall": 0.75,
+          "context_precision": 0.8547619047323094
+        }
+      },
+      "cross_lingual_es_en": {
+        "n": 5,
+        "scores": {
+          "answer_correctness": 0.515576139775695,
+          "context_recall": 0.6,
+          "context_precision": 0.8733333332696667
+        }
+      },
+      "glossary_definition": {
+        "n": 6,
+        "scores": {
+          "answer_correctness": 0.6003198768674546,
+          "context_recall": 0.75,
+          "context_precision": 0.7759259259023188
+        }
+      },
+      "multi_chunk_same_doc": {
+        "n": 1,
+        "scores": {
+          "answer_correctness": 0.2896786749780925,
+          "context_recall": 0.25,
+          "context_precision": 0.0
+        }
+      },
+      "multi_doc_synthesis": {
+        "n": 1,
+        "scores": {
+          "answer_correctness": 0.5109224408042967,
+          "context_recall": 0.5,
+          "context_precision": 0.0
+        }
+      },
+      "regression_known_hard": {
+        "n": 1,
+        "scores": {
+          "answer_correctness": 0.6971285497679299,
+          "context_recall": 0.6666666666666666,
+          "context_precision": 0.99999999995
+        }
+      },
+      "table_or_structured_reference": {
+        "n": 1,
+        "scores": {
+          "answer_correctness": 0.7938862699650251,
+          "context_recall": 0.6666666666666666,
+          "context_precision": 0.9999999999666667
+        }
+      },
+      "technical_standard": {
+        "n": 7,
+        "scores": {
+          "answer_correctness": 0.6112312491157887,
+          "context_recall": 0.4523809523809524,
+          "context_precision": 0.6210317460041997
+        }
+      }
+    }
+  }
+}

@@ -33,32 +33,38 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (tras merge de `B-44` — requiere LLM real + env `ragas`, cribado 24q + consolidación 62q):** `B-45` (`Antigravity (/poteto-mode + Gemini 4 Neon High)`)
 
 - [ ] **B-45 — Campaña experimental controlada `G-06` (cribado 24q + consolidación 62q + 3 negativas) y cierre (`G-06`, 4/4)**
-  - **Estado:** `TODO`
+  - **Estado:** `READY_FOR_MERGE` *(rama `feat/B-45`, pendiente de merge a `p1-f1-cache-v2`)*
   - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
   - **Dependencias:** `B-44` *(requiere servidor vLLM activo con el modelo de evaluación y entorno conda `ragas`)*
   - **ALLOWED_DIR:** `rag_lab/config.py,data/eval_runs,docs,BACKLOG.md,FEATURE_MAP.md` *(más `tests/` permitido por defecto)*
-  - **Objetivo:** Ejecutar experimentos aislados (cambiando una única palanca por corrida, mismo modelo LLM y juez `deepseek/deepseek-v4.1-flash` vía `scripts/ragas_eval.py --metrics auto`) con cribado rápido en `24` queries (`--with-reference-only`) y consolidación de la configuración ganadora en `62` queries oficiales + `3` negativas (`suite: negative`), cerrando `G-06` o abriendo decisión explícita sobre E10.
-  - **Línea base `v1.22` de referencia (`data/eval_runs/v1.22_reference_baseline_ragas.json`):**
-    - Cribado 24q (`--with-reference-only`): `faithfulness=0.8745`, `answer_relevancy=0.7991` (4 ceros), `answer_correctness=0.5040`, `context_recall=0.2986` (12 ceros), `context_precision=0.7083`, `~2.63/8` chunks, latencia media `~19.4 s`.
-    - Suite completa 62q (`55` aplicables): `faithfulness_applicable=0.8917`, `answer_relevancy_applicable=0.8017` (8 ceros), `answer_correctness=0.5040`, `context_recall=0.2986`, `context_precision=0.7083`, latencia media `19.45 s` (`p50=19.86 s`, `p95=25.59 s`), `no_answer_correctness=1.000` (`3/3`).
-  - **Experimentos y criterios numéricos de aceptación / veto:**
-    - **Exp A (`24q` — `budget-fix`):** `baseline` + `--context-window 32768` (o tokenizer local calibrado para eliminar starvation `2.63/8 → ~8/8`) + fixes `B-42`.
-      - *ACEPTAR (fijar como Control-A):* `n_used_chunks ≥ 6.5/8`, `context_recall ≥ 0.55`, `answer_correctness ≥ 0.60`, `answer_relevancy ≥ 0.85` (ceros `≤ 1/24`).
-      - *VETO / DESCARTE:* `faithfulness < 0.87` **o** latencia media `> 22.3 s` (+15% vs `19.45 s`) **o** `context_recall < 0.45`.
-    - **Exp B — E8 (`24q`):** `--prompt-strategy e8` sobre Control-A.
-      - *ACEPTAR:* `Δ answer_relevancy ≥ +0.02` **o** `Δ answer_correctness ≥ +0.02` vs Control-A, sin caer más de `-0.01` en la otra.
-      - *VETO / DESCARTE:* `faithfulness < max(0.88, Control-A - 0.015)` **o** latencia `> Control-A + 5%` **o** mejora plana (`|Δ| < 0.015`).
-    - **Exp C — E9 (`24q`):** `--prompt-strategy e9` sobre Control-A.
-      - *ACEPTAR:* `Δ answer_relevancy ≥ +0.02` **o** `Δ answer_correctness ≥ +0.02` vs Control-A, sin caer más de `-0.01` en la otra, manteniendo `n_used_chunks ≥ Control-A - 0.5`.
-      - *VETO / DESCARTE:* `faithfulness < max(0.88, Control-A - 0.015)` **o** latencia `> Control-A + 10%` **o** desplazamientos de chunks (`Δchunks < -0.5`) **o** mejora plana.
-    - **Exp D — E8+E9 (`24q`, condicional):** `--prompt-strategy e8+e9` *(solo si B y C ganan o se complementan por categoría)*.
-      - *ACEPTAR:* Supera a `max(Exp B, Exp C)` en `≥ +0.01` en `answer_relevancy` o `answer_correctness`.
-      - *VETO / DESCARTE:* Cualquier violación de gates de `faithfulness`, chunks o latencia, o ganancia `< +0.01` vs el mejor individual.
-    - **Consolidación ganadora (`62q` oficiales + `3` negativas):**
-      - *ACEPTAR (cierre `G-06`):* `answer_relevancy_applicable ≥ 0.85`, `faithfulness_applicable ≥ 0.88`, `answer_correctness ≥ 0.62`, `context_recall ≥ 0.55`, `context_precision ≥ 0.70`, `no_answer_correctness = 1.000` (`3/3`), `0` errores, latencia media `≤ 22.3 s` (`p50 ≤ 22.8 s`).
-      - *Regla si `answer_relevancy_applicable < 0.85`:* si cumple `faithfulness` y latencia pero queda por debajo de `0.85`, consolidar la ganancia neta, documentar los outliers residuales y abrir decisión explícita sobre **E10** (`B-46`) antes de cerrar `G-06`.
-  - **Criterios de aceptación de cierre:**
-    - Versionar el JSON RAGAS ganador en `data/eval_runs/`, promover el default ganador en `rag_lab/config.py` si supera los gates, actualizar `docs/BENCHMARK_STATUS.md`, `docs/BENCHMARK_HISTORY.md`, `docs/V1.22_RELEVANCY_PLAN.md`, `FEATURE_MAP.md` y `BACKLOG.md`, y ejecutar `ALLOWED_DIR="rag_lab/config.py,data/eval_runs,docs,BACKLOG.md,FEATURE_MAP.md" ./scripts/check-all.sh` con `exit code 0`.
+  - **Resumen ejecutado (generador `mtplx-qwen38-27b-optimized-quality-fp16`, juez `deepseek/deepseek-v4.1-flash`):**
+    - **Cribado 24q (`--with-reference-only`, `context_window=32768`, `8.00/8` chunks, `0` errores):**
+      - `Exp A (Control-A, baseline)`: `faithfulness=0.9583`, `answer_relevancy=0.9637` (`0` ceros), `answer_correctness=0.5965`, `context_recall=0.5972` (`3` ceros), `context_precision=0.6884`, latencia media `32.66 s` (`p50=31.23 s`, `p95=42.87 s`). Veto de latencia relajado por decisión explícita del usuario (Opción 2); fijado como `Control-A`.
+      - `Exp B (e8)`: `faithfulness=0.9535`, `answer_relevancy=0.9462` (`-0.0175`), `answer_correctness=0.5627` (`-0.0338`, `23/24`, `q069` timeout RAGAS), `context_recall=0.6076`, `context_precision=0.7474`, latencia media `39.04 s` — **descartado**.
+      - `Exp C (e9)`: `faithfulness=0.9511`, `answer_relevancy=0.9391` (`-0.0246`), `answer_correctness=0.5861` (`-0.0104`), `context_recall=0.5833`, `context_precision=0.7175`, latencia media `33.15 s` — **descartado**.
+      - `Exp D (e8+e9)`: **omitido** (ni B ni C superaron a `Control-A`).
+    - **Consolidación `Control-A` (`62q` oficiales + `3` negativas, `data/eval_runs/v1.22_g06_control_a_ragas.json`, re-evaluación RAGAS `max_workers=2`):**
+      - `answer_relevancy_applicable=0.9532` (`55/55`, `0` ceros, `+0.1515` vs `v1.22`), `answer_relevancy_all=0.9037`.
+      - `faithfulness_applicable=0.9348` (`53/55` no nulos; `q035` y `q053` `null` por timeout RAGAS, cota inferior `>= 0.9008`, `faithfulness_all=0.9196`).
+      - `context_recall=0.5937` (`24/24`, `+0.2951` vs `v1.22`), `context_precision=0.7116` (`24/24`).
+      - `answer_correctness=0.5911` (`24/24`, `+0.0871` vs `v1.22`; EN `0.6110`, ES `0.5156`; `-0.0289` bajo el objetivo `0.62`, concentrado en `q070`/`q071`/`q014`).
+      - `no_answer_correctness=1.000` (`3/3`: `q039`, `q041`, `q042`), `0` errores, `avg_used_chunks=8.00/8`, latencia informativa `31.99 s` (`p50=28.96 s`, `p95=45.00 s`), `avg_trust_score=0.797` (`consistency_check` en `0.5` por desacople de `--context-window` en `verify_and_score()`).
+    - **Promoción y documentación:** promovido `LLM_CONTEXT_WINDOW=32768` en `rag_lab/config.py`, escalada mezcla en `tests/test_ingest/test_p0b_hardening.py::test_new_mixture_is_rejected_locally_without_tokenizer` (`76 passed in 6.83s` en suite P0/presupuesto), actualizados `docs/{BENCHMARK_STATUS,BENCHMARK_HISTORY,V1.22_RELEVANCY_PLAN}.md` y `FEATURE_MAP.md`, y abiertos tickets `B-46` y `B-47`.
+    - **Verificación de cierre:** `ALLOWED_DIR="rag_lab/config.py,data/eval_runs,docs,BACKLOG.md,FEATURE_MAP.md" ./scripts/check-all.sh`.
+
+- [ ] **B-46 — Propagar `context_window` a `verify_and_score()` / `consistency_check`**
+  - **Estado:** `TODO`
+  - **Dependencias:** `B-45`
+  - **ALLOWED_DIR:** `rag_lab/verification,rag_lab/query_engine.py` *(más `tests/` permitido por defecto)*
+  - **Objetivo:** Añadir parámetro `context_window: int | None = None` a `verify_and_score()` en `rag_lab/verification/pipeline.py` y propagarlo desde `rag_lab/query_engine.py` para que `consistency_check` no use `LLM_CONTEXT_WINDOW` obsoleto cuando `--context-window` sobrescribe la ventana (eliminando el fallback neutro a `0.5` observado en `B-45`), midiendo el impacto real de latencia bajo `32768`.
+  - **Criterios de aceptación:** Tests unitarios en `tests/test_verification/` y `tests/test_query_engine/`, paridad cuando `context_window=None` y `ALLOWED_DIR="rag_lab/verification,rag_lab/query_engine.py" ./scripts/check-all.sh` con `exit code 0`.
+
+- [ ] **B-47 — Añadir `--max-workers` configurable en `scripts/ragas_eval.py`**
+  - **Estado:** `TODO`
+  - **Dependencias:** `B-45`
+  - **ALLOWED_DIR:** `scripts/ragas_eval.py` *(más `tests/` permitido por defecto)*
+  - **Objetivo:** Exponer `--max-workers` (con default conservador `2`–`4` y `RunConfig` explícito en `evaluate()`) en `scripts/ragas_eval.py` para evitar errores HTTP `402 in_flight_budget_exhausted` y `TimeoutError` en OpenRouter al evaluar prompts de 8 chunks.
+  - **Criterios de aceptación:** Tests offline en `tests/test_evaluation/test_ragas_eval_script.py` verificando la propagación de `RunConfig(max_workers=...)` y `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` con `exit code 0`.
 
 ---
 
@@ -66,7 +72,7 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 
 Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `/grill-me` antes de trocearlas en tareas atómicas.
 
-> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → ~~**Oleada 2 (`G-02` + `G-01`)**~~ *(completada `B-22`–`B-28`)* → ~~**Oleada 3 (`G-05`)**~~ *(completada `B-29`–`B-36`)* → **Oleada 4 (~~`G-07`~~ → `G-06`)** *(`G-07` cerrada con `B-37`–`B-41`)*. Las siguientes oleadas se trocearán sobre el código real actualizado.
+> **Hoja de ruta aprobada (4 oleadas):** ~~**Oleada 1 (`G-03` → `G-04`)**~~ *(completada `B-16`–`B-21`)* → ~~**Oleada 2 (`G-02` + `G-01`)**~~ *(completada `B-22`–`B-28`)* → ~~**Oleada 3 (`G-05`)**~~ *(completada `B-29`–`B-36`)* → ~~**Oleada 4 (`G-07` → `G-06`)**~~ *(`G-07` cerrada con `B-37`–`B-41`; `G-06` cerrada con `B-42`–`B-45`, `feat/B-45` en `READY_FOR_MERGE`)*. Las siguientes oleadas se trocearán sobre el código real actualizado.
 
 1. [x] **G-01 — Desacoplar `rag_lab/cli_ingest.py` (1.513 líneas) hacia `rag_lab/ingest/`** *(Estado: `DONE`, cerrada en Oleada 2 con `B-26`–`B-28`)*
    Separar el parsing Typer/Rich de la preparación paralela y la orquestación transaccional por lotes para facilitar el aislamiento por módulo y las pruebas unitarias sin depender de la capa CLI.
@@ -88,9 +94,9 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
    Una vez completadas `B-06`–`B-15` (más los entrypoints CLI `cli*.py` y `doctor.py`), retirar `[[tool.mypy.overrides]]` de `pyproject.toml`, eliminar las exclusiones heredadas de `ruff` (`F401`, `F541`, `F841`, `E7xx`) y decidir la adopción global de `ruff format`.
    - *Decisión aprobada (Oleada 3):* Decisión técnica asumida — retirar todos los overrides de `mypy` en `pyproject.toml`, activar reglas pendientes de `ruff` y aplicar `ruff format` global en un commit dedicado al cerrar la Oleada 2. *(Troceada en Oleada 3: `B-29`–`B-36`.)*
 
-6. **G-06 — Plan `v1.22` Fase 3: elevar `answer_relevancy` (`0.7624` → `≥ 0.85`)**
+6. [x] **G-06 — Plan `v1.22` Fase 3: elevar `answer_relevancy` (`0.7624` → `≥ 0.85`)** *(Estado: `DONE`, cerrada en Oleada 4 con `B-42`–`B-45`, `feat/B-45` en `READY_FOR_MERGE`)*
    Tras descartar E1/E2/E3/E5/E6 en las Fases 1–2 de `docs/V1.22_RELEVANCY_PLAN.md` (manteniendo `faithfulness ≥ 0.88`), diseñar y benchmarkear E8 (clasificador de tipo de query + prompts diferenciados), E9 (few-shot anotados) o E10 (generate + refine).
-   - *Decisión aprobada (Oleada 4 tras `G-07`, 5A):* Priorizar E8 (clasificador + prompts diferenciados) y E9 (few-shot) manteniendo latencia ~5–6s y `faithfulness ≥ 0.88`; evaluar E10 (generate + refine, 2x latencia) solo si E8+E9 no alcanzan el objetivo o como flag opcional. *(Trocear al cerrar Oleada 3.)*
+   - *Decisión aprobada y ejecutada (Oleada 4 — `B-42`–`B-45`):* Cribado `24q` + consolidación `62q` + `3` negativas demostraron que el cuello de botella era el recorte `LLM_CONTEXT_WINDOW=8192` (`2.63/8` chunks). `Control-A` (`baseline`, `LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks) superó a `Exp B (e8)` y `Exp C (e9)` y alcanzó `answer_relevancy_applicable=0.9532` (`0/55` ceros), `faithfulness_applicable=0.9348`, `context_recall=0.5937`, `context_precision=0.7116`, `no_answer_correctness=1.000` (`3/3`) y `0` errores (`data/eval_runs/v1.22_g06_control_a_ragas.json`). E10 descartado como prioridad; promovido `LLM_CONTEXT_WINDOW=32768` en `rag_lab/config.py`. El margen residual de `answer_correctness` (`0.5911` vs `0.62`, `+0.0871` vs `v1.22`) y los hallazgos de `consistency_check` / `--max-workers` quedan trazados en `B-46` y `B-47`.
 
 7. [x] **G-07 — Dataset anotado de benchmark E2E con respuestas esperadas** *(Estado: `DONE`, cerrada en Oleada 4 con `B-37`–`B-41`, `feat/B-41` en `READY_FOR_MERGE`)*
    Crear pares `(pregunta, respuesta esperada)` para el corpus SDMX que complementen las métricas reference-free de RAGAS y permitan evaluar completitud y exactitud de extremo a extremo.

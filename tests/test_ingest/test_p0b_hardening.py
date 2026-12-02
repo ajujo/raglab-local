@@ -296,7 +296,8 @@ def test_new_mixture_is_rejected_locally_without_tokenizer(monkeypatch):
 
     # Simulate no configured backend tokenizer.
     monkeypatch.setattr(tk, "_load_backend_tokenizer", lambda: None)
-    q = "Describe este contenido: " + "\U0001f9ec" * 1300 + " a" * 5200
+    scale = max(1, (config.LLM_CONTEXT_WINDOW + 8191) // 8192)
+    q = "Describe este contenido: " + "\U0001f9ec" * (1300 * scale) + " a" * (5200 * scale)
     with pytest.raises(LLMContextOverflowError):
         build_prompt_plan(q, [])
     backend = Mock()
