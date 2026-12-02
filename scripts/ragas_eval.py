@@ -20,6 +20,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 # Force embeddings to CPU — GPU is occupied by the local LLM server
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
@@ -29,6 +30,22 @@ os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
 _REPO_ROOT = Path(__file__).parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+
+# Conservative concurrency for the judge: OpenRouter answers 402
+# in_flight_budget_exhausted (and sometimes TimeoutError) when too many
+# 8-chunk prompts are judged at once.
+DEFAULT_MAX_WORKERS = 3
+
+
+def _positive_int(value: str) -> int:
+    """argparse type for ``--max-workers``: an integer >= 1."""
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"--max-workers must be an integer >= 1, got {value!r}") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError(f"--max-workers must be >= 1, got {parsed}")
+    return parsed
 
 
 def load_env() -> None:
@@ -77,7 +94,11 @@ def load_jsonl(path: Path) -> list[dict]:
     return rows
 
 
-def build_ragas_dataset(rows: list[dict], answer_field: str = "answer_for_eval"):
+def build_ragas_dataset(
+    rows: list[dict],
+    answer_field: str = "answer_for_eval",
+    include_ground_truth: bool = False,
+):
     """Convert eval JSONL rows to a RAGAS Dataset.
 
     Args:
@@ -87,6 +108,8 @@ def build_ragas_dataset(rows: list[dict], answer_field: str = "answer_for_eval")
             which gives cleaner answer_relevancy scores. Falls back to
             ``answer`` when ``answer_for_eval`` is absent or empty (e.g.
             JSONL files produced before this field was added).
+        include_ground_truth: When True, include ``ground_truth`` column from
+            ``expected_answer`` (required by ragas==0.1.21 reference metrics).
     """
     from datasets import Dataset
 
@@ -99,22 +122,52 @@ def build_ragas_dataset(rows: list[dict], answer_field: str = "answer_for_eval")
             ans = r.get(answer_field, r.get("answer", ""))
         answers.append(ans)
 
-    data = {
+    data: dict[str, list[Any]] = {
         "question": [r["question"] for r in rows],
         "answer": answers,
         "contexts": [r["contexts"] for r in rows],
     }
+    if include_ground_truth:
+        data["ground_truth"] = [str(r.get("expected_answer") or "").strip() for r in rows]
     return Dataset.from_dict(data)
 
 
 METRIC_MAP = {
     "faithfulness": lambda: __import__("ragas.metrics", fromlist=["faithfulness"]).faithfulness,
     "answer_relevancy": lambda: __import__("ragas.metrics", fromlist=["answer_relevancy"]).answer_relevancy,
+    "answer_correctness": lambda: __import__("ragas.metrics", fromlist=["answer_correctness"]).answer_correctness,
+    "context_recall": lambda: __import__("ragas.metrics", fromlist=["context_recall"]).context_recall,
+    "context_precision": lambda: __import__("ragas.metrics", fromlist=["context_precision"]).context_precision,
 }
+
+
+def _configure_metric(metric: Any, judge: Any, embeddings: Any) -> None:
+    """Propagate judge LLM and embeddings to a RAGAS metric and nested answer_similarity."""
+    metric.llm = judge
+    if hasattr(metric, "embeddings"):
+        metric.embeddings = embeddings
+    answer_similarity = getattr(metric, "answer_similarity", None)
+    if answer_similarity is not None:
+        if hasattr(answer_similarity, "llm"):
+            answer_similarity.llm = judge
+        if hasattr(answer_similarity, "embeddings"):
+            answer_similarity.embeddings = embeddings
 
 
 def _fmt(v: float | None) -> str:
     return f"{v:.4f}" if v is not None else "  N/A"
+
+
+def _to_score(val: Any) -> float | None:
+    if val is None:
+        return None
+    try:
+        fval = float(val)
+    except (TypeError, ValueError):
+        return None
+    import math
+
+    return None if math.isnan(fval) else fval
 
 
 def main() -> None:
@@ -123,7 +176,11 @@ def main() -> None:
     parser.add_argument(
         "--metrics",
         default="faithfulness",
-        help="Comma-separated metrics: faithfulness,answer_relevancy (default: faithfulness)",
+        help=(
+            "Comma-separated metrics: faithfulness, answer_relevancy, "
+            "answer_correctness, context_recall, context_precision, or 'auto' "
+            "(default: faithfulness)"
+        ),
     )
     parser.add_argument("--output", default=None, help="Save results JSON to this path")
     parser.add_argument(
@@ -145,6 +202,26 @@ def main() -> None:
             "Pass 'none' to disable applicability splitting."
         ),
     )
+    parser.add_argument(
+        "--embedding-model",
+        default="BAAI/bge-small-en-v1.5",
+        help="HuggingFace embedding model for RAGAS metrics (default: BAAI/bge-small-en-v1.5)",
+    )
+    parser.add_argument(
+        "--no-hydrate-reference",
+        action="store_true",
+        default=False,
+        help="Do not hydrate missing expected_answer values from benchmark_queries.yaml",
+    )
+    parser.add_argument(
+        "--max-workers",
+        type=_positive_int,
+        default=DEFAULT_MAX_WORKERS,
+        help=(
+            "Maximum concurrent RAGAS judge requests (default: 3). "
+            "Lower it if OpenRouter returns 402 in_flight_budget_exhausted or TimeoutError."
+        ),
+    )
     args = parser.parse_args()
 
     load_env()
@@ -161,21 +238,48 @@ def main() -> None:
 
     print(f"Loaded {len(rows)} rows ({len(ok_rows)} valid, {len(rows) - len(ok_rows)} errors skipped)")
 
-    # Parse requested metrics
-    metric_names = [m.strip() for m in args.metrics.split(",")]
-    unknown = [m for m in metric_names if m not in METRIC_MAP]
-    if unknown:
-        sys.exit(f"ERROR: Unknown metrics: {unknown}. Valid: {list(METRIC_MAP)}")
+    # Resolve queries YAML path (used for applicability and reference hydration)
+    queries_yaml_arg = args.queries_yaml
+    yaml_path: Path | None
+    if queries_yaml_arg and queries_yaml_arg.lower() == "none":
+        yaml_path = None
+    elif queries_yaml_arg:
+        yaml_path = Path(queries_yaml_arg)
+    else:
+        yaml_path = _REPO_ROOT / "data" / "benchmark_queries.yaml"
 
-    metrics = [METRIC_MAP[m]() for m in metric_names]
-    print(f"Metrics: {metric_names}")
+    from rag_lab.evaluation.reference_eval import (
+        build_reference_report,
+        hydrate_expected_answers,
+        load_reference_map,
+        partition_rows_by_reference,
+        plan_metric_execution,
+    )
+
+    if not args.no_hydrate_reference and yaml_path is not None and yaml_path.exists():
+        ref_map = load_reference_map(yaml_path)
+        if ref_map:
+            ok_rows = hydrate_expected_answers(ok_rows, ref_map)
+
+    with_ref_rows, _ = partition_rows_by_reference(ok_rows)
+
+    try:
+        plan = plan_metric_execution(args.metrics, n_with_reference=len(with_ref_rows), n_total=len(ok_rows))
+    except ValueError as exc:
+        sys.exit(f"ERROR: {exc}")
+
+    for warning in plan.warnings:
+        print(f"WARNING: {warning}")
+
+    all_metrics = list(plan.all_metrics)
+    print(f"Metrics: {all_metrics}")
 
     # Build judge LLM
     judge = get_judge_llm()
     model_name = os.environ.get("OPENROUTER_JUDGE_MODEL", "deepseek/deepseek-v4-flash")
     print(f"Judge: {model_name} via OpenRouter")
 
-    # Build RAGAS dataset
+    # Check answer_for_eval availability
     answer_field = args.answer_field
     n_with_eval = sum(1 for r in ok_rows if r.get("answer_for_eval"))
     if answer_field == "answer_for_eval" and n_with_eval == 0:
@@ -183,61 +287,89 @@ def main() -> None:
         print("         Run `rag-lab eval run` again to generate answer_for_eval fields.")
     else:
         print(f"Answer field: {answer_field} ({n_with_eval}/{len(ok_rows)} rows have answer_for_eval)")
-    dataset = build_ragas_dataset(ok_rows, answer_field=answer_field)
-    print(f"Dataset: {len(dataset)} rows")
 
     # Load applicability map
     applicability_map: dict = {}
-    queries_yaml_arg = args.queries_yaml
-    if queries_yaml_arg and queries_yaml_arg.lower() == "none":
+    if yaml_path is None:
         print("Applicability splitting: disabled (--queries-yaml none)")
-    else:
-        yaml_path = Path(queries_yaml_arg) if queries_yaml_arg else _REPO_ROOT / "data" / "benchmark_queries.yaml"
-        if yaml_path.exists():
-            try:
-                from rag_lab.evaluation.ragas_applicability import load_applicability_map
+    elif yaml_path.exists():
+        try:
+            from rag_lab.evaluation.ragas_applicability import load_applicability_map
 
-                applicability_map = load_applicability_map(yaml_path)
-                n_not_applicable = sum(1 for e in applicability_map.values() if not e.applicable)
-                print(f"Applicability map: {len(applicability_map)} queries, {n_not_applicable} not applicable")
-            except Exception as exc:
-                print(f"WARNING: Could not load applicability map: {exc}")
-        else:
-            print(f"Applicability map: {yaml_path} not found — all queries treated as applicable")
+            applicability_map = load_applicability_map(yaml_path)
+            n_not_applicable = sum(1 for e in applicability_map.values() if not e.applicable)
+            print(f"Applicability map: {len(applicability_map)} queries, {n_not_applicable} not applicable")
+        except Exception as exc:
+            print(f"WARNING: Could not load applicability map: {exc}")
+    else:
+        print(f"Applicability map: {yaml_path} not found — all queries treated as applicable")
 
     # Configure metrics with judge LLM + local embeddings (CPU)
     from ragas import evaluate
     from ragas.embeddings import HuggingfaceEmbeddings
+    from ragas.run_config import RunConfig
 
-    embeddings = HuggingfaceEmbeddings(model="BAAI/bge-small-en-v1.5")
+    run_config = RunConfig(max_workers=args.max_workers)
+    embeddings = HuggingfaceEmbeddings(model=args.embedding_model)
+    if hasattr(embeddings, "set_run_config"):
+        embeddings.set_run_config(run_config)
 
-    for metric in metrics:
-        metric.llm = judge
-        if hasattr(metric, "embeddings"):
-            metric.embeddings = embeddings
-
-    print("\nRunning RAGAS evaluation...")
-    result = evaluate(dataset, metrics=metrics)
-
-    # Extract per-query scores via result.to_pandas()
-    import pandas as pd
-
-    df = result.to_pandas()
-
-    per_query: list[dict] = []
-    for i, row in enumerate(ok_rows):
-        entry: dict = {
+    per_query: list[dict[str, Any]] = [
+        {
             "query_id": row.get("query_id", f"row_{i}"),
             "question": row.get("question", ""),
             "category": row.get("category", ""),
+            **{name: None for name in all_metrics},
         }
-        for name in metric_names:
-            if name in df.columns:
-                val = df.iloc[i][name]
-                entry[name] = None if pd.isna(val) else float(val)
-            else:
-                entry[name] = None
-        per_query.append(entry)
+        for i, row in enumerate(ok_rows)
+    ]
+    scores: dict[str, float | None] = {name: None for name in all_metrics}
+
+    if plan.reference_free:
+        dataset_p1 = build_ragas_dataset(ok_rows, answer_field=answer_field, include_ground_truth=False)
+        print(f"Dataset (pass 1 — reference-free): {len(dataset_p1)} rows")
+        metrics_p1 = [METRIC_MAP[m]() for m in plan.reference_free]
+        for metric in metrics_p1:
+            _configure_metric(metric, judge, embeddings)
+        print("\nRunning RAGAS evaluation (pass 1: reference-free)...")
+        result_p1 = evaluate(
+            dataset_p1,
+            metrics=metrics_p1,
+            llm=judge,
+            embeddings=embeddings,
+            run_config=run_config,
+        )
+        df_p1 = result_p1.to_pandas()
+        for i in range(len(ok_rows)):
+            for name in plan.reference_free:
+                if name in df_p1.columns:
+                    per_query[i][name] = _to_score(df_p1.iloc[i][name])
+        for name in plan.reference_free:
+            scores[name] = _to_score(result_p1[name])
+
+    with_ref_ids = {id(r) for r in with_ref_rows}
+    if plan.reference_based:
+        ref_indices = [i for i, r in enumerate(ok_rows) if id(r) in with_ref_ids]
+        dataset_p2 = build_ragas_dataset(with_ref_rows, answer_field=answer_field, include_ground_truth=True)
+        print(f"Dataset (pass 2 — reference-based): {len(dataset_p2)} rows")
+        metrics_p2 = [METRIC_MAP[m]() for m in plan.reference_based]
+        for metric in metrics_p2:
+            _configure_metric(metric, judge, embeddings)
+        print("\nRunning RAGAS evaluation (pass 2: reference-based)...")
+        result_p2 = evaluate(
+            dataset_p2,
+            metrics=metrics_p2,
+            llm=judge,
+            embeddings=embeddings,
+            run_config=run_config,
+        )
+        df_p2 = result_p2.to_pandas()
+        for j, orig_idx in enumerate(ref_indices):
+            for name in plan.reference_based:
+                if name in df_p2.columns:
+                    per_query[orig_idx][name] = _to_score(df_p2.iloc[j][name])
+        for name in plan.reference_based:
+            scores[name] = _to_score(result_p2[name])
 
     # Build applicability report + no_answer_correctness
     if applicability_map:
@@ -246,7 +378,7 @@ def main() -> None:
             compute_no_answer_correctness,
         )
 
-        applicability_report = build_applicability_report(per_query, applicability_map, metric_names)
+        applicability_report = build_applicability_report(per_query, applicability_map, all_metrics)
         # no_answer_correctness uses the original ok_rows (need trust_score + answer)
         ok_rows_by_id = {r.get("query_id", f"row_{i}"): r for i, r in enumerate(ok_rows)}
         rows_with_answers = [
@@ -262,15 +394,49 @@ def main() -> None:
         applicability_report = None
         no_answer_report = None
 
+    reference_report: dict[str, Any] | None = None
+    if plan.reference_based:
+        ref_report_rows = [
+            {
+                **pq,
+                "language": ok_rows[i].get("language", ""),
+                "has_reference": id(ok_rows[i]) in with_ref_ids,
+            }
+            for i, pq in enumerate(per_query)
+        ]
+        reference_report = build_reference_report(ref_report_rows, plan.reference_based)
+
     # ── Console output ──────────────────────────────────────────────────────
     print("\n" + "=" * 60)
     print("RAGAS Results — ALL queries")
     print("=" * 60)
-    for name in metric_names:
-        score = result[name]
-        print(f"  {name:<22} {score:.4f}")
+    for name in all_metrics:
+        print(f"  {name:<22} {_fmt(scores.get(name))}")
     print(f"  n queries: {len(ok_rows)}  |  judge: {model_name}")
     print("=" * 60)
+
+    if reference_report:
+        n_ref = reference_report["n_with_reference"]
+        n_tot = reference_report["n_total"]
+        print(f"\n{'=' * 60}")
+        print(f"RAGAS Reference Metrics  (n={n_ref}/{n_tot} with ground_truth)")
+        print("=" * 60)
+        for name in reference_report["metrics"]:
+            v = reference_report["scores"].get(name)
+            print(f"  {name:<22} {_fmt(v)}")
+        if reference_report["by_language"]:
+            print("-" * 60)
+            print("  By language:")
+            for lang, info in reference_report["by_language"].items():
+                parts = "  ".join(f"{m}={_fmt(info['scores'].get(m)).strip()}" for m in reference_report["metrics"])
+                print(f"    {lang:<10} (n={info['n']:<2}) {parts}")
+        if reference_report["by_category"]:
+            print("-" * 60)
+            print("  By category:")
+            for cat, info in reference_report["by_category"].items():
+                parts = "  ".join(f"{m}={_fmt(info['scores'].get(m)).strip()}" for m in reference_report["metrics"])
+                print(f"    {cat:<18} (n={info['n']:<2}) {parts}")
+        print("=" * 60)
 
     if applicability_report:
         n_a = applicability_report["n_applicable"]
@@ -279,7 +445,7 @@ def main() -> None:
         print(f"\n{'=' * 60}")
         print(f"RAGAS Results — APPLICABLE only  (n={n_a})")
         print("=" * 60)
-        for name in metric_names:
+        for name in all_metrics:
             v = applicability_report["scores_applicable"].get(name)
             print(f"  {name:<22} {_fmt(v)}")
         print("=" * 60)
@@ -287,19 +453,19 @@ def main() -> None:
         print(f"\n{'=' * 60}")
         print(f"RAGAS Results — NOT APPLICABLE   (n={n_na}, scores preserved for reference)")
         print("=" * 60)
-        for name in metric_names:
+        for name in all_metrics:
             v = applicability_report["scores_not_applicable"].get(name)
             print(f"  {name:<22} {_fmt(v)}")
         print("=" * 60)
 
         print(f"\nNot-applicable queries ({n_na}):")
         header = f"  {'ID':<8} {'reason':<38} {'decision':<25}"
-        for name in metric_names:
+        for name in all_metrics:
             header += f" {name[:8]:<8}"
         print(header)
         for q in applicability_report["not_applicable_queries"]:
             row_str = f"  {q['query_id']:<8} {q['reason']:<38} {q['decision']:<25}"
-            for name in metric_names:
+            for name in all_metrics:
                 v = q.get(name)
                 row_str += f" {_fmt(v):<8}"
             print(row_str)
@@ -325,20 +491,22 @@ def main() -> None:
 
     # ── JSON output ─────────────────────────────────────────────────────────
     if args.output:
-        out: dict = {
+        out: dict[str, Any] = {
             "input": str(input_path),
             "n_queries": len(ok_rows),
             "judge_model": model_name,
             "answer_field": answer_field,
-            "scores": {name: float(result[name]) for name in metric_names},
+            "scores": scores,
             "per_query": per_query,
         }
         if applicability_report:
             out["applicability"] = applicability_report
         if no_answer_report and no_answer_report["n_negative"] > 0:
             out["no_answer_correctness"] = no_answer_report
+        if reference_report:
+            out["reference_metrics"] = reference_report
 
-        with open(args.output, "w") as f:
+        with open(args.output, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=2, ensure_ascii=False)
         print(f"\nResults saved to {args.output}")
 

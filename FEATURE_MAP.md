@@ -40,8 +40,8 @@ rag-lab tags --help
 
 # Scripts standalone
 python scripts/audit_answer_verifier.py --dry-run
-python scripts/ragas_eval.py --input data/eval_runs/v1.21_baseline.jsonl        # requiere env conda 'ragas'
-python scripts/ragas_diagnose.py --input data/eval_runs/v1.21_baseline.jsonl    # requiere env conda 'ragas'
+python scripts/ragas_eval.py --input data/eval_runs/v1.22_reference_baseline.jsonl --metrics auto   # requiere env conda 'ragas'
+python scripts/ragas_diagnose.py --input data/eval_runs/v1.21_baseline.jsonl                       # requiere env conda 'ragas'
 ```
 
 ---
@@ -144,7 +144,7 @@ pytest tests/integration/ -v
 
 ### F7. Generación LLM y presupuesto de ventana de contexto
 - **Carpeta(s) permitida(s):** `rag_lab/generation/`, `tests/test_generation/`
-- **Punto de entrada:** `rag_lab.generation.prompt_builder:build_prompt_plan`, `build_prompt`, `rag_lab.generation.llm_client:generate_response`
+- **Punto de entrada:** `rag_lab.generation.prompt_builder:build_prompt_plan`, `build_prompt`, `rag_lab.generation.prompt_profiles:resolve_prompt_spec`, `classify_query` (`PromptStrategy`: `baseline`, `e8`, `e9`, `e8+e9`), `rag_lab.generation.llm_client:generate_response` (`context_window`, `prompt_tokens`, `total_max_tokens`); default `LLM_CONTEXT_WINDOW=32768` y `PROMPT_STRATEGY="baseline"` en `rag_lab/config.py`.
 - **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.utils`
 - **Pasos exactos de verificación:**
   ```bash
@@ -200,8 +200,11 @@ pytest tests/integration/ -v
 - **Carpeta(s) permitida(s):** `rag_lab/benchmark/`, `rag_lab/evaluation/`, `rag_lab/cli_eval.py`, `scripts/ragas_eval.py`, `scripts/ragas_diagnose.py`, `tests/test_benchmark/`, `tests/test_evaluation/`
 - **Punto de entrada:**
   - `rag-lab benchmark [run] [--queries PATH] [--variants ...] [--output PATH]` (`python -m rag_lab.benchmark`)
-  - `rag-lab eval run|list|show` (`rag_lab/evaluation/e2e_runner.py` delega en `rag_lab.query_engine:run_query(..., use_cache=False)` sin caché)
-  - `python scripts/ragas_eval.py ...` y `python scripts/ragas_diagnose.py ...` *(env `ragas`)*
+  - `rag-lab eval run|list|show` (`--with-reference-only` filtra las 24 queries anotadas con `expected_answer`; `--prompt-strategy [baseline|e8|e9|e8+e9]` y `--context-window N` permiten experimentos A/B reproducibles sin editar `config.py`; `rag_lab/evaluation/e2e_runner.py` delega en `rag_lab.query_engine:run_query(..., use_cache=False)` sin caché y registra telemetría aditiva en `EvalResult`: `prompt_strategy`, `query_type`, `n_used_chunks`, `n_dropped_chunks`, `prompt_tokens`, `output_tokens`; `eval run` y `eval show` muestran la media de `n_used_chunks` cuando está presente en el JSONL)
+  - `rag_lab.evaluation.reference_eval` (hidratación, particionado, plan de 2 pasadas y reporte `reference_metrics` con desglose `by_language`/`by_category`)
+  - `python scripts/ragas_eval.py --input ... --metrics auto` (2 pasadas: reference-free + reference-based; inicializa `RunConfig` en `HuggingfaceEmbeddings`) y `python scripts/ragas_diagnose.py ...` *(env `ragas`)*
+  - Línea base `v1.22` con referencia (`8192`): `data/eval_runs/v1.22_reference_baseline_ragas.json`
+  - Consolidación `G-06` ganadora (`Control-A`, `baseline`, `32768`): `data/eval_runs/v1.22_g06_control_a_ragas.json`
 - **Dependencias internas permitidas:** `rag_lab.config`, `rag_lab.exceptions`, `rag_lab.logging_config`, `rag_lab.query_engine`, `rag_lab.embedding`, `rag_lab.storage`, `rag_lab.retrieval`, `rag_lab.cache`, `rag_lab.generation`, `rag_lab.verification`
 - **Pasos exactos de verificación:**
   ```bash

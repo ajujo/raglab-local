@@ -5,7 +5,7 @@ en una única función que se ejecuta después de la generación del LLM.
 """
 
 import logging
-from typing import List, TypedDict
+from typing import Any, List, TypedDict
 
 from rag_lab.generation.llm_client import generate_response
 from rag_lab.verification.verifier import CitationResult, verify_citations_layer, CitationStatus
@@ -211,6 +211,7 @@ def verify_and_score(
     retrieved_chunks: List[dict],
     retrieval_scores: List[float],
     enable_consistency_check: bool = True,
+    context_window: int | None = None,
 ) -> VerificationResult:
     """Orquesta los tres componentes de la capa de verificación.
 
@@ -219,6 +220,7 @@ def verify_and_score(
         retrieved_chunks: Lista de chunks recuperados con sus metadatos.
         retrieval_scores: Scores de similitud de cada chunk recuperado.
         enable_consistency_check: Si es True, se ejecuta el consistency check.
+        context_window: Ventana de contexto del LLM (si None, usa LLM_CONTEXT_WINDOW).
 
     Returns:
         VerificationResult con todos los resultados de la verificación.
@@ -229,10 +231,21 @@ def verify_and_score(
 
     # Componente 2: Consistency check
     if enable_consistency_check:
+        gen_kwargs: dict[str, Any] = {
+            "force_no_thinking": True,
+            "max_tokens": 256,
+            "temperature": 0.0,
+        }
+        if context_window is not None:
+            gen_kwargs["context_window"] = context_window
         consistency_result = run_consistency_check(
             response=response,
             retrieved_chunks=retrieved_chunks,
-            llm_call=lambda prompt: generate_response("", prompt),
+            llm_call=lambda prompt: generate_response(
+                "",
+                prompt,
+                **gen_kwargs,
+            ),
             max_retries=2,
         )
         logger.info(

@@ -11,7 +11,7 @@ import logging
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 import rag_lab.cache.query_cache as _query_cache
 import rag_lab.config as _config
@@ -19,6 +19,7 @@ from rag_lab.cache.query_cache import CorpusFingerprintError, QueryCache
 from rag_lab.embedding.encoder import encode_chunks
 from rag_lab.generation.llm_client import generate_response
 from rag_lab.generation.prompt_builder import PromptPlan, build_prompt_plan
+from rag_lab.generation.prompt_profiles import PromptStrategy, resolve_prompt_spec
 from rag_lab.performance.timer import PhaseTimer
 from rag_lab.retrieval.hybrid_search import hybrid_search
 from rag_lab.retrieval.query_processor import process_query
@@ -47,6 +48,8 @@ class QueryRequest:
     embedding_device: str | None = None
     reranker_device: str | None = None
     temperature: float | None = None
+    prompt_strategy: str | None = None
+    context_window: int | None = None
     use_cache: bool = True
     cache_namespace: str = "cli"
     cache_variant: str | None = None
@@ -78,6 +81,8 @@ class QueryResult:
     chunks: list[dict[str, Any]] = field(default_factory=list)
     retrieved_chunks: list[dict[str, Any]] = field(default_factory=list)
     prompt_plan: PromptPlan | None = None
+    query_type: str | None = None
+    prompt_strategy: str | None = None
     verification: VerificationResult | None = None
     verification_error: Exception | None = None
     cache_hit: bool = False
@@ -136,6 +141,10 @@ def _extract_retrieval_score(chunk: dict[str, Any]) -> float:
 
 def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
     """Execute the full RAG retrieval, generation, and verification pipeline."""
+    eff_strategy: PromptStrategy = (
+        cast(PromptStrategy, request.prompt_strategy) if request.prompt_strategy is not None else "baseline"
+    )
+    prompt_spec = resolve_prompt_spec(request.question, strategy=eff_strategy)
     eff_retrieval_top_k = request.retrieval_top_k if request.retrieval_top_k is not None else _config.RETRIEVAL_TOP_K
     eff_rerank_top_k = request.rerank_top_k if request.rerank_top_k is not None else _config.RERANK_TOP_K
     eff_context_top_k = request.context_top_k if request.context_top_k is not None else eff_rerank_top_k
@@ -255,13 +264,18 @@ def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
 
     if not unique_results:
         if request.verify_on_empty_retrieval:
+            verify_empty_kwargs: dict[str, Any] = {
+                "enable_consistency_check": eff_consistency,
+            }
+            if request.context_window is not None:
+                verify_empty_kwargs["context_window"] = request.context_window
             with _timed_phase(timer, "verification", request.profile):
                 try:
                     verification = verify_and_score(
                         "",
                         [],
                         [],
-                        enable_consistency_check=eff_consistency,
+                        **verify_empty_kwargs,
                     )
                 except Exception as exc:
                     if request.raise_on_verification_error:
@@ -269,9 +283,17 @@ def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
                     verification_error = exc
                     logger.warning("Verification layer failed: %s", exc)
     else:
+        plan_kwargs: dict[str, Any] = {}
+        if request.prompt_strategy is not None:
+            plan_kwargs["system_prompt"] = prompt_spec.system_prompt
+            plan_kwargs["user_prompt_template"] = prompt_spec.user_prompt_template
+        if request.context_window is not None:
+            plan_kwargs["window"] = request.context_window
+
         prompt_plan = build_prompt_plan(
             request.question,
             unique_results[:eff_context_top_k],
+            **plan_kwargs,
         )
         effective_chunks = list(prompt_plan.used_chunks)
 
@@ -281,6 +303,8 @@ def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
         }
         if request.temperature is not None:
             gen_kwargs["temperature"] = request.temperature
+        if request.context_window is not None:
+            gen_kwargs["context_window"] = request.context_window
 
         with _timed_phase(timer, "llm_generation", request.profile):
             response = generate_response(
@@ -292,13 +316,18 @@ def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
         if bool(response) or request.verify_on_empty_response:
             text_to_verify = response if response else (request.empty_response_fallback or "")
             retrieval_scores = [_extract_retrieval_score(c) for c in effective_chunks]
+            verify_kwargs: dict[str, Any] = {
+                "enable_consistency_check": eff_consistency,
+            }
+            if request.context_window is not None:
+                verify_kwargs["context_window"] = request.context_window
             with _timed_phase(timer, "verification", request.profile):
                 try:
                     verification = verify_and_score(
                         text_to_verify,
                         effective_chunks,
                         retrieval_scores,
-                        enable_consistency_check=eff_consistency,
+                        **verify_kwargs,
                     )
                 except Exception as exc:
                     if request.raise_on_verification_error:
@@ -312,6 +341,8 @@ def run_query(request: QueryRequest, stores: QueryStores) -> QueryResult:
         chunks=effective_chunks,
         retrieved_chunks=unique_results,
         prompt_plan=prompt_plan,
+        query_type=prompt_spec.query_type.value,
+        prompt_strategy=prompt_spec.strategy,
         verification=verification,
         verification_error=verification_error,
         cache_hit=cache_hit,

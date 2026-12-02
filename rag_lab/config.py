@@ -113,13 +113,13 @@ LLM_MODEL = os.getenv("LLM_MODEL", "sakamakismile/Qwen3.6-27B-Text-NVFP4-MTP")
 LLM_TEMPERATURE = 0.1
 
 # Tokens máximos para la respuesta del LLM
-LLM_MAX_TOKENS = 2048
+LLM_MAX_TOKENS: int = int(os.getenv("LLM_MAX_TOKENS", "2048"))
 
 # --- Presupuesto de contexto (RAG-08) -------------------------------------
-# Ventana de contexto efectiva del modelo servido. El default coincide con la
-# del modelo cargado en la auditoría (qwen3-14b, 8192). Sobrescribible por env
-# sin tocar el servidor.
-LLM_CONTEXT_WINDOW: int = int(os.getenv("LLM_CONTEXT_WINDOW", "8192"))
+# Ventana de contexto efectiva del modelo servido. Promovida a 32768 tras B-45
+# (G-06 Control-A) para evitar recorte de chunks (2.63/8 -> 8.00/8) en prompts
+# RAG; sobrescribible por variable de entorno LLM_CONTEXT_WINDOW.
+LLM_CONTEXT_WINDOW: int = int(os.getenv("LLM_CONTEXT_WINDOW", "32768"))
 
 # Margen de seguridad (tokens) reservado para desviaciones de tokenización
 # entre el tokenizer local (BGE-M3/XLM-R) y el tokenizer real del backend.
@@ -131,7 +131,7 @@ LLM_MIN_OUTPUT_TOKENS: int = 256
 
 # Los modelos Qwen 3.x consumen tokens de "thinking" antes del contenido.
 # El cliente multiplica el presupuesto de respuesta deseado por este factor.
-LLM_THINKING_TOKEN_MULTIPLIER: int = 4
+LLM_THINKING_TOKEN_MULTIPLIER: int = int(os.getenv("LLM_THINKING_TOKEN_MULTIPLIER", "4"))
 
 # Factor conservador aplicado a la estimación de tokens del prompt para
 # compensar diferencias de tokenización respecto al backend real.
@@ -372,6 +372,9 @@ TEST_RERANKER_DEVICE = "cpu"
 # =============================================================================
 # 11. PROMPTS DEL LLM
 # =============================================================================
+
+# Estrategia de prompt activa ("baseline", "e8", "e9", "e8+e9")
+PROMPT_STRATEGY: str = os.getenv("PROMPT_STRATEGY", "baseline")
 
 # Prompt del sistema — Instrucciones para el LLM
 SYSTEM_PROMPT = """\

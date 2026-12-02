@@ -238,6 +238,73 @@ class TestPipeline:
         assert "█" in block
         assert "░" in block
 
+    def test_verify_and_score_consistency_check_passes_bounded_kwargs(self):
+        from unittest.mock import patch
+
+        chunks = [
+            {
+                "chunk_id": "1",
+                "doc_id": "doc.md",
+                "text": "SDMX is a standard.",
+                "line_start": 1,
+                "line_end": 5,
+            }
+        ]
+        response = "SDMX es un estándar. [[1] Fuente: doc.md | Sección: Intro | Líneas: 1-5]"
+
+        with patch(
+            "rag_lab.verification.pipeline.generate_response",
+            return_value="UNSUPPORTED: NO\nCONTRADICTIONS: NO\nHALLUCINATIONS: NO\nDETAILS:",
+        ) as mock_gen:
+            result = verify_and_score(
+                response,
+                chunks,
+                [0.9],
+                enable_consistency_check=True,
+            )
+
+        assert result.consistency_result.parse_success is True
+        mock_gen.assert_called_once()
+        _, kwargs = mock_gen.call_args
+        assert kwargs["force_no_thinking"] is True
+        assert kwargs["max_tokens"] == 256
+        assert kwargs["temperature"] == 0.0
+        assert "context_window" not in kwargs
+
+    def test_verify_and_score_propagates_context_window(self):
+        from unittest.mock import patch
+
+        chunks = [
+            {
+                "chunk_id": "1",
+                "doc_id": "doc.md",
+                "text": "SDMX is a standard.",
+                "line_start": 1,
+                "line_end": 5,
+            }
+        ]
+        response = "SDMX es un estándar. [[1] Fuente: doc.md | Sección: Intro | Líneas: 1-5]"
+
+        with patch(
+            "rag_lab.verification.pipeline.generate_response",
+            return_value="UNSUPPORTED: NO\nCONTRADICTIONS: NO\nHALLUCINATIONS: NO\nDETAILS:",
+        ) as mock_gen:
+            result = verify_and_score(
+                response,
+                chunks,
+                [0.9],
+                enable_consistency_check=True,
+                context_window=32768,
+            )
+
+        assert result.consistency_result.parse_success is True
+        mock_gen.assert_called_once()
+        _, kwargs = mock_gen.call_args
+        assert kwargs["force_no_thinking"] is True
+        assert kwargs["max_tokens"] == 256
+        assert kwargs["temperature"] == 0.0
+        assert kwargs["context_window"] == 32768
+
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
