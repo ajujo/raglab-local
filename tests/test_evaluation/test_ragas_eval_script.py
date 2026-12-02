@@ -84,6 +84,7 @@ class _FakeMetric:
 @dataclass
 class _FakeRunConfig:
     timeout: int = 60
+    max_workers: int = 1
 
 
 @dataclass
@@ -108,6 +109,7 @@ class _FakeRagasHarness:
                     "dataset": dataset,
                     "metrics": metrics,
                     "kwargs": kwargs,
+                    "run_config": kwargs.get("run_config"),
                     "embeddings_run_config": getattr(emb, "run_config", None),
                 }
             )
@@ -588,3 +590,135 @@ def test_embeddings_receive_run_config_before_evaluate(
     ac_metric = harness.metrics_by_name["answer_correctness"]
     assert ac_metric.answer_similarity is not None
     assert isinstance(ac_metric.answer_similarity.embeddings.run_config, _FakeRunConfig)
+
+
+def test_max_workers_default_is_propagated_to_evaluate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mod = _load_script_module()
+    harness = _FakeRagasHarness()
+    harness.install(monkeypatch)
+    monkeypatch.setattr(mod, "load_env", lambda: None)
+    monkeypatch.setattr(mod, "get_judge_llm", lambda: harness.judge_obj)
+
+    jsonl_path = tmp_path / "run.jsonl"
+    _write_jsonl(
+        jsonl_path,
+        [
+            {
+                "query_id": "q001",
+                "question": "Q1",
+                "answer": "A1",
+                "answer_for_eval": "A1",
+                "contexts": ["C1"],
+                "category": "definition",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "ragas_eval.py",
+            "--input",
+            str(jsonl_path),
+            "--metrics",
+            "faithfulness",
+            "--queries-yaml",
+            "none",
+        ],
+    )
+
+    mod.main()
+
+    assert len(harness.evaluate_calls) == 1
+    run_config = harness.evaluate_calls[0]["run_config"]
+    assert isinstance(run_config, _FakeRunConfig)
+    assert run_config.max_workers == mod.DEFAULT_MAX_WORKERS
+    assert mod.DEFAULT_MAX_WORKERS == 3
+    assert harness.evaluate_calls[0]["embeddings_run_config"] is run_config
+
+
+def test_max_workers_flag_reaches_both_evaluate_calls(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mod = _load_script_module()
+    harness = _FakeRagasHarness()
+    harness.install(monkeypatch)
+    monkeypatch.setattr(mod, "load_env", lambda: None)
+    monkeypatch.setattr(mod, "get_judge_llm", lambda: harness.judge_obj)
+
+    jsonl_path = tmp_path / "run.jsonl"
+    _write_jsonl(
+        jsonl_path,
+        [
+            {
+                "query_id": "q001",
+                "question": "Q1",
+                "answer": "A1",
+                "answer_for_eval": "A1",
+                "expected_answer": "Ref 1",
+                "contexts": ["C1"],
+                "category": "definition",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "ragas_eval.py",
+            "--input",
+            str(jsonl_path),
+            "--metrics",
+            "auto",
+            "--queries-yaml",
+            "none",
+            "--max-workers",
+            "7",
+        ],
+    )
+
+    mod.main()
+
+    assert len(harness.evaluate_calls) == 2
+    assert [call["run_config"].max_workers for call in harness.evaluate_calls] == [7, 7]
+    assert all(isinstance(call["run_config"], _FakeRunConfig) for call in harness.evaluate_calls)
+
+
+@pytest.mark.parametrize("value", ["0", "-2", "abc"])
+def test_invalid_max_workers_exits_nonzero(
+    value: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mod = _load_script_module()
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["ragas_eval.py", "--input", "unused.jsonl", "--max-workers", value],
+    )
+
+    with pytest.raises(SystemExit) as excinfo:
+        mod.main()
+
+    assert excinfo.value.code != 0
+    assert "--max-workers" in capsys.readouterr().err
+
+
+def test_help_documents_max_workers_default(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mod = _load_script_module()
+    monkeypatch.setattr(sys, "argv", ["ragas_eval.py", "--help"])
+
+    with pytest.raises(SystemExit) as excinfo:
+        mod.main()
+
+    assert excinfo.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "--max-workers" in help_text
+    assert "default: 3" in help_text
