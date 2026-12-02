@@ -25,7 +25,92 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - ~~**Ronda 2 (paralelo tras merge de `B-37`):** `B-39` (Antigravity Hydrogen) + `B-40` (Antigravity `/poteto-mode` + Neon High)~~ *(completada y mergeada en `p1-f1-cache-v2`)*
 > - ~~**Ronda 3 (cierre tras merge de `B-38`, `B-39`, `B-40` — requiere LLM + env `ragas`):** `B-41` (Antigravity `/poteto-mode` + Neon High)~~ *(completada y mergeada en `p1-f1-cache-v2` — cierra `G-07`)*
 
-*(Sin tickets pendientes en Ready; siguiente hito: trocear `G-06`.)*
+### Oleada 4 — Fase 2: Calidad de respuestas e IA (G-06)
+
+> **Estrategia de paralelización (`G-06`, cero solapamiento de archivos):**
+> - **Ronda 1 (paralelo — código y tests offline, `./scripts/check-all.sh`):** `B-42` (`Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`) + `B-43` (`OpenBot (Builder: DeepSeek v4.1 Flash Max)`)
+> - **Ronda 2 (tras merge de `B-42` y `B-43` — cableado y telemetría offline):** `B-44` (`Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`)
+> - **Ronda 3 (tras merge de `B-44` — requiere LLM real + env `ragas`, cribado 24q + consolidación 62q):** `B-45` (`Antigravity (/poteto-mode + Gemini 4 Neon High)`)
+
+- [ ] **B-42 — Hardening de presupuesto de contexto y acotación de `consistency_check` (`G-06`, 1/4)**
+  - **Estado:** `TODO`
+  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
+  - **Dependencias:** Ninguna *(paralelo con `B-43`)*
+  - **ALLOWED_DIR:** `rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example` *(más `tests/` permitido por defecto)*
+  - **Objetivo:** Corregir la asfixia de presupuesto en generación (`2.63/8` chunks bajo `LLM_CONTEXT_WINDOW=8192`) sin relajar los invariantes P0 de `estimate_tokens()` ni romper las firmas de clave de caché en `tests/test_cli/test_query_cache_modes.py`, y acotar la segunda llamada LLM del `consistency_check`.
+  - **Alcance técnico:**
+    1. En `rag_lab/generation/prompt_builder.py`:
+       - Aplicar prefijo estricto de ranking (`break` al primer chunk que no quepa en el presupuesto) para evitar descartar chunks grandes top-1/top-2 en favor de chunks pequeños de rango bajo.
+       - Reservar `desired_output` antes de empaquetar chunks (con fallback seguro a `min_output_tokens`) para evitar inanición de `output_tokens` en respuestas con citas inline.
+       - Soportar parámetro opcional `user_prompt_template: str | None = None` en `build_prompt_plan()`.
+    2. En `rag_lab/config.py` y `.env.example`:
+       - Añadir soporte de override por variables de entorno para `LLM_MAX_TOKENS`, `LLM_THINKING_TOKEN_MULTIPLIER` y `PROMPT_STRATEGY`, preservando los defaults actuales (`2048`, `4`, `"baseline"`).
+       - Documentar en `.env.example` `LLM_CONTEXT_WINDOW` y `LLM_TOKENIZER_PATH` / `LLM_TOKENIZER_MODEL`.
+    3. En `rag_lab/verification/pipeline.py`:
+       - Pasar `force_no_thinking=True, max_tokens=256, temperature=0.0` en la llamada `llm_call` de `consistency_check` (`run_consistency_check`).
+    4. **Restricción P0 obligatoria:** No relajar `estimate_tokens(text) >= len(text.encode("utf-8"))` cuando no hay tokenizer de backend configurado (`tests/test_ingest/test_p0b_hardening.py`, `tests/test_ingest/test_p0b_round2.py`), ni romper los ejes firmados en `tests/test_cli/test_query_cache_modes.py`.
+  - **Criterios de aceptación:**
+    - Nuevos tests offline en `tests/test_generation/` y `tests/test_verification/` que cubran: prefijo estricto con chunks de tamaño heterogéneo, reserva de salida con fallback a `min_output_tokens`, `user_prompt_template` opcional, overrides de env con defaults preservados, y kwargs exactos (`force_no_thinking=True, max_tokens=256, temperature=0.0`) en `consistency_check`.
+    - `ALLOWED_DIR="rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example" ./scripts/check-all.sh` termina con `exit code 0` (incluyendo tests P0 y `tests/test_cli/test_query_cache_modes.py`).
+
+- [ ] **B-43 — Módulo puro `rag_lab/generation/prompt_profiles.py` (E8 + E9) y tests offline (`G-06`, 2/4)**
+  - **Estado:** `TODO`
+  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
+  - **Dependencias:** Ninguna *(paralelo con `B-42`)*
+  - **ALLOWED_DIR:** `rag_lab/generation/prompt_profiles.py` *(más `tests/` permitido por defecto)*
+  - **Objetivo:** Encapsular la lógica pura de selección de prompts para E8 (clasificador de tipo de query + directivas diferenciadas) y E9 (few-shot) sin acoplarla a `config.py` ni `prompt_builder.py`.
+  - **Alcance técnico:**
+    - Definir `QueryType` (`DEFINITION`, `COMPARISON`, `PROCEDURAL`, `GENERAL`), `PromptStrategy` (`"baseline"`, `"e8"`, `"e9"`, `"e8+e9"`), `PromptSpec` (system prompt + user prompt template + metadatos de tipo/estrategia), clasificador determinista bilingüe EN/ES `classify_query(question)` (`< 1 ms`, `0` llamadas LLM) y `resolve_prompt_spec(question, strategy)`.
+    - **E8:** Directivas estructurales por `QueryType` orientadas a cobertura completa de facetas (sin recorte agresivo tipo E2/E3).
+    - **E9:** `1–2` ejemplos few-shot cortos en dominio sintético no-SDMX (cero contaminación del benchmark de 24 queries) respetando exactamente el formato de citas `[[N] Fuente: ... | Sección: ... | Líneas: ...]` y la frase exacta de abstención.
+    - **Paridad de `baseline`:** `resolve_prompt_spec(question, "baseline")` debe devolver bit a bit `config.SYSTEM_PROMPT` y `config.USER_PROMPT_TEMPLATE`.
+  - **Criterios de aceptación:**
+    - Suite offline en `tests/test_generation/test_prompt_profiles.py` validando clasificación EN/ES para los 4 tipos, paridad bit a bit de `baseline`, preservación de reglas de cita/abstención y ausencia de términos SDMX filtrados en los ejemplos few-shot.
+    - `mypy`, `ruff check`, `ruff format --check` y `ALLOWED_DIR="rag_lab/generation/prompt_profiles.py" ./scripts/check-all.sh` terminan con `exit code 0`.
+
+- [ ] **B-44 — Conectar `PromptStrategy`/`--context-window` en `query_engine.py`, telemetría en `evaluation/` y flags en `cli_eval.py` (`G-06`, 3/4)**
+  - **Estado:** `TODO`
+  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
+  - **Dependencias:** `B-42`, `B-43`
+  - **ALLOWED_DIR:** `rag_lab/query_engine.py,rag_lab/evaluation,rag_lab/cli_eval.py,FEATURE_MAP.md` *(más `tests/` permitido por defecto)*
+  - **Objetivo:** Permitir ejecutar experimentos A/B reproducibles de presupuesto y estrategia de prompt desde `rag-lab eval run` sin editar `rag_lab/config.py` entre corridas, registrando telemetría de ventana y chunks por consulta.
+  - **Alcance técnico:**
+    - En `rag_lab/query_engine.py`: añadir `prompt_strategy: str | None = None` y `context_window: int | None = None` a `QueryRequest`, resolver `PromptSpec` mediante `prompt_profiles`, propagar `window` a `build_prompt_plan()` y `context_window` a `generate_response()`, y exponer `query_type` y `prompt_strategy` en `QueryResult`.
+    - En `rag_lab/evaluation/` (`types.py`, `e2e_runner.py`, y config/helpers según corresponda): propagar `prompt_strategy` y `context_window`, y añadir campos aditivos backward-compatible a `EvalResult` (`prompt_strategy`, `query_type`, `n_used_chunks`, `n_dropped_chunks`, `prompt_tokens`, `output_tokens`).
+    - En `rag_lab/cli_eval.py`: exponer `--prompt-strategy` y `--context-window` en `rag-lab eval run`, y mostrar la media de chunks usados (`n_used_chunks`) en `eval run` y `eval show` (cuando esté presente en el JSONL).
+    - Actualizar `FEATURE_MAP.md` (secciones `F7` y `F12`) reflejando los nuevos contratos y flags.
+    - Sin flags, el comportamiento por defecto permanece idéntico (`baseline` y `config.LLM_CONTEXT_WINDOW`).
+  - **Criterios de aceptación:**
+    - Tests offline en `tests/test_query_engine/`, `tests/test_evaluation/test_e2e_runner.py` y `tests/test_evaluation/test_cli_eval.py` validando propagación de `prompt_strategy` y `context_window`, esquema JSONL aditivo backward-compatible, resumen en `eval run`/`eval show` y paridad del comportamiento por defecto.
+    - `ALLOWED_DIR="rag_lab/query_engine.py,rag_lab/evaluation,rag_lab/cli_eval.py,FEATURE_MAP.md" ./scripts/check-all.sh` termina con `exit code 0`.
+
+- [ ] **B-45 — Campaña experimental controlada `G-06` (cribado 24q + consolidación 62q + 3 negativas) y cierre (`G-06`, 4/4)**
+  - **Estado:** `TODO`
+  - **Enrutamiento:** `Antigravity (/poteto-mode + Gemini 4 Neon High)`
+  - **Dependencias:** `B-44` *(requiere servidor vLLM activo con el modelo de evaluación y entorno conda `ragas`)*
+  - **ALLOWED_DIR:** `rag_lab/config.py,data/eval_runs,docs,BACKLOG.md,FEATURE_MAP.md` *(más `tests/` permitido por defecto)*
+  - **Objetivo:** Ejecutar experimentos aislados (cambiando una única palanca por corrida, mismo modelo LLM y juez `deepseek/deepseek-v4.1-flash` vía `scripts/ragas_eval.py --metrics auto`) con cribado rápido en `24` queries (`--with-reference-only`) y consolidación de la configuración ganadora en `62` queries oficiales + `3` negativas (`suite: negative`), cerrando `G-06` o abriendo decisión explícita sobre E10.
+  - **Línea base `v1.22` de referencia (`data/eval_runs/v1.22_reference_baseline_ragas.json`):**
+    - Cribado 24q (`--with-reference-only`): `faithfulness=0.8745`, `answer_relevancy=0.7991` (4 ceros), `answer_correctness=0.5040`, `context_recall=0.2986` (12 ceros), `context_precision=0.7083`, `~2.63/8` chunks, latencia media `~19.4 s`.
+    - Suite completa 62q (`55` aplicables): `faithfulness_applicable=0.8917`, `answer_relevancy_applicable=0.8017` (8 ceros), `answer_correctness=0.5040`, `context_recall=0.2986`, `context_precision=0.7083`, latencia media `19.45 s` (`p50=19.86 s`, `p95=25.59 s`), `no_answer_correctness=1.000` (`3/3`).
+  - **Experimentos y criterios numéricos de aceptación / veto:**
+    - **Exp A (`24q` — `budget-fix`):** `baseline` + `--context-window 32768` (o tokenizer local calibrado para eliminar starvation `2.63/8 → ~8/8`) + fixes `B-42`.
+      - *ACEPTAR (fijar como Control-A):* `n_used_chunks ≥ 6.5/8`, `context_recall ≥ 0.55`, `answer_correctness ≥ 0.60`, `answer_relevancy ≥ 0.85` (ceros `≤ 1/24`).
+      - *VETO / DESCARTE:* `faithfulness < 0.87` **o** latencia media `> 22.3 s` (+15% vs `19.45 s`) **o** `context_recall < 0.45`.
+    - **Exp B — E8 (`24q`):** `--prompt-strategy e8` sobre Control-A.
+      - *ACEPTAR:* `Δ answer_relevancy ≥ +0.02` **o** `Δ answer_correctness ≥ +0.02` vs Control-A, sin caer más de `-0.01` en la otra.
+      - *VETO / DESCARTE:* `faithfulness < max(0.88, Control-A - 0.015)` **o** latencia `> Control-A + 5%` **o** mejora plana (`|Δ| < 0.015`).
+    - **Exp C — E9 (`24q`):** `--prompt-strategy e9` sobre Control-A.
+      - *ACEPTAR:* `Δ answer_relevancy ≥ +0.02` **o** `Δ answer_correctness ≥ +0.02` vs Control-A, sin caer más de `-0.01` en la otra, manteniendo `n_used_chunks ≥ Control-A - 0.5`.
+      - *VETO / DESCARTE:* `faithfulness < max(0.88, Control-A - 0.015)` **o** latencia `> Control-A + 10%` **o** desplazamientos de chunks (`Δchunks < -0.5`) **o** mejora plana.
+    - **Exp D — E8+E9 (`24q`, condicional):** `--prompt-strategy e8+e9` *(solo si B y C ganan o se complementan por categoría)*.
+      - *ACEPTAR:* Supera a `max(Exp B, Exp C)` en `≥ +0.01` en `answer_relevancy` o `answer_correctness`.
+      - *VETO / DESCARTE:* Cualquier violación de gates de `faithfulness`, chunks o latencia, o ganancia `< +0.01` vs el mejor individual.
+    - **Consolidación ganadora (`62q` oficiales + `3` negativas):**
+      - *ACEPTAR (cierre `G-06`):* `answer_relevancy_applicable ≥ 0.85`, `faithfulness_applicable ≥ 0.88`, `answer_correctness ≥ 0.62`, `context_recall ≥ 0.55`, `context_precision ≥ 0.70`, `no_answer_correctness = 1.000` (`3/3`), `0` errores, latencia media `≤ 22.3 s` (`p50 ≤ 22.8 s`).
+      - *Regla si `answer_relevancy_applicable < 0.85`:* si cumple `faithfulness` y latencia pero queda por debajo de `0.85`, consolidar la ganancia neta, documentar los outliers residuales y abrir decisión explícita sobre **E10** (`B-46`) antes de cerrar `G-06`.
+  - **Criterios de aceptación de cierre:**
+    - Versionar el JSON RAGAS ganador en `data/eval_runs/`, promover el default ganador en `rag_lab/config.py` si supera los gates, actualizar `docs/BENCHMARK_STATUS.md`, `docs/BENCHMARK_HISTORY.md`, `docs/V1.22_RELEVANCY_PLAN.md`, `FEATURE_MAP.md` y `BACKLOG.md`, y ejecutar `ALLOWED_DIR="rag_lab/config.py,data/eval_runs,docs,BACKLOG.md,FEATURE_MAP.md" ./scripts/check-all.sh` con `exit code 0`.
 
 ---
 
