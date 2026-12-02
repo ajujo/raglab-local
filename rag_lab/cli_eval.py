@@ -46,12 +46,32 @@ def eval_run(
         "--with-reference-only",
         help="Keep only queries that have a non-empty expected_answer.",
     ),
+    prompt_strategy: str | None = typer.Option(
+        None,
+        "--prompt-strategy",
+        help="Prompt strategy (baseline, e8, e9, e8+e9).",
+    ),
+    context_window: int | None = typer.Option(
+        None,
+        "--context-window",
+        help="Override LLM context window in tokens.",
+    ),
 ) -> None:
     """Run the full pipeline on a query suite and write results to JSONL."""
     from rag_lab.evaluation.dataset import load_eval_samples, EvaluationError
     from rag_lab.evaluation.e2e_runner import run_eval
 
     setup_logging("INFO")
+
+    if prompt_strategy is not None and prompt_strategy not in ("baseline", "e8", "e9", "e8+e9"):
+        console.print(
+            f"[bold red]Invalid --prompt-strategy:[/bold red] {prompt_strategy!r} "
+            "(expected one of: baseline, e8, e9, e8+e9)"
+        )
+        raise typer.Exit(1)
+    if context_window is not None and context_window <= 0:
+        console.print(f"[bold red]Invalid --context-window:[/bold red] {context_window} (must be > 0)")
+        raise typer.Exit(1)
 
     # Load samples
     try:
@@ -87,9 +107,14 @@ def eval_run(
         out_path = get_eval_output_dir() / f"{suite}_{ts}.jsonl"
         out_path.parent.mkdir(parents=True, exist_ok=True)
 
+    extra_flags = ""
+    if prompt_strategy is not None:
+        extra_flags += f", prompt_strategy={prompt_strategy}"
+    if context_window is not None:
+        extra_flags += f", context_window={context_window}"
     console.print(
         f"[bold cyan]Evaluating[/bold cyan] {len(samples)} queries "
-        f"(suite={suite}, top_k={top_k}, rerank_top_k={rerank_top_k}, T={temperature})"
+        f"(suite={suite}, top_k={top_k}, rerank_top_k={rerank_top_k}, T={temperature}{extra_flags})"
     )
     console.print(f"[dim]Output → {out_path}[/dim]")
 
@@ -99,6 +124,8 @@ def eval_run(
         top_k=top_k,
         rerank_top_k=rerank_top_k,
         temperature=temperature,
+        prompt_strategy=prompt_strategy,
+        context_window=context_window,
     )
 
     # Summary
@@ -108,11 +135,16 @@ def eval_run(
     n_errors = sum(1 for item in lines if item.get("error"))
     avg_score = sum(item["trust_score"] for item in lines if not item.get("error")) / max(1, len(lines) - n_errors)
     avg_latency = sum(item["latency_ms"] for item in lines) // max(1, len(lines))
+    used_chunks_vals = [
+        item["n_used_chunks"] for item in lines if not item.get("error") and item.get("n_used_chunks") is not None
+    ]
 
     console.print(f"\n[bold green]Done.[/bold green] {len(lines)} results written.")
     console.print(f"  Errors         : {n_errors}")
     console.print(f"  Avg trust score: {avg_score:.3f}")
     console.print(f"  Avg latency    : {avg_latency} ms")
+    if used_chunks_vals:
+        console.print(f"  Avg used chunks: {sum(used_chunks_vals) / len(used_chunks_vals):.2f}")
     console.print(f"  File           : {out_path}")
 
 
@@ -184,11 +216,15 @@ def eval_show(
     avg_score = sum(scores) / len(scores) if scores else 0.0
     avg_latency = sum(item["latency_ms"] for item in lines) // len(lines)
 
+    used_chunks_vals = [item["n_used_chunks"] for item in ok if item.get("n_used_chunks") is not None]
+
     console.print(f"[bold]Run:[/bold] {f.name}")
     console.print(f"  Queries    : {len(lines)}")
     console.print(f"  Errors     : {len(errors)}")
     console.print(f"  Avg score  : {avg_score:.3f}")
     console.print(f"  Avg latency: {avg_latency} ms")
+    if used_chunks_vals:
+        console.print(f"  Avg used chunks: {sum(used_chunks_vals) / len(used_chunks_vals):.2f}")
 
     by_level: dict[str, int] = {}
     for item in ok:

@@ -299,6 +299,12 @@ class TestRunEval:
             "expected_doc_ids",
             "doc_relevance",
             "error",
+            "prompt_strategy",
+            "query_type",
+            "n_used_chunks",
+            "n_dropped_chunks",
+            "prompt_tokens",
+            "output_tokens",
         }
         assert required == set(row.keys())
 
@@ -320,3 +326,33 @@ class TestRunEval:
             ("", "simulated failure"),
             ("last", None),
         ]
+
+    def test_run_eval_propagates_prompt_strategy_and_context_window_and_telemetry(self, tmp_path):
+        used = _mock_chunk()
+        dropped = {**used, "chunk_id": "dropped_1"}
+        query_engine.hybrid_search.return_value = [used, dropped]
+        query_engine.build_prompt_plan.side_effect = None
+        query_engine.build_prompt_plan.return_value = PromptPlan(
+            "sys", "usr", used_chunks=[used], dropped_chunks=[dropped], prompt_tokens=321, output_tokens=640
+        )
+
+        out = tmp_path / "ab_run.jsonl"
+        run_eval(
+            [_make_sample("q001", "How to configure SDMX?")],
+            output_path=out,
+            prompt_strategy="e8",
+            context_window=32768,
+        )
+
+        bp_kwargs = query_engine.build_prompt_plan.call_args.kwargs
+        assert bp_kwargs["window"] == 32768
+        assert "DIRECTIVAS E8" in bp_kwargs["system_prompt"]
+        assert query_engine.generate_response.call_args.kwargs["context_window"] == 32768
+
+        row = json.loads(out.read_text().strip())
+        assert row["prompt_strategy"] == "e8"
+        assert row["query_type"] == "procedural"
+        assert row["n_used_chunks"] == 1
+        assert row["n_dropped_chunks"] == 1
+        assert row["prompt_tokens"] == 321
+        assert row["output_tokens"] == 640

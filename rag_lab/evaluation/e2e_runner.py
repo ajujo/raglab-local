@@ -46,12 +46,16 @@ class EvalRunner:
         top_k: int = EVAL_TOP_K,
         rerank_top_k: int = EVAL_RERANK_TOP_K,
         temperature: float = EVAL_TEMPERATURE,
+        prompt_strategy: str | None = None,
+        context_window: int | None = None,
     ):
         self.embedding_device = embedding_device or EMBEDDING_DEVICE
         self.rerank_device = rerank_device or RERANKER_DEVICE
         self.top_k = top_k
         self.rerank_top_k = rerank_top_k
         self.temperature = temperature
+        self.prompt_strategy = prompt_strategy
+        self.context_window = context_window
         self._stores_initialized = False
 
     def _init_stores(self) -> None:
@@ -102,6 +106,8 @@ class EvalRunner:
                     embedding_device=self.embedding_device,
                     reranker_device=self.rerank_device,
                     temperature=self.temperature,
+                    prompt_strategy=self.prompt_strategy,
+                    context_window=self.context_window,
                     use_cache=False,
                     verify_on_empty_retrieval=True,
                     verify_on_empty_response=True,
@@ -140,6 +146,12 @@ class EvalRunner:
                 for cr in verification.citation_results
             ]
 
+            prompt_plan = result.prompt_plan
+            n_used_chunks = len(prompt_plan.used_chunks) if prompt_plan is not None else 0
+            n_dropped_chunks = len(prompt_plan.dropped_chunks) if prompt_plan is not None else 0
+            prompt_tokens = prompt_plan.prompt_tokens if prompt_plan is not None else 0
+            output_tokens = prompt_plan.output_tokens if prompt_plan is not None else 0
+
             return EvalResult(
                 sample=sample,
                 answer=answer,
@@ -151,6 +163,12 @@ class EvalRunner:
                 trust_level=verification.score_result.confidence_level.value,
                 latency_ms=latency_ms,
                 error=None,
+                prompt_strategy=result.prompt_strategy,
+                query_type=result.query_type,
+                n_used_chunks=n_used_chunks,
+                n_dropped_chunks=n_dropped_chunks,
+                prompt_tokens=prompt_tokens,
+                output_tokens=output_tokens,
             )
 
         except Exception as exc:
@@ -166,6 +184,7 @@ class EvalRunner:
                 trust_level="LOW",
                 latency_ms=latency_ms,
                 error=str(exc),
+                prompt_strategy=self.prompt_strategy,
             )
 
 
@@ -177,6 +196,8 @@ def run_eval(
     top_k: int = EVAL_TOP_K,
     rerank_top_k: int = EVAL_RERANK_TOP_K,
     temperature: float = EVAL_TEMPERATURE,
+    prompt_strategy: str | None = None,
+    context_window: int | None = None,
 ) -> Path:
     """Run the full E2E evaluation and write results to a JSONL file.
 
@@ -191,6 +212,8 @@ def run_eval(
         top_k: Retrieval pool size before reranking.
         rerank_top_k: Top-K chunks passed to LLM.
         temperature: LLM temperature (default 0.0 for determinism).
+        prompt_strategy: Optional prompt strategy override (baseline, e8, e9, e8+e9).
+        context_window: Optional LLM context window override in tokens.
 
     Returns:
         The output_path that was written.
@@ -204,6 +227,8 @@ def run_eval(
         top_k=top_k,
         rerank_top_k=rerank_top_k,
         temperature=temperature,
+        prompt_strategy=prompt_strategy,
+        context_window=context_window,
     )
 
     logger.info("EvalRunner: starting %d queries → %s", len(samples), output_path)

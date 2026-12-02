@@ -33,7 +33,8 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 > - **Ronda 3 (tras merge de `B-44` — requiere LLM real + env `ragas`, cribado 24q + consolidación 62q):** `B-45` (`Antigravity (/poteto-mode + Gemini 4 Neon High)`)
 
 - [ ] **B-44 — Conectar `PromptStrategy`/`--context-window` en `query_engine.py`, telemetría en `evaluation/` y flags en `cli_eval.py` (`G-06`, 3/4)**
-  - **Estado:** `TODO`
+  - **Estado:** `READY_FOR_MERGE`
+  - **Rama:** `feat/B-44`
   - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
   - **Dependencias:** `B-42`, `B-43`
   - **ALLOWED_DIR:** `rag_lab/query_engine.py,rag_lab/evaluation,rag_lab/cli_eval.py,FEATURE_MAP.md` *(más `tests/` permitido por defecto)*
@@ -47,6 +48,13 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
   - **Criterios de aceptación:**
     - Tests offline en `tests/test_query_engine/`, `tests/test_evaluation/test_e2e_runner.py` y `tests/test_evaluation/test_cli_eval.py` validando propagación de `prompt_strategy` y `context_window`, esquema JSONL aditivo backward-compatible, resumen en `eval run`/`eval show` y paridad del comportamiento por defecto.
     - `ALLOWED_DIR="rag_lab/query_engine.py,rag_lab/evaluation,rag_lab/cli_eval.py,FEATURE_MAP.md" ./scripts/check-all.sh` termina con `exit code 0`.
+  - **Evidencia (`feat/B-44`):**
+    | Comando | Resultado | Código |
+    | --- | --- | --- |
+    | `pytest tests/test_query_engine/ tests/test_evaluation/ -v` | `159 passed in 1.64s` | `0` |
+    | `mypy rag_lab/query_engine.py rag_lab/evaluation/types.py rag_lab/evaluation/e2e_runner.py rag_lab/cli_eval.py` | `Success: no issues found in 4 source files` | `0` |
+    | `ruff check ...` | `All checks passed!` | `0` |
+    | `ALLOWED_DIR="rag_lab/query_engine.py,rag_lab/evaluation,rag_lab/cli_eval.py,FEATURE_MAP.md" ./scripts/check-all.sh` | `compileall`, `ruff`, `mypy rag_lab` (84 files), `1436 passed, 1 skipped` | `0` |
 
 - [ ] **B-45 — Campaña experimental controlada `G-06` (cribado 24q + consolidación 62q + 3 negativas) y cierre (`G-06`, 4/4)**
   - **Estado:** `TODO`

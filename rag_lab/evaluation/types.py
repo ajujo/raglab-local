@@ -51,6 +51,12 @@ class EvalResult:
     # answer_relevancy by citation metadata text. Falls back to `answer`
     # when empty (e.g. error rows, or JSONL produced before this field existed).
     answer_for_eval: str = ""
+    prompt_strategy: str | None = None
+    query_type: str | None = None
+    n_used_chunks: int | None = None
+    n_dropped_chunks: int | None = None
+    prompt_tokens: int | None = None
+    output_tokens: int | None = None
 
     def to_jsonl_dict(self) -> dict:
         return {
@@ -70,6 +76,12 @@ class EvalResult:
             "expected_doc_ids": self.sample.expected_doc_ids,
             "doc_relevance": self.sample.doc_relevance,
             "error": self.error,
+            "prompt_strategy": self.prompt_strategy,
+            "query_type": self.query_type,
+            "n_used_chunks": self.n_used_chunks,
+            "n_dropped_chunks": self.n_dropped_chunks,
+            "prompt_tokens": self.prompt_tokens,
+            "output_tokens": self.output_tokens,
         }
 
     def to_jsonl_line(self) -> str:

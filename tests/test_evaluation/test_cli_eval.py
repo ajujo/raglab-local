@@ -178,3 +178,77 @@ class TestCliEvalRun:
         with patch("rag_lab.config.DATA_DIR", tmp_path):
             result = runner.invoke(app, ["eval", "show", "nonexistent_run"])
         assert result.exit_code != 0
+
+    def test_eval_run_forwards_prompt_strategy_and_context_window_and_prints_avg_chunks(self, tmp_path):
+        out = tmp_path / "ab.jsonl"
+        samples = [_make_sample("q001"), _make_sample("q002")]
+        captured = {}
+
+        def write_fake(samples, output_path, **kwargs):
+            captured["kwargs"] = kwargs
+            with open(output_path, "w") as f:
+                for idx, s in enumerate(samples):
+                    res = _make_result(s)
+                    res.n_used_chunks = 6 + idx * 2
+                    f.write(res.to_jsonl_line() + "\n")
+            return output_path
+
+        with (
+            patch("rag_lab.evaluation.dataset.load_eval_samples", return_value=samples),
+            patch("rag_lab.evaluation.e2e_runner.run_eval", side_effect=write_fake),
+        ):
+            result = runner.invoke(
+                app,
+                [
+                    "eval",
+                    "run",
+                    "--prompt-strategy",
+                    "e8+e9",
+                    "--context-window",
+                    "32768",
+                    "--output",
+                    str(out),
+                ],
+            )
+
+        assert result.exit_code == 0, result.output
+        assert captured["kwargs"]["prompt_strategy"] == "e8+e9"
+        assert captured["kwargs"]["context_window"] == 32768
+        assert "Avg used chunks: 7.00" in result.output
+
+    def test_eval_run_rejects_invalid_prompt_strategy_and_context_window(self, tmp_path):
+        samples = [_make_sample("q001")]
+        with patch("rag_lab.evaluation.dataset.load_eval_samples", return_value=samples):
+            bad_strategy = runner.invoke(app, ["eval", "run", "--prompt-strategy", "bogus"])
+            bad_window = runner.invoke(app, ["eval", "run", "--context-window", "0"])
+        assert bad_strategy.exit_code != 0
+        assert bad_window.exit_code != 0
+
+    def test_eval_show_displays_avg_used_chunks_when_present_and_omits_when_absent(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("rag_lab.config.DATA_DIR", tmp_path)
+        eval_dir = tmp_path / "eval_runs"
+        eval_dir.mkdir(parents=True)
+
+        with_chunks = eval_dir / "with_chunks.jsonl"
+        with_chunks.write_text(
+            json.dumps(
+                {"query_id": "q1", "trust_score": 0.9, "trust_level": "HIGH", "latency_ms": 100, "n_used_chunks": 5}
+            )
+            + "\n"
+            + json.dumps(
+                {"query_id": "q2", "trust_score": 0.8, "trust_level": "HIGH", "latency_ms": 200, "n_used_chunks": 7}
+            )
+            + "\n"
+        )
+        legacy = eval_dir / "legacy.jsonl"
+        legacy.write_text(
+            json.dumps({"query_id": "q1", "trust_score": 0.9, "trust_level": "HIGH", "latency_ms": 100}) + "\n"
+        )
+
+        res_new = runner.invoke(app, ["eval", "show", "with_chunks.jsonl"])
+        res_legacy = runner.invoke(app, ["eval", "show", "legacy.jsonl"])
+
+        assert res_new.exit_code == 0, res_new.output
+        assert "Avg used chunks: 6.00" in res_new.output
+        assert res_legacy.exit_code == 0, res_legacy.output
+        assert "Avg used chunks" not in res_legacy.output
