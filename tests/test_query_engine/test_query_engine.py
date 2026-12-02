@@ -697,7 +697,7 @@ def test_prompt_strategy_and_context_window_propagation(tmp_path: Path) -> None:
             patch.object(qe, "rerank", return_value=[chunk]),
             patch.object(qe, "build_prompt_plan", return_value=plan) as bp,
             patch.object(qe, "generate_response", return_value="Answer [1]") as gr,
-            patch.object(qe, "verify_and_score", return_value=verification),
+            patch.object(qe, "verify_and_score", return_value=verification) as vs,
         ):
             res_e8 = run_query(
                 QueryRequest(
@@ -715,9 +715,11 @@ def test_prompt_strategy_and_context_window_propagation(tmp_path: Path) -> None:
             assert "DIRECTIVAS E8" in bp_kwargs["system_prompt"]
             assert bp_kwargs["user_prompt_template"] == cfg.USER_PROMPT_TEMPLATE
             assert gr.call_args.kwargs["context_window"] == 32768
+            assert vs.call_args.kwargs["context_window"] == 32768
 
             bp.reset_mock()
             gr.reset_mock()
+            vs.reset_mock()
             res_default = run_query(
                 QueryRequest(question="Compare A vs B", use_cache=False),
                 stores,
@@ -726,6 +728,35 @@ def test_prompt_strategy_and_context_window_propagation(tmp_path: Path) -> None:
             assert res_default.prompt_strategy == "baseline"
             bp.assert_called_once_with("Compare A vs B", [chunk])
             assert "context_window" not in gr.call_args.kwargs
+            assert "context_window" not in vs.call_args.kwargs
+
+        with (
+            patch.object(qe, "process_query", return_value=[{"text": "empty", "type": "original"}]),
+            patch.object(qe, "encode_chunks", return_value=([[0.1]], {})),
+            patch.object(qe, "hybrid_search", return_value=[]),
+            patch.object(qe, "verify_and_score", return_value=_make_verification("")) as vs_empty,
+        ):
+            run_query(
+                QueryRequest(
+                    question="empty",
+                    use_cache=False,
+                    verify_on_empty_retrieval=True,
+                    context_window=32768,
+                ),
+                stores,
+            )
+            assert vs_empty.call_args.kwargs["context_window"] == 32768
+
+            vs_empty.reset_mock()
+            run_query(
+                QueryRequest(
+                    question="empty",
+                    use_cache=False,
+                    verify_on_empty_retrieval=True,
+                ),
+                stores,
+            )
+            assert "context_window" not in vs_empty.call_args.kwargs
 
         with pytest.raises(ValueError, match="Unknown prompt strategy"):
             run_query(QueryRequest(question="What is SDMX?", use_cache=False, prompt_strategy="unknown"), stores)
