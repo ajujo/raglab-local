@@ -28,53 +28,9 @@ Tareas pequeñas y atómicas (aisladas a una única carpeta/ruta), ordenadas de 
 ### Oleada 4 — Fase 2: Calidad de respuestas e IA (G-06)
 
 > **Estrategia de paralelización (`G-06`, cero solapamiento de archivos):**
-> - **Ronda 1 (paralelo — código y tests offline, `./scripts/check-all.sh`):** `B-42` (`Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`) + `B-43` (`OpenBot (Builder: DeepSeek v4.1 Flash Max)`)
+> - ~~**Ronda 1 (paralelo — código y tests offline, `./scripts/check-all.sh`):** `B-42` (`Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`) + `B-43` (`OpenBot (Builder: DeepSeek v4.1 Flash Max)`)~~ *(completada y mergeada en `p1-f1-cache-v2`)*
 > - **Ronda 2 (tras merge de `B-42` y `B-43` — cableado y telemetría offline):** `B-44` (`Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`)
 > - **Ronda 3 (tras merge de `B-44` — requiere LLM real + env `ragas`, cribado 24q + consolidación 62q):** `B-45` (`Antigravity (/poteto-mode + Gemini 4 Neon High)`)
-
-- [ ] **B-42 — Hardening de presupuesto de contexto y acotación de `consistency_check` (`G-06`, 1/4)**
-  - **Estado:** `READY_FOR_MERGE`
-  - **Rama:** `feat/B-42`
-  - **Enrutamiento:** `Antigravity (Gemini 4 Hydrogen — sin poteto-mode)`
-  - **Dependencias:** Ninguna *(paralelo con `B-43`)*
-  - **ALLOWED_DIR:** `rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example` *(más `tests/` permitido por defecto)*
-  - **Objetivo:** Corregir la asfixia de presupuesto en generación (`2.63/8` chunks bajo `LLM_CONTEXT_WINDOW=8192`) sin relajar los invariantes P0 de `estimate_tokens()` ni romper las firmas de clave de caché en `tests/test_cli/test_query_cache_modes.py`, y acotar la segunda llamada LLM del `consistency_check`.
-  - **Alcance técnico:**
-    1. En `rag_lab/generation/prompt_builder.py`:
-       - Aplicar prefijo estricto de ranking (`break` al primer chunk que no quepa en el presupuesto) para evitar descartar chunks grandes top-1/top-2 en favor de chunks pequeños de rango bajo.
-       - Reservar `desired_output` antes de empaquetar chunks (con fallback seguro a `min_output_tokens`) para evitar inanición de `output_tokens` en respuestas con citas inline.
-       - Soportar parámetro opcional `user_prompt_template: str | None = None` en `build_prompt_plan()`.
-    2. En `rag_lab/config.py` y `.env.example`:
-       - Añadir soporte de override por variables de entorno para `LLM_MAX_TOKENS`, `LLM_THINKING_TOKEN_MULTIPLIER` y `PROMPT_STRATEGY`, preservando los defaults actuales (`2048`, `4`, `"baseline"`).
-       - Documentar en `.env.example` `LLM_CONTEXT_WINDOW` y `LLM_TOKENIZER_PATH` / `LLM_TOKENIZER_MODEL`.
-    3. En `rag_lab/verification/pipeline.py`:
-       - Pasar `force_no_thinking=True, max_tokens=256, temperature=0.0` en la llamada `llm_call` de `consistency_check` (`run_consistency_check`).
-    4. **Restricción P0 obligatoria:** No relajar `estimate_tokens(text) >= len(text.encode("utf-8"))` cuando no hay tokenizer de backend configurado (`tests/test_ingest/test_p0b_hardening.py`, `tests/test_ingest/test_p0b_round2.py`), ni romper los ejes firmados en `tests/test_cli/test_query_cache_modes.py`.
-  - **Criterios de aceptación:**
-    - Nuevos tests offline en `tests/test_generation/` y `tests/test_verification/` que cubran: prefijo estricto con chunks de tamaño heterogéneo, reserva de salida con fallback a `min_output_tokens`, `user_prompt_template` opcional, overrides de env con defaults preservados, y kwargs exactos (`force_no_thinking=True, max_tokens=256, temperature=0.0`) en `consistency_check`.
-    - `ALLOWED_DIR="rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example" ./scripts/check-all.sh` termina con `exit code 0` (incluyendo tests P0 y `tests/test_cli/test_query_cache_modes.py`).
-  - **Evidencia:**
-    | Verificación | Comando | Resultado | Exit code |
-    | :--- | :--- | :--- | :---: |
-    | Tests focalizados (`generation`, `verification`, `query_cache_modes`) | `/Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_generation/ tests/test_verification/ tests/test_cli/test_query_cache_modes.py -v` | `95 passed in 0.98s` | `0` |
-    | Tipado estático (`mypy`) | `/Users/ajujo/miniconda3/envs/rag/bin/mypy rag_lab/generation/prompt_builder.py rag_lab/config.py rag_lab/verification/pipeline.py --follow-imports=silent` | `Success: no issues found in 3 source files` | `0` |
-    | Linter y formato (`ruff`) | `/Users/ajujo/miniconda3/envs/rag/bin/ruff check ...` / `ruff format --check ...` | `All checks passed!` / `5 files already formatted` | `0` |
-    | Gate global (`check-all.sh` con `ALLOWED_DIR`) | `ALLOWED_DIR="rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example" ./scripts/check-all.sh` | `1405 passed, 1 skipped` (`compileall`, `ruff`, `mypy`, `ALLOWED_DIR` y secretos OK; `Fallos: 0`) | `0` |
-
-- [ ] **B-43 — Módulo puro `rag_lab/generation/prompt_profiles.py` (E8 + E9) y tests offline (`G-06`, 2/4)**
-  - **Estado:** `TODO`
-  - **Enrutamiento:** `OpenBot (Builder: DeepSeek v4.1 Flash Max)`
-  - **Dependencias:** Ninguna *(paralelo con `B-42`)*
-  - **ALLOWED_DIR:** `rag_lab/generation/prompt_profiles.py` *(más `tests/` permitido por defecto)*
-  - **Objetivo:** Encapsular la lógica pura de selección de prompts para E8 (clasificador de tipo de query + directivas diferenciadas) y E9 (few-shot) sin acoplarla a `config.py` ni `prompt_builder.py`.
-  - **Alcance técnico:**
-    - Definir `QueryType` (`DEFINITION`, `COMPARISON`, `PROCEDURAL`, `GENERAL`), `PromptStrategy` (`"baseline"`, `"e8"`, `"e9"`, `"e8+e9"`), `PromptSpec` (system prompt + user prompt template + metadatos de tipo/estrategia), clasificador determinista bilingüe EN/ES `classify_query(question)` (`< 1 ms`, `0` llamadas LLM) y `resolve_prompt_spec(question, strategy)`.
-    - **E8:** Directivas estructurales por `QueryType` orientadas a cobertura completa de facetas (sin recorte agresivo tipo E2/E3).
-    - **E9:** `1–2` ejemplos few-shot cortos en dominio sintético no-SDMX (cero contaminación del benchmark de 24 queries) respetando exactamente el formato de citas `[[N] Fuente: ... | Sección: ... | Líneas: ...]` y la frase exacta de abstención.
-    - **Paridad de `baseline`:** `resolve_prompt_spec(question, "baseline")` debe devolver bit a bit `config.SYSTEM_PROMPT` y `config.USER_PROMPT_TEMPLATE`.
-  - **Criterios de aceptación:**
-    - Suite offline en `tests/test_generation/test_prompt_profiles.py` validando clasificación EN/ES para los 4 tipos, paridad bit a bit de `baseline`, preservación de reglas de cita/abstención y ausencia de términos SDMX filtrados en los ejemplos few-shot.
-    - `mypy`, `ruff check`, `ruff format --check` y `ALLOWED_DIR="rag_lab/generation/prompt_profiles.py" ./scripts/check-all.sh` terminan con `exit code 0`.
 
 - [ ] **B-44 — Conectar `PromptStrategy`/`--context-window` en `query_engine.py`, telemetría en `evaluation/` y flags en `cli_eval.py` (`G-06`, 3/4)**
   - **Estado:** `TODO`
@@ -169,6 +125,8 @@ Tareas multi-carpeta o decisiones de diseño/producto que deben discutirse con `
 
 ## Completadas (Done)
 
+- [x] **B-43 — Módulo puro `rag_lab/generation/prompt_profiles.py` (E8 + E9) y tests offline (`G-06`, 2/4)** (`Estado: DONE`, `2f9a5a1`, merge `0c92afe`) — creado `rag_lab/generation/prompt_profiles.py` con `QueryType` (`DEFINITION`, `COMPARISON`, `PROCEDURAL`, `GENERAL`), `PromptStrategy` (`baseline`, `e8`, `e9`, `e8+e9`), `PromptSpec`, clasificador determinista bilingüe EN/ES `classify_query()` y `resolve_prompt_spec()` (paridad bit a bit de `baseline`, directivas estructurales E8 por tipo de query y 2 ejemplos few-shot E9 sintéticos no-SDMX respetando formato de citas y abstención), más suite offline en `tests/test_generation/test_prompt_profiles.py`; verificado tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_generation/ tests/test_verification/ -q` (`111 passed in 0.51s`, `exit code 0`).
+- [x] **B-42 — Hardening de presupuesto de contexto y acotación de `consistency_check` (`G-06`, 1/4)** (`Estado: DONE`, `1e570bb`, merge `3333639`) — aplicado prefijo estricto de ranking (`break`) y reserva de `desired_output` (con fallback a `min_output_tokens`) + `user_prompt_template` opcional en `rag_lab/generation/prompt_builder.py`, añadidos env overrides (`LLM_MAX_TOKENS`, `LLM_THINKING_TOKEN_MULTIPLIER`, `PROMPT_STRATEGY`) en `rag_lab/config.py` y documentados en `.env.example`, y acotada la llamada de `consistency_check` en `rag_lab/verification/pipeline.py` (`force_no_thinking=True, max_tokens=256, temperature=0.0`) preservando los invariantes P0 de `estimate_tokens()` y las claves de caché; verificado con `ALLOWED_DIR="rag_lab/generation/prompt_builder.py,rag_lab/config.py,rag_lab/verification/pipeline.py,.env.example" ./scripts/check-all.sh` (`1405 passed, 1 skipped`, `exit code 0`) y tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_generation/ tests/test_verification/ -q` (`111 passed in 0.51s`, `exit code 0`).
 - [x] **B-40 — Anotación auditada de 24 `expected_answer` en `data/benchmark_queries.yaml` (`G-07`, 4/5)** (`Estado: DONE`, `831b7c1`, merge `75e65b8`) — redactadas y auditadas 24 anotaciones `expected_answer` y `expected_answer_sources` directamente desde los textos fuente en `data/benchmark_queries.yaml` (todas `suite: official`, `validated: true`, `answer_relevancy_applicable: true`; 5 ES + 19 EN; 8 definiciones, 9 procedimientos/especificaciones y 7 comparativas/taxonomías; 0 en `negative`/`candidate`) sin alterar `data/cleaned/` ni campos previos, más 5 tests offline en `tests/test_evaluation/test_reference_dataset.py`; verificado con `pytest tests/test_evaluation/test_reference_dataset.py tests/test_evaluation/test_ragas_applicability.py tests/test_benchmark/test_format.py -v` (`66 passed in 1.23s`), `ruff format` + `ruff check` (`All checks passed!`), `ALLOWED_DIR="data/benchmark_queries.yaml" ./scripts/check-all.sh` (`1398 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu /Users/ajujo/miniconda3/envs/rag/bin/pytest tests/test_evaluation/test_reference_dataset.py tests/test_evaluation/test_ragas_applicability.py tests/test_benchmark/test_format.py -q` (`66 passed in 1.27s`, `exit code 0`).
 - [x] **B-39 — Conectar métricas con referencia en `scripts/ragas_eval.py` y tests offline (`G-07`, 3/5)** (`Estado: DONE`, `72aa8e1`, merge `2688ccb`) — integrado `rag_lab.evaluation.reference_eval` en `scripts/ragas_eval.py` (`answer_correctness`, `context_recall`, `context_precision`, `--metrics auto`, `--embedding-model`, `--no-hydrate-reference`, ejecución en 2 pasadas con `ground_truth`, propagación explícita de `llm`/`embeddings` a `evaluate()` y `answer_similarity`, bloque `reference_metrics` en consola y JSON preservando compatibilidad sin referencia) con 5 tests offline en `tests/test_evaluation/test_ragas_eval_script.py`; verificado con `pytest tests/test_evaluation/test_ragas_eval_script.py -v` (`5 passed in 0.69s`), `mypy` (`0` errores), `ruff check` (`All checks passed!`), `ALLOWED_DIR="scripts/ragas_eval.py" ./scripts/check-all.sh` (`1393 passed, 1 skipped`, `Fallos: 0`, `exit code 0`) y tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_ingest/test_pipeline.py tests/test_evaluation/test_e2e_runner.py -q` (`31 passed in 0.55s`, `exit code 0`).
 - [x] **B-38 — Filtro `--with-reference-only` en `dataset.py` y `cli_eval.py` (`G-07`, 2/5)** (`Estado: DONE`, `3bd9111`, merge `39de6ca`) — añadido `with_expected_answer_only: bool = False` a `load_eval_samples()` en `rag_lab/evaluation/dataset.py` y `--with-reference-only` a `eval_run()` en `rag_lab/cli_eval.py` con tests offline en `tests/test_evaluation/test_dataset.py` y `tests/test_evaluation/test_cli_eval.py`; verificado tras el merge en `p1-f1-cache-v2` con `CUDA_VISIBLE_DEVICES="" EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu pytest tests/test_evaluation/test_reference_eval.py tests/test_evaluation/test_dataset.py tests/test_evaluation/test_cli_eval.py -q` (`36 passed in 0.55s`, `exit code 0`).
