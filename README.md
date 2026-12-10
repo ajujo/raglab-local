@@ -1,18 +1,27 @@
 # RAG-Lab
 
-RAG-Lab is a local, CLI-only Retrieval-Augmented Generation system for querying technical Markdown documents. It was built to make a large SDMX standards corpus searchable via natural language, without sending data to external services. The full pipeline runs on a single machine with a locally served LLM.
+![Version v1.22.1](https://img.shields.io/badge/version-v1.22.1-blue)
+![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
+![Tests 1449 passing](https://img.shields.io/badge/tests-1449%20passing-brightgreen)
+![Local-First](https://img.shields.io/badge/architecture-Local--First-orange)
 
-## What it is NOT
+RAG-Lab is a local-first, CLI-only Retrieval-Augmented Generation system for querying any technical Markdown corpus. The engine is domain-agnostic; the current reference and benchmark corpus is SDMX technical documentation. Operational execution (`ingest`, `query`, `chat`) runs **100% locally** on a single machine with a locally served LLM (zero external data egress). External LLM calls are used only in the optional offline evaluation script (`scripts/ragas_eval.py`, supporting OpenRouter and OpenCode Go).
 
-- Not a web service or REST API
-- Not a multi-user system
-- Not a PDF, DOCX, or HTML loader — corpus must be clean Markdown
-- Not a tabular data tool (no CSV, Parquet, or datasets)
-- Not a production SaaS product
+**Highlights (`v1.22.1`):** `answer_relevancy 0.9532` (applicable) · `faithfulness 0.9348` (applicable) · `no_answer_correctness 1.000` (`3/3`) · `1449` unit tests passing (`1` skipped, `0` failures).
+
+## Scope and design decisions
+
+Deliberate local-first engineering trade-offs:
+
+- **CLI-only, no web service or REST API:** eliminates server/auth surface so the pipeline stays self-contained on one workstation.
+- **Single-user:** no multi-tenant isolation or shared session state.
+- **Clean Markdown only (no PDF, DOCX, or HTML loaders):** guarantees deterministic heading-aware chunking and intact tables instead of lossy text extraction.
+- **No tabular data tools (no CSV, Parquet, or datasets):** focused strictly on technical documentation, not analytical datasets.
+- **Not a production SaaS product:** designed for controlled local usage and reproducible benchmarking.
 
 ## Current state
 
-Version **v1.22** (all 4 roadmap waves `G-01`–`G-07` and `B-45`–`B-47` closed; **P0-C cerrado**) — data integrity verified by independent adversarial audit. Active production corpus: **581 chunks** in ChromaDB, consistent across SQLite, FTS5, and ChromaDB (`LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks in prompt).
+Version **v1.22.1** (all 4 roadmap waves `G-01`–`G-07` and `B-45`–`B-47` closed + OpenCode Go judge support; **P0-C cerrado**) — data integrity verified by independent adversarial audit. Active production corpus: **581 chunks** in ChromaDB, consistent across SQLite, FTS5, and ChromaDB (`LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks in prompt).
 
 The quick test suite (`./scripts/check-all.sh`) reported **1449 passed, 1 skipped
 (requires an LLM server), and 0 failures**.
@@ -38,7 +47,30 @@ rag-lab query "What is SDMX?"   # run a query
 
 Run `rag-lab doctor` after setup to verify all components are healthy.
 
+Example output (`rag-lab query`):
+
+```text
+A Data Structure Definition (DSD) defines the structure of an SDMX dataflow,
+specifying its dimensions, attributes, and measures [[1] Fuente: SDMX_Glossary | Sección: DSD | Líneas: 412-438].
+
+Verification: Trust: HIGH (0.91) | Citations: 1/1 VALID | Consistency: PASS
+```
+
 ## Architecture — 9 phases
+
+```mermaid
+flowchart LR
+  Q[Query] --> D[Dense ChromaDB]
+  Q --> B[BM25 FTS5]
+  Q --> S[Sparse BGE-M3]
+  D --> RRF[RRF Fusion]
+  B --> RRF
+  S --> RRF
+  RRF --> MMR[MMR Diversity]
+  MMR --> CE[Cross-Encoder Reranker]
+  CE --> LLM[Local LLM]
+  LLM --> VER[Verification: Citations + Consistency]
+```
 
 | Phase | Description |
 |-------|-------------|
@@ -63,6 +95,15 @@ Run `rag-lab doctor` after setup to verify all components are healthy.
 | R@30 | **0.977** | 0.978 |
 | MRR | **0.944** | 0.939 |
 | nDCG@10 | **0.839** | 0.837 |
+| P50 latency *(retrieval + reranking only)* | — | 334 ms |
+| P95 latency *(retrieval + reranking only)* | — | 384 ms |
+
+### E2E Latency (full generation with 8/8 chunks)
+
+| Hardware & Model | Status | Avg / P50 Latency | Notes |
+|------------------|--------|-------------------|-------|
+| Mac Studio M2 Ultra 128 GB (`Qwen3.8-27B FP16`) | Measured (`v1.22-G06`, `62q`) | **31.99 s** avg / **28.96 s** p50 | CPU embeddings/reranker + FP16 local LLM |
+| NVIDIA RTX 5090 32 GB (`Qwen3.8-27B Q6` + `CUDA`) | Estimated *(benchmark pending)* | **~4–9 s** E2E | ~4×–5× faster via GDDR7 bandwidth and Q6 quantization |
 
 ### Answer quality — RAGAS (`v1.22-G06` Control-A, `LLM_CONTEXT_WINDOW=32768`, external judge: DeepSeek v4.1 Flash)
 

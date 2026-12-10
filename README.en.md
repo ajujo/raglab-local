@@ -1,10 +1,17 @@
 # RAG-Lab — Full English Guide
 
+![Version v1.22.1](https://img.shields.io/badge/version-v1.22.1-blue)
+![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
+![Tests 1449 passing](https://img.shields.io/badge/tests-1449%20passing-brightgreen)
+![Local-First](https://img.shields.io/badge/architecture-Local--First-orange)
+
+**Highlights (`v1.22.1`):** `answer_relevancy 0.9532` (applicable) · `faithfulness 0.9348` (applicable) · `no_answer_correctness 1.000` (`3/3`) · `1449` unit tests passing (`1` skipped, `0` failures).
+
 ## 1. What is RAG-Lab
 
-RAG-Lab is a local, CLI-only Retrieval-Augmented Generation system for querying technical Markdown documents. It was built to make a large SDMX standards corpus searchable via natural language, without sending data to any external service. The entire pipeline runs on a single machine with a locally served language model.
+RAG-Lab is a local-first, CLI-only Retrieval-Augmented Generation system. Its engine is **domain-agnostic**: it queries any technical Markdown corpus using a locally served language model. Operational execution (`ingest`, `query`, `chat`) runs **100% locally** with zero external data egress; external LLM calls are used only in the optional offline evaluation script (`scripts/ragas_eval.py`, supporting OpenRouter and OpenCode Go).
 
-The current corpus consists of SDMX (Statistical Data and Metadata eXchange) technical documentation: technical notes, glossary, user guides, and training materials. The system ingests those documents, splits them into semantic chunks, embeds them with BAAI/bge-m3, indexes them in ChromaDB and SQLite, and answers queries by combining dense search, BM25, and a cross-encoder reranker before passing the context to the LLM.
+The current reference and benchmark corpus consists of SDMX (Statistical Data and Metadata eXchange) technical documentation: technical notes, glossary, user guides, and training materials. The system ingests those documents, splits them into semantic chunks, embeds them with BAAI/bge-m3, indexes them in ChromaDB and SQLite, and answers queries by combining dense search, BM25, and a cross-encoder reranker before passing the context to the LLM.
 
 ---
 
@@ -14,14 +21,15 @@ Large technical specifications — thousand-page standards, glossaries, appendic
 
 ---
 
-## 3. What it is NOT
+## 3. Scope and design decisions
 
-- Not a web service or public REST API.
-- Not a multi-user system.
-- Not a PDF, DOCX, or HTML loader — the corpus must be clean Markdown.
-- Not a tabular data tool (no CSV, Parquet, or datasets).
-- Not a production SaaS product or cloud deployment.
-- No graphical user interface — CLI only.
+Deliberate local-first engineering trade-offs:
+
+- **CLI-only, no web service or public REST API:** avoids server and auth surface so the pipeline stays self-contained on a single workstation.
+- **Single-user:** no multi-tenant isolation or shared session state.
+- **Clean Markdown only (no direct PDF, DOCX, or HTML loaders):** guarantees deterministic heading-aware chunking and intact tables instead of lossy text extraction.
+- **No tabular data tools (no CSV, Parquet, or datasets):** focused strictly on technical documentation, not analytical datasets.
+- **Not a production SaaS product or shared cloud deployment:** built for controlled local usage and reproducible benchmarking.
 
 ---
 
@@ -29,7 +37,7 @@ Large technical specifications — thousand-page standards, glossaries, appendic
 
 | Field | Value |
 |-------|-------|
-| Version | v1.22 (closed — all 4 waves `G-01`–`G-07` and `B-45`–`B-47` complete; P0-C closed) |
+| Version | v1.22.1 (`v1.22` closure: all 4 waves `G-01`–`G-07` and `B-45`–`B-47` + OpenCode Go judge support; P0-C closed) |
 | Status | Stable, controlled local use |
 | Tests (`./scripts/check-all.sh`) | 1449 passed, 1 skipped (requires an LLM server), and 0 failures |
 | Corpus | 581 active chunks in ChromaDB (`LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks) |
@@ -75,6 +83,15 @@ rag-lab ingest
 
 # Run a query
 rag-lab query "What is a Data Structure Definition in SDMX?"
+```
+
+Example output:
+
+```text
+A Data Structure Definition (DSD) defines the structure of an SDMX dataflow,
+specifying its dimensions, attributes, and measures [[1] Fuente: SDMX_Glossary | Sección: DSD | Líneas: 412-438].
+
+Verification: Trust: HIGH (0.91) | Citations: 1/1 VALID | Consistency: PASS
 ```
 
 ---
@@ -164,8 +181,18 @@ rag-lab query "What is a Data Structure Definition in SDMX?"
 
 The pipeline runs 9 sequential phases, each in its own subpackage under `rag_lab/`:
 
-```
-ingest -> chunking -> embedding -> storage -> retrieval -> reranking -> generation -> verification -> feedback
+```mermaid
+flowchart LR
+  Q[Query] --> D[Dense ChromaDB]
+  Q --> B[BM25 FTS5]
+  Q --> S[Sparse BGE-M3]
+  D --> RRF[RRF Fusion]
+  B --> RRF
+  S --> RRF
+  RRF --> MMR[MMR Diversity]
+  MMR --> CE[Cross-Encoder Reranker]
+  CE --> LLM[Local LLM]
+  LLM --> VER[Verification: Citations + Consistency]
 ```
 
 | Phase | Package | What it does |
@@ -296,6 +323,8 @@ Suite: official | 62 queries (`v1.21.1`, 3 negative queries separated) | variant
 | Recall@30 | **0.977** | 0.978 |
 | MRR | **0.944** | 0.939 |
 | nDCG@10 | **0.839** | 0.837 |
+| P50 latency *(retrieval + reranking only)* | — | 334 ms |
+| P95 latency *(retrieval + reranking only)* | — | 384 ms |
 
 ### Answer quality — RAGAS (`v1.22-G06` Control-A, `LLM_CONTEXT_WINDOW=32768`, external judge: DeepSeek v4.1 Flash)
 
@@ -315,10 +344,14 @@ Reference-based metrics (`24` annotated queries: `19` EN, `5` ES) and negative s
 | `context_precision` | **0.7116** | `n=24` (`+0.0033` vs `v1.22` `8192`) |
 | `no_answer_correctness` | **1.000** | `3/3` correct abstentions (`suite: negative`) |
 
-Full benchmark history: [docs/BENCHMARK_HISTORY.md](docs/BENCHMARK_HISTORY.md) · Current benchmark status: [docs/BENCHMARK_STATUS.md](docs/BENCHMARK_STATUS.md) · RAGAS & metrics guide: [docs/RAGAS_USAGE.md](docs/RAGAS_USAGE.md)
+### E2E Latency (full generation with 8/8 chunks)
 
-| P50 latency | 334 ms |
-| P95 latency | 384 ms |
+| Hardware & Model | Status | Avg / P50 Latency | Notes |
+|------------------|--------|-------------------|-------|
+| Mac Studio M2 Ultra 128 GB (`Qwen3.8-27B FP16`) | Measured (`v1.22-G06`, `62q`) | **31.99 s** avg / **28.96 s** p50 | CPU embeddings/reranker + FP16 local LLM |
+| NVIDIA RTX 5090 32 GB (`Qwen3.8-27B Q6` + `CUDA`) | Estimated *(benchmark pending)* | **~4–9 s** E2E | ~4×–5× faster via GDDR7 bandwidth and Q6 quantization |
+
+Full benchmark history: [docs/BENCHMARK_HISTORY.md](docs/BENCHMARK_HISTORY.md) · Current benchmark status: [docs/BENCHMARK_STATUS.md](docs/BENCHMARK_STATUS.md) · RAGAS & metrics guide: [docs/RAGAS_USAGE.md](docs/RAGAS_USAGE.md)
 
 The `full` variant includes the cross-encoder reranker (the most impactful step for final ordering) but does not include MMR pre-reranker. It is the correct proxy for regression guards because it is fully reproducible and deterministic.
 
