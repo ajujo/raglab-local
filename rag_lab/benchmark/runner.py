@@ -70,19 +70,25 @@ class BenchmarkRunner:
         if self._stores_initialized:
             return
         self.vector_store = VectorStore()
-        self.vector_store.initialize()
         self.doc_store = DocStore()
-        self.doc_store.initialize()
         self.fts_store = FTSStore()
-        self.fts_store.initialize()
+        try:
+            self.vector_store.initialize()
+            self.doc_store.initialize()
+            self.fts_store.initialize()
+        except Exception:
+            self._close_stores()
+            raise
         self._stores_initialized = True
         logger.info("Benchmark stores initialized")
 
     def _close_stores(self) -> None:
-        if hasattr(self, "doc_store"):
-            self.doc_store.close()
-        if hasattr(self, "fts_store"):
-            self.fts_store.close()
+        for attr in ("vector_store", "doc_store", "fts_store"):
+            store = getattr(self, attr, None)
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
+        self._stores_initialized = False
 
     # ------------------------------------------------------------------
     # Query encoding
@@ -156,188 +162,189 @@ class BenchmarkRunner:
             raise ValueError(f"Unknown variants: {unknown}. Valid: {ALL_VARIANT_NAMES}")
 
         self._init_stores()
-
-        if warmup:
-            self.warmup(variants)
-
-        # Cache setup
         _query_cache = None
-        _corpus_fp = None
-        _make_cache_key = None
-        if use_cache:
-            from rag_lab.cache.query_cache import (
-                QueryCache,
-                make_cache_key,
-                get_corpus_fingerprint,
-            )
+        try:
+            if warmup:
+                self.warmup(variants)
 
-            try:
-                conn = self.doc_store._conn
-                if conn is None:
-                    raise RuntimeError("DocStore connection is not initialized")
-                _corpus_fp = get_corpus_fingerprint(conn)
-            except Exception as exc:
-                # Do not compare variants through a cache built on unknown state.
-                logger.warning(
-                    "Benchmark query cache bypassed: corpus fingerprint unavailable (%s)",
-                    exc,
+            # Cache setup
+            _corpus_fp = None
+            _make_cache_key = None
+            if use_cache:
+                from rag_lab.cache.query_cache import (
+                    QueryCache,
+                    make_cache_key,
+                    get_corpus_fingerprint,
                 )
-                _corpus_fp = None
-            else:
-                _query_cache = QueryCache(db_path=config.get_query_cache_path())
-                _query_cache.initialize()
-                _make_cache_key = make_cache_key
 
-        result = {
-            "config": {
-                "top_k": self.top_k,
-                "rrf_k": self.rrf_k,
-                "doc_cap": self.doc_cap,
-                "mmr_lambda": self.mmr_lambda,
-                "embedding_device": self.embedding_device,
-                "rerank_device": self.rerank_device,
-                "n_queries": len(queries),
-                "variants": variants,
-                "use_cache": use_cache,
-            },
-            "results": {},
-        }
-
-        for variant in variants:
-            logger.info(f"Running variant: {variant} on {len(queries)} queries")
-            per_query = []
-            latencies = []
-
-            for qitem in queries:
-                qid = qitem.get("id", "?")
-                qtext = qitem.get("text", qitem.get("query", ""))
-
-                # Encode (excluded from retrieval latency; always needed for cache key)
-                q_dense, q_sparse = self._encode(qtext)
-
-                # Cache probe — the key signs the variant's effective request,
-                # not just the query text and generic top_k/rrf_k.
-                cache_hit = False
-                chunks, stats = [], {}
-                ck: Optional[str] = None
-                if _query_cache is not None and _corpus_fp is not None and _make_cache_key is not None:
-                    ck = _make_cache_key(
-                        qtext,
-                        namespace="benchmark",
-                        variant=variant,
-                        filters=None,
-                        top_k=self.top_k,
-                        rrf_k=self.rrf_k,
-                        doc_cap=self.doc_cap,
-                        mmr_lambda=self.mmr_lambda,
-                        fast=variant not in ("full", "full_hyde"),
-                        reranking=variant in ("full", "full_hyde"),
-                        hyde_enabled=variant == "full_hyde",
-                        rewrite=False,
-                        query_variant_stopword=False,
-                        query_variant_last_terms=False,
-                        embedding_device=self.embedding_device,
-                        reranker_device=self.rerank_device,
-                        corpus_fingerprint=_corpus_fp,
+                try:
+                    conn = self.doc_store._conn
+                    if conn is None:
+                        raise RuntimeError("DocStore connection is not initialized")
+                    _corpus_fp = get_corpus_fingerprint(conn)
+                except Exception as exc:
+                    # Do not compare variants through a cache built on unknown state.
+                    logger.warning(
+                        "Benchmark query cache bypassed: corpus fingerprint unavailable (%s)",
+                        exc,
                     )
-                    cached = _query_cache.get(ck, _corpus_fp)
-                    if cached is not None:
-                        chunks = cached
-                        stats = {
-                            "latency_ms": 0.0,
-                            "cache_hit": True,
-                            "candidate_pool_size": 0,
-                            "n_dense": 0,
-                            "n_bm25": 0,
-                            "n_sparse": 0,
-                        }
-                        cache_hit = True
+                    _corpus_fp = None
+                else:
+                    _query_cache = QueryCache(db_path=config.get_query_cache_path())
+                    _query_cache.initialize()
+                    _make_cache_key = make_cache_key
 
-                if not cache_hit:
-                    # Run variant
-                    try:
-                        chunks, stats = run_variant(
-                            variant,
-                            qtext,
-                            q_dense,
-                            q_sparse,
-                            self.vector_store,
-                            self.doc_store,
-                            self.fts_store,
-                            top_k=self.top_k,
-                            rrf_k=self.rrf_k,
-                            rerank_device=self.rerank_device,
-                            doc_cap=self.doc_cap,
-                            mmr_lambda=self.mmr_lambda,
-                            embedding_device=self.embedding_device,
-                        )
-                    except Exception as exc:
-                        logger.error(f"Variant {variant} failed on query {qid}: {exc}")
-                        chunks, stats = (
-                            [],
-                            {"latency_ms": 0, "candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0},
-                        )
-                    # Store in cache under the same effective-request key.
-                    if _query_cache is not None and _corpus_fp is not None and ck is not None and chunks:
-                        _query_cache.set(ck, _corpus_fp, chunks, query_norm=qtext.lower())
-
-                lat = stats.get("latency_ms", 0.0)
-                latencies.append(lat)
-
-                # Per-query metrics (include v1.8 fields when present)
-                pq = {
-                    "query_id": qid,
-                    "query": qtext,
-                    "category": qitem.get("category", "uncategorized"),
-                    "language": qitem.get("language", "en"),
-                    "suite": qitem.get("suite", "official"),
-                    "n_results": len(chunks),
-                    "latency_ms": round(lat, 2),
-                    "cache_hit": stats.get("cache_hit", False),
-                    "candidate_pool_size": stats.get("candidate_pool_size", 0),
-                    "n_dense": stats.get("n_dense", 0),
-                    "n_bm25": stats.get("n_bm25", 0),
-                    "n_sparse": stats.get("n_sparse", 0),
-                    "recall@5": recall_at_k(chunks, qitem, 5),
-                    "recall@10": recall_at_k(chunks, qitem, 10),
-                    "recall@30": recall_at_k(chunks, qitem, 30),
-                    "mrr": mrr(chunks, qitem),
-                    "ndcg@10": ndcg_at_k(chunks, qitem, 10),
-                    **signal_stats(chunks),
-                    **diversity_stats(chunks),
-                    "top5_doc_ids": [c.get("doc_id", "") for c in chunks[:5]],
-                }
-                per_query.append(pq)
-
-            # Aggregate overall
-            agg = aggregate_metrics(per_query)
-            agg.update(latency_percentiles(latencies))
-
-            # Per-category aggregate (v1.8+)
-            by_category: dict = {}
-            for pq in per_query:
-                cat = pq.get("category", "uncategorized")
-                by_category.setdefault(cat, []).append(pq)
-            per_category = {}
-            for cat, cat_queries in sorted(by_category.items()):
-                cat_lats = [q["latency_ms"] for q in cat_queries]
-                cat_agg = aggregate_metrics(cat_queries)
-                cat_agg.update(latency_percentiles(cat_lats))
-                per_category[cat] = {
-                    "n_queries": len(cat_queries),
-                    "aggregate": cat_agg,
-                }
-
-            result["results"][variant] = {
-                "aggregate": agg,
-                "per_category": per_category,
-                "per_query": per_query,
+            result = {
+                "config": {
+                    "top_k": self.top_k,
+                    "rrf_k": self.rrf_k,
+                    "doc_cap": self.doc_cap,
+                    "mmr_lambda": self.mmr_lambda,
+                    "embedding_device": self.embedding_device,
+                    "rerank_device": self.rerank_device,
+                    "n_queries": len(queries),
+                    "variants": variants,
+                    "use_cache": use_cache,
+                },
+                "results": {},
             }
 
-        self._close_stores()
-        if _query_cache is not None:
-            _query_cache.close()
-        return result
+            for variant in variants:
+                logger.info(f"Running variant: {variant} on {len(queries)} queries")
+                per_query = []
+                latencies = []
+
+                for qitem in queries:
+                    qid = qitem.get("id", "?")
+                    qtext = qitem.get("text", qitem.get("query", ""))
+
+                    # Encode (excluded from retrieval latency; always needed for cache key)
+                    q_dense, q_sparse = self._encode(qtext)
+
+                    # Cache probe — the key signs the variant's effective request,
+                    # not just the query text and generic top_k/rrf_k.
+                    cache_hit = False
+                    chunks, stats = [], {}
+                    ck: Optional[str] = None
+                    if _query_cache is not None and _corpus_fp is not None and _make_cache_key is not None:
+                        ck = _make_cache_key(
+                            qtext,
+                            namespace="benchmark",
+                            variant=variant,
+                            filters=None,
+                            top_k=self.top_k,
+                            rrf_k=self.rrf_k,
+                            doc_cap=self.doc_cap,
+                            mmr_lambda=self.mmr_lambda,
+                            fast=variant not in ("full", "full_hyde"),
+                            reranking=variant in ("full", "full_hyde"),
+                            hyde_enabled=variant == "full_hyde",
+                            rewrite=False,
+                            query_variant_stopword=False,
+                            query_variant_last_terms=False,
+                            embedding_device=self.embedding_device,
+                            reranker_device=self.rerank_device,
+                            corpus_fingerprint=_corpus_fp,
+                        )
+                        cached = _query_cache.get(ck, _corpus_fp)
+                        if cached is not None:
+                            chunks = cached
+                            stats = {
+                                "latency_ms": 0.0,
+                                "cache_hit": True,
+                                "candidate_pool_size": 0,
+                                "n_dense": 0,
+                                "n_bm25": 0,
+                                "n_sparse": 0,
+                            }
+                            cache_hit = True
+
+                    if not cache_hit:
+                        # Run variant
+                        try:
+                            chunks, stats = run_variant(
+                                variant,
+                                qtext,
+                                q_dense,
+                                q_sparse,
+                                self.vector_store,
+                                self.doc_store,
+                                self.fts_store,
+                                top_k=self.top_k,
+                                rrf_k=self.rrf_k,
+                                rerank_device=self.rerank_device,
+                                doc_cap=self.doc_cap,
+                                mmr_lambda=self.mmr_lambda,
+                                embedding_device=self.embedding_device,
+                            )
+                        except Exception as exc:
+                            logger.error(f"Variant {variant} failed on query {qid}: {exc}")
+                            chunks, stats = (
+                                [],
+                                {"latency_ms": 0, "candidate_pool_size": 0, "n_dense": 0, "n_bm25": 0, "n_sparse": 0},
+                            )
+                        # Store in cache under the same effective-request key.
+                        if _query_cache is not None and _corpus_fp is not None and ck is not None and chunks:
+                            _query_cache.set(ck, _corpus_fp, chunks, query_norm=qtext.lower())
+
+                    lat = stats.get("latency_ms", 0.0)
+                    latencies.append(lat)
+
+                    # Per-query metrics (include v1.8 fields when present)
+                    pq = {
+                        "query_id": qid,
+                        "query": qtext,
+                        "category": qitem.get("category", "uncategorized"),
+                        "language": qitem.get("language", "en"),
+                        "suite": qitem.get("suite", "official"),
+                        "n_results": len(chunks),
+                        "latency_ms": round(lat, 2),
+                        "cache_hit": stats.get("cache_hit", False),
+                        "candidate_pool_size": stats.get("candidate_pool_size", 0),
+                        "n_dense": stats.get("n_dense", 0),
+                        "n_bm25": stats.get("n_bm25", 0),
+                        "n_sparse": stats.get("n_sparse", 0),
+                        "recall@5": recall_at_k(chunks, qitem, 5),
+                        "recall@10": recall_at_k(chunks, qitem, 10),
+                        "recall@30": recall_at_k(chunks, qitem, 30),
+                        "mrr": mrr(chunks, qitem),
+                        "ndcg@10": ndcg_at_k(chunks, qitem, 10),
+                        **signal_stats(chunks),
+                        **diversity_stats(chunks),
+                        "top5_doc_ids": [c.get("doc_id", "") for c in chunks[:5]],
+                    }
+                    per_query.append(pq)
+
+                # Aggregate overall
+                agg = aggregate_metrics(per_query)
+                agg.update(latency_percentiles(latencies))
+
+                # Per-category aggregate (v1.8+)
+                by_category: dict = {}
+                for pq in per_query:
+                    cat = pq.get("category", "uncategorized")
+                    by_category.setdefault(cat, []).append(pq)
+                per_category = {}
+                for cat, cat_queries in sorted(by_category.items()):
+                    cat_lats = [q["latency_ms"] for q in cat_queries]
+                    cat_agg = aggregate_metrics(cat_queries)
+                    cat_agg.update(latency_percentiles(cat_lats))
+                    per_category[cat] = {
+                        "n_queries": len(cat_queries),
+                        "aggregate": cat_agg,
+                    }
+
+                result["results"][variant] = {
+                    "aggregate": agg,
+                    "per_category": per_category,
+                    "per_query": per_query,
+                }
+
+            return result
+        finally:
+            self._close_stores()
+            if _query_cache is not None:
+                _query_cache.close()
 
     # ------------------------------------------------------------------
     # Utilities

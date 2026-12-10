@@ -59,9 +59,24 @@ class ChatSession:
         self.vector_store = VectorStore()
         self.fts_store = FTSStore()
         self.doc_store = DocStore()
-        self.vector_store.initialize()
-        self.fts_store.initialize()
-        self.doc_store.initialize()
+        try:
+            self.vector_store.initialize()
+            self.fts_store.initialize()
+            self.doc_store.initialize()
+        except Exception:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        """Cerrar los almacenes asociados a la sesión."""
+        for store in (
+            getattr(self, "vector_store", None),
+            getattr(self, "fts_store", None),
+            getattr(self, "doc_store", None),
+        ):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
     def _get_doc_ids(self) -> Optional[List[str]]:
         """Obtener IDs de documentos activos."""
@@ -372,4 +387,9 @@ def run_chat(
     if cpu_reranker:
         session.reranker_device = "cpu"
 
-    session.chat_loop()
+    try:
+        session.chat_loop()
+    finally:
+        close_fn = getattr(session, "close", None)
+        if callable(close_fn):
+            close_fn()

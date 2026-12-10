@@ -244,6 +244,9 @@ def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
     query_text = query_def["text"]
     t0 = time.monotonic()
 
+    vs = None
+    fts = None
+    ds = None
     try:
         # Stores (shared initialization is cheap — each call opens its own conn)
         vs = VectorStore()
@@ -347,6 +350,11 @@ def run_single(query_def: dict, dry_run: bool, top_k: int = 5) -> AuditEntry:
             verdict_reason=f"Pipeline error: {error_msg}",
             error=error_msg,
         )
+    finally:
+        for store in (vs, fts, ds):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
 
 # ---------------------------------------------------------------------------

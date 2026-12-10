@@ -86,6 +86,7 @@ def stores(tmp_path, monkeypatch):
         lambda rows, **kw: (np.ones((len(rows), 1024), dtype=np.float32), {c["chunk_id"]: {} for c in rows}),
     )
     yield d, vs, tmp_path, data
+    vs.close()
     d.close()
 
 

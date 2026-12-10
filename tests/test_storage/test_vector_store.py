@@ -6,6 +6,10 @@ Tests:
 - count and delete_all
 """
 
+import os
+import sys
+from types import SimpleNamespace
+
 import pytest
 import tempfile
 from pathlib import Path
@@ -24,10 +28,12 @@ class TestVectorStore:
     @pytest.fixture
     def store(self, temp_dir):
         """Create a VectorStore instance."""
-        return VectorStore(
+        s = VectorStore(
             collection_name="test_collection",
             storage_path=temp_dir / "chroma_db",
         )
+        yield s
+        s.close()
 
     def test_initialization(self, store):
         store.initialize()
@@ -159,6 +165,133 @@ class TestVectorStore:
             "documents": [],
             "metadatas": [],
         }
+
+    def test_close_is_idempotent_and_clears_state(self, store):
+        store.initialize()
+        assert store._client is not None
+        assert store._collection is not None
+
+        store.close()
+        assert store._client is None
+        assert store._collection is None
+
+        # Second close must be a safe no-op
+        store.close()
+        assert store._client is None
+        assert store._collection is None
+
+    def test_initialize_closes_client_on_error(self, tmp_path, monkeypatch):
+        closed = []
+
+        class FailingClient:
+            def list_collections(self):
+                raise RuntimeError("list_collections failed")
+
+            def close(self):
+                closed.append(True)
+
+        monkeypatch.setitem(
+            sys.modules,
+            "chromadb",
+            SimpleNamespace(PersistentClient=lambda path: FailingClient()),
+        )
+
+        store = VectorStore(collection_name="test_err", storage_path=tmp_path / "chroma_err")
+        with pytest.raises(RuntimeError, match="list_collections failed"):
+            store.initialize()
+
+        assert closed == [True]
+        assert store._client is None
+        assert store._collection is None
+
+    def test_initialize_closes_client_on_keyboard_interrupt(self, tmp_path, monkeypatch):
+        closed = []
+
+        class InterruptingClient:
+            def list_collections(self):
+                raise KeyboardInterrupt("user interrupt")
+
+            def close(self):
+                closed.append(True)
+
+        monkeypatch.setitem(
+            sys.modules,
+            "chromadb",
+            SimpleNamespace(PersistentClient=lambda path: InterruptingClient()),
+        )
+
+        store = VectorStore(collection_name="test_kb_int", storage_path=tmp_path / "chroma_kb")
+        with pytest.raises(KeyboardInterrupt, match="user interrupt"):
+            store.initialize()
+
+        assert closed == [True]
+        assert store._client is None
+        assert store._collection is None
+
+    def test_reinitialize_closes_previous_client(self, tmp_path, monkeypatch):
+        clients = []
+
+        class FakeClient:
+            def __init__(self, path: str):
+                self.path = path
+                self.close_calls = 0
+                clients.append(self)
+
+            def list_collections(self):
+                return []
+
+            def create_collection(self, name: str, metadata=None):
+                return SimpleNamespace(count=lambda: 0)
+
+            def close(self):
+                self.close_calls += 1
+
+        monkeypatch.setitem(
+            sys.modules,
+            "chromadb",
+            SimpleNamespace(PersistentClient=FakeClient),
+        )
+
+        store = VectorStore(collection_name="test_reinit", storage_path=tmp_path / "chroma_reinit")
+        store.initialize()
+        store.initialize()
+        assert len(clients) == 2
+        assert clients[0].close_calls == 1
+        assert clients[1].close_calls == 0
+
+        store.close()
+        assert clients[1].close_calls == 1
+
+    def test_context_manager_closes_store(self, store):
+        with store as s:
+            s.initialize()
+            assert s._client is not None
+            assert s._collection is not None
+
+        assert store._client is None
+        assert store._collection is None
+
+    def test_repeated_initialize_and_close_does_not_leak_fds(self, tmp_path):
+        fd_dir = Path("/proc/self/fd")
+        if not fd_dir.exists():
+            pytest.skip("/proc/self/fd unavailable on this platform")
+
+        # Warm up one store so one-time library/SQLite/Chroma globals are already open
+        warm = VectorStore(collection_name="warm", storage_path=tmp_path / "warm")
+        warm.initialize()
+        warm.count()
+        warm.close()
+
+        baseline_fds = len(os.listdir(fd_dir))
+
+        for i in range(30):
+            vs = VectorStore(collection_name=f"col_{i}", storage_path=tmp_path / f"db_{i}")
+            vs.initialize()
+            assert vs.count() == 0
+            vs.close()
+
+        after_fds = len(os.listdir(fd_dir))
+        assert after_fds - baseline_fds <= 5, f"Leaked file descriptors: {baseline_fds} -> {after_fds}"
 
 
 if __name__ == "__main__":

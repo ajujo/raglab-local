@@ -59,6 +59,7 @@ def env(tmp_path, monkeypatch):
     b.parent.mkdir()
     b.write_text(body("ALIEN"))
     yield SimpleNamespace(d=d, vs=vs, data=data, t=tmp_path, a=a, b=b)
+    vs.close()
     d.close()
 
 

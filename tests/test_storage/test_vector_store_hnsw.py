@@ -187,43 +187,43 @@ class TestHnswMismatchDetection:
 class TestVectorStoreHnswLifecycle:
     def test_new_collection_gets_hnsw_metadata(self, tmp_path):
         """A freshly created collection must have the configured HNSW metadata."""
-        store = _make_store(tmp_path)
-        store.initialize()
-        assert store._collection is not None
-        meta = store._collection.metadata or {}
-        assert meta.get(_HNSW_META_SPACE) == VECTOR_HNSW_SPACE
-        assert meta.get(_HNSW_META_M) == VECTOR_HNSW_M
-        assert meta.get(_HNSW_META_CONSTRUCTION_EF) == VECTOR_HNSW_CONSTRUCTION_EF
+        with _make_store(tmp_path) as store:
+            store.initialize()
+            assert store._collection is not None
+            meta = store._collection.metadata or {}
+            assert meta.get(_HNSW_META_SPACE) == VECTOR_HNSW_SPACE
+            assert meta.get(_HNSW_META_M) == VECTOR_HNSW_M
+            assert meta.get(_HNSW_META_CONSTRUCTION_EF) == VECTOR_HNSW_CONSTRUCTION_EF
 
     def test_existing_collection_not_destroyed_on_mismatch(self, tmp_path):
         """When an existing collection has different HNSW params, it is NOT destroyed."""
         import chromadb
 
         # Create a collection with non-default M
-        client = chromadb.PersistentClient(path=str(tmp_path))
-        client.create_collection(
-            name="test_hnsw",
-            metadata={
-                _HNSW_META_SPACE: "cosine",
-                _HNSW_META_M: 8,  # differs from default 16
-                _HNSW_META_CONSTRUCTION_EF: 64,
-            },
-        )
-        # Add some vectors so we can verify count is preserved
-        col = client.get_collection("test_hnsw")
-        col.add(
-            ids=["v1", "v2"],
-            embeddings=np.random.rand(2, 1024).tolist(),
-            documents=["doc1", "doc2"],
-        )
-        assert col.count() == 2
+        with chromadb.PersistentClient(path=str(tmp_path)) as client:
+            client.create_collection(
+                name="test_hnsw",
+                metadata={
+                    _HNSW_META_SPACE: "cosine",
+                    _HNSW_META_M: 8,  # differs from default 16
+                    _HNSW_META_CONSTRUCTION_EF: 64,
+                },
+            )
+            # Add some vectors so we can verify count is preserved
+            col = client.get_collection("test_hnsw")
+            col.add(
+                ids=["v1", "v2"],
+                embeddings=np.random.rand(2, 1024).tolist(),
+                documents=["doc1", "doc2"],
+            )
+            assert col.count() == 2
 
         # Now initialize with default config (M=16, different from existing M=8)
-        store = _make_store(tmp_path)
-        store.initialize()
+        with _make_store(tmp_path) as store:
+            store.initialize()
 
-        # Collection still has 2 vectors — NOT destroyed
-        assert store.count() == 2
+            # Collection still has 2 vectors — NOT destroyed
+            assert store.count() == 2
 
     def test_existing_collection_metadata_preserved_on_init(self, tmp_path):
         """Initializing on existing collection with mismatched config must not alter its metadata."""
@@ -234,30 +234,31 @@ class TestVectorStoreHnswLifecycle:
             _HNSW_META_M: 8,
             _HNSW_META_CONSTRUCTION_EF: 64,
         }
-        client = chromadb.PersistentClient(path=str(tmp_path))
-        client.create_collection(name="test_hnsw", metadata=original_meta)
+        with chromadb.PersistentClient(path=str(tmp_path)) as client:
+            client.create_collection(name="test_hnsw", metadata=original_meta)
 
-        store = _make_store(tmp_path)
-        store.initialize()
+        with _make_store(tmp_path) as store:
+            store.initialize()
 
         # Reopen and check metadata unchanged
-        col = chromadb.PersistentClient(path=str(tmp_path)).get_collection("test_hnsw")
-        # M should still be 8, not overwritten to 16
-        assert col.metadata.get(_HNSW_META_M) == 8
+        with chromadb.PersistentClient(path=str(tmp_path)) as client:
+            col = client.get_collection("test_hnsw")
+            # M should still be 8, not overwritten to 16
+            assert col.metadata.get(_HNSW_META_M) == 8
 
     def test_reconcile_unaffected_by_hnsw_config(self, tmp_path):
         """HNSW config changes must not break the reconcile logic."""
         # Reconcile counts vectors; HNSW params are transparent to count()
-        store = _make_store(tmp_path)
-        store.initialize()
-        assert store.count() == 0
-        # Add and count
-        store.add(
-            ids=["x"],
-            embeddings=np.zeros((1, 1024), dtype=np.float32),
-            documents=["doc"],
-        )
-        assert store.count() == 1
+        with _make_store(tmp_path) as store:
+            store.initialize()
+            assert store.count() == 0
+            # Add and count
+            store.add(
+                ids=["x"],
+                embeddings=np.zeros((1, 1024), dtype=np.float32),
+                documents=["doc"],
+            )
+            assert store.count() == 1
 
     def test_no_warning_for_stale_metadata_annotation(self, tmp_path, caplog):
         """Stale metadata from a past modify() call must not produce a false mismatch warning.
@@ -270,22 +271,22 @@ class TestVectorStoreHnswLifecycle:
         import chromadb
         import logging
 
-        client = chromadb.PersistentClient(path=str(tmp_path))
-        col = client.create_collection(
-            name="test_hnsw",
-            metadata={
-                _HNSW_META_SPACE: VECTOR_HNSW_SPACE,
-                _HNSW_META_M: VECTOR_HNSW_M,
-                _HNSW_META_CONSTRUCTION_EF: VECTOR_HNSW_CONSTRUCTION_EF,
-                _HNSW_META_SEARCH_EF: VECTOR_HNSW_SEARCH_EF,
-            },
-        )
-        # Simulate the stale annotation that was on the production collection
-        col.modify(metadata={_HNSW_META_SEARCH_EF: VECTOR_HNSW_SEARCH_EF + 400})
+        with chromadb.PersistentClient(path=str(tmp_path)) as client:
+            col = client.create_collection(
+                name="test_hnsw",
+                metadata={
+                    _HNSW_META_SPACE: VECTOR_HNSW_SPACE,
+                    _HNSW_META_M: VECTOR_HNSW_M,
+                    _HNSW_META_CONSTRUCTION_EF: VECTOR_HNSW_CONSTRUCTION_EF,
+                    _HNSW_META_SEARCH_EF: VECTOR_HNSW_SEARCH_EF,
+                },
+            )
+            # Simulate the stale annotation that was on the production collection
+            col.modify(metadata={_HNSW_META_SEARCH_EF: VECTOR_HNSW_SEARCH_EF + 400})
 
-        store = _make_store(tmp_path)
-        with caplog.at_level(logging.WARNING, logger="rag_lab"):
-            store.initialize()
+        with _make_store(tmp_path) as store:
+            with caplog.at_level(logging.WARNING, logger="rag_lab"):
+                store.initialize()
         assert "mismatch" not in caplog.text.lower()
 
 

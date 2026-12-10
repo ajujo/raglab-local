@@ -711,60 +711,66 @@ def resume_or_retry_legacy_runs(
         _emit(on_event, IngestEvent(kind="legacy_nothing_to_do"))
         return {"targets": 0, "reingested": 0, "skipped_missing": 0, "chunks": 0}
 
-    resolved_vs = vector_store
-    if resolved_vs is None:
-        resolved_vs = VectorStore()
-        try:
-            resolved_vs.initialize()
-        except Exception as exc:
-            logger.warning("Legacy vector store initialization failed: %s", exc)
-
+    owns_vs = vector_store is None
+    resolved_vs = VectorStore() if vector_store is None else vector_store
     reingested = 0
     skipped_missing = 0
     total_chunks = 0
 
-    for run in targets:
-        versioning.admin_rollback(run["run_id"], conn, resolved_vs)
+    try:
+        if owns_vs:
+            try:
+                resolved_vs.initialize()
+            except Exception as exc:
+                logger.warning("Legacy vector store initialization failed: %s", exc)
 
-        source_path = Path(run["source_path"]) if run["source_path"] else None
-        if not source_path or not source_path.exists():
+        for run in targets:
+            versioning.admin_rollback(run["run_id"], conn, resolved_vs)
+
+            source_path = Path(run["source_path"]) if run["source_path"] else None
+            if not source_path or not source_path.exists():
+                _emit(
+                    on_event,
+                    IngestEvent(
+                        kind="legacy_source_missing",
+                        doc_id=run.get("doc_id"),
+                        run_id=run["run_id"],
+                        details={"source_path": run.get("source_path")},
+                    ),
+                )
+                skipped_missing += 1
+                continue
+
             _emit(
                 on_event,
                 IngestEvent(
-                    kind="legacy_source_missing",
+                    kind="legacy_reingesting",
                     doc_id=run.get("doc_id"),
+                    path=source_path,
                     run_id=run["run_id"],
-                    details={"source_path": run.get("source_path")},
                 ),
             )
-            skipped_missing += 1
-            continue
+            chunks = ingest_single_document(
+                source_path=source_path,
+                doc_store=doc_store,
+                vector_store=resolved_vs,
+                force=True,
+                device=device,
+                strict=strict,
+                on_event=on_event,
+            )
+            if chunks > 0:
+                reingested += 1
+                total_chunks += chunks
 
-        _emit(
-            on_event,
-            IngestEvent(
-                kind="legacy_reingesting",
-                doc_id=run.get("doc_id"),
-                path=source_path,
-                run_id=run["run_id"],
-            ),
-        )
-        chunks = ingest_single_document(
-            source_path=source_path,
-            doc_store=doc_store,
-            vector_store=resolved_vs,
-            force=True,
-            device=device,
-            strict=strict,
-            on_event=on_event,
-        )
-        if chunks > 0:
-            reingested += 1
-            total_chunks += chunks
-
-    return {
-        "targets": len(targets),
-        "reingested": reingested,
-        "skipped_missing": skipped_missing,
-        "chunks": total_chunks,
-    }
+        return {
+            "targets": len(targets),
+            "reingested": reingested,
+            "skipped_missing": skipped_missing,
+            "chunks": total_chunks,
+        }
+    finally:
+        if owns_vs:
+            close_fn = getattr(resolved_vs, "close", None)
+            if callable(close_fn):
+                close_fn()

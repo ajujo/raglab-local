@@ -67,6 +67,7 @@ def real_stores(tmp_path):
         metadatas=[{"doc_id": "A", "heading_path": "H"}, {"doc_id": "B", "heading_path": "H"}],
     )
     yield ds, fts, vs
+    vs.close()
     ds.close()
     fts.close()
 

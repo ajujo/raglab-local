@@ -65,280 +65,291 @@ def reconcile(
     do_repair = fix or repair
 
     ds = DocStore()
-    ds.initialize()
-    conn = ds._conn
-    assert conn is not None
-
     vector_store = VectorStore()
-    vector_store.initialize()
-    collection = vector_store._collection
-
-    # --- DocStore IDs (source of truth) ---
-    docstore_ids = set(row[0] for row in conn.execute("SELECT chunk_id FROM chunks").fetchall())
-
-    # --- ChromaDB IDs ---
     try:
-        if collection is None:
-            raise RuntimeError("VectorStore collection is unavailable")
-        chroma_result = collection.get(include=[])
-        chroma_ids = set(chroma_result["ids"])
-    except Exception as e:
-        logger.error(f"Failed to read ChromaDB: {e}")
-        chroma_ids = set()
+        ds.initialize()
+        conn = ds._conn
+        assert conn is not None
 
-    # --- FTS5 coverage ---
-    try:
-        fts_count = conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0]
-    except Exception:
-        fts_count = 0
+        vector_store.initialize()
+        collection = vector_store._collection
 
-    # --- FTS5 duplicate chunk_ids (INSERT OR REPLACE bug — fixed in v1.16.1) ---
-    try:
-        fts_dup_rows = conn.execute("SELECT chunk_id FROM chunks_fts GROUP BY chunk_id HAVING COUNT(*) > 1").fetchall()
-        fts_duplicate_chunk_ids = [r[0] for r in fts_dup_rows]
-    except Exception:
-        fts_duplicate_chunk_ids = []
+        # --- DocStore IDs (source of truth) ---
+        docstore_ids = set(row[0] for row in conn.execute("SELECT chunk_id FROM chunks").fetchall())
 
-    # --- Chunks with missing embedding model metadata (pre-v2 ingest) ---
-    try:
-        missing_meta_count = conn.execute(
-            "SELECT COUNT(*) FROM chunks "
-            "WHERE (embedding_model_name IS NULL OR embedding_model_name = '') "
-            "AND sparse_tokens IS NOT NULL"
-        ).fetchone()[0]
-    except Exception:
-        missing_meta_count = 0
+        # --- ChromaDB IDs ---
+        try:
+            if collection is None:
+                raise RuntimeError("VectorStore collection is unavailable")
+            chroma_result = collection.get(include=[])
+            chroma_ids = set(chroma_result["ids"])
+        except Exception as e:
+            logger.error(f"Failed to read ChromaDB: {e}")
+            chroma_ids = set()
 
-    # --- Sparse BLOB coverage ---
-    try:
-        sparse_count = conn.execute("SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NOT NULL").fetchone()[0]
-    except Exception:
-        sparse_count = 0
+        # --- FTS5 coverage ---
+        try:
+            fts_count = conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0]
+        except Exception:
+            fts_count = 0
 
-    # --- Duplicate chunk_ids (PK constraint should prevent these; belt-and-suspenders) ---
-    try:
-        dupe_rows = conn.execute("SELECT chunk_id FROM chunks GROUP BY chunk_id HAVING COUNT(*) > 1").fetchall()
-        duplicate_chunk_ids = [r[0] for r in dupe_rows]
-    except Exception:
-        duplicate_chunk_ids = []
+        # --- FTS5 duplicate chunk_ids (INSERT OR REPLACE bug — fixed in v1.16.1) ---
+        try:
+            fts_dup_rows = conn.execute(
+                "SELECT chunk_id FROM chunks_fts GROUP BY chunk_id HAVING COUNT(*) > 1"
+            ).fetchall()
+            fts_duplicate_chunk_ids = [r[0] for r in fts_dup_rows]
+        except Exception:
+            fts_duplicate_chunk_ids = []
 
-    # --- Model version mismatches ---
-    try:
-        rows = conn.execute(
-            "SELECT chunk_id, embedding_model_version FROM chunks "
-            "WHERE embedding_model_version IS NOT NULL AND embedding_model_version != '' "
-            "AND embedding_model_version != ?",
-            (EMBEDDING_MODEL_VERSION,),
-        ).fetchall()
-        model_version_mismatches = [
-            {"chunk_id": r[0], "stored_version": r[1], "config_version": EMBEDDING_MODEL_VERSION} for r in rows
-        ]
-    except Exception:
-        model_version_mismatches = []
+        # --- Chunks with missing embedding model metadata (pre-v2 ingest) ---
+        try:
+            missing_meta_count = conn.execute(
+                "SELECT COUNT(*) FROM chunks "
+                "WHERE (embedding_model_name IS NULL OR embedding_model_name = '') "
+                "AND sparse_tokens IS NOT NULL"
+            ).fetchone()[0]
+        except Exception:
+            missing_meta_count = 0
 
-    # --- Embedding dim mismatches ---
-    try:
-        rows = conn.execute(
-            "SELECT chunk_id, embedding_dim FROM chunks "
-            "WHERE embedding_dim IS NOT NULL AND embedding_dim != 0 "
-            "AND embedding_dim != ?",
-            (EMBEDDING_DIM,),
-        ).fetchall()
-        embedding_dim_mismatches = [{"chunk_id": r[0], "stored_dim": r[1], "config_dim": EMBEDDING_DIM} for r in rows]
-    except Exception:
-        embedding_dim_mismatches = []
+        # --- Sparse BLOB coverage ---
+        try:
+            sparse_count = conn.execute("SELECT COUNT(*) FROM chunks WHERE sparse_tokens IS NOT NULL").fetchone()[0]
+        except Exception:
+            sparse_count = 0
 
-    # --- Sparse format version mismatches ---
-    try:
-        rows = conn.execute(
-            "SELECT chunk_id, sparse_format_version FROM chunks "
-            "WHERE sparse_format_version IS NOT NULL AND sparse_format_version != 0 "
-            "AND sparse_format_version != ?",
-            (SPARSE_FORMAT_VERSION,),
-        ).fetchall()
-        sparse_format_version_mismatches = [
-            {"chunk_id": r[0], "stored_version": r[1], "config_version": SPARSE_FORMAT_VERSION} for r in rows
-        ]
-    except Exception:
-        sparse_format_version_mismatches = []
+        # --- Duplicate chunk_ids (PK constraint should prevent these; belt-and-suspenders) ---
+        try:
+            dupe_rows = conn.execute("SELECT chunk_id FROM chunks GROUP BY chunk_id HAVING COUNT(*) > 1").fetchall()
+            duplicate_chunk_ids = [r[0] for r in dupe_rows]
+        except Exception:
+            duplicate_chunk_ids = []
 
-    in_chroma_not_docstore = chroma_ids - docstore_ids
-    in_docstore_not_chroma = docstore_ids - chroma_ids
+        # --- Model version mismatches ---
+        try:
+            rows = conn.execute(
+                "SELECT chunk_id, embedding_model_version FROM chunks "
+                "WHERE embedding_model_version IS NOT NULL AND embedding_model_version != '' "
+                "AND embedding_model_version != ?",
+                (EMBEDDING_MODEL_VERSION,),
+            ).fetchall()
+            model_version_mismatches = [
+                {"chunk_id": r[0], "stored_version": r[1], "config_version": EMBEDDING_MODEL_VERSION} for r in rows
+            ]
+        except Exception:
+            model_version_mismatches = []
 
-    # --- v3 metadata checks (documents / tags / document_tags) ---
-    # Documents with no chunks (orphaned document rows)
-    try:
-        rows = conn.execute(
-            "SELECT doc_id FROM documents WHERE doc_id NOT IN (SELECT DISTINCT doc_id FROM chunks)"
-        ).fetchall()
-        orphaned_documents = [r[0] for r in rows]
-    except Exception:
-        orphaned_documents = []
+        # --- Embedding dim mismatches ---
+        try:
+            rows = conn.execute(
+                "SELECT chunk_id, embedding_dim FROM chunks "
+                "WHERE embedding_dim IS NOT NULL AND embedding_dim != 0 "
+                "AND embedding_dim != ?",
+                (EMBEDDING_DIM,),
+            ).fetchall()
+            embedding_dim_mismatches = [
+                {"chunk_id": r[0], "stored_dim": r[1], "config_dim": EMBEDDING_DIM} for r in rows
+            ]
+        except Exception:
+            embedding_dim_mismatches = []
 
-    # Chunks whose doc_id has no matching documents row (only matters if migration ran)
-    try:
-        rows = conn.execute(
-            "SELECT DISTINCT doc_id FROM chunks WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
-        ).fetchall()
-        chunks_without_document = [r[0] for r in rows]
-    except Exception:
-        chunks_without_document = []
+        # --- Sparse format version mismatches ---
+        try:
+            rows = conn.execute(
+                "SELECT chunk_id, sparse_format_version FROM chunks "
+                "WHERE sparse_format_version IS NOT NULL AND sparse_format_version != 0 "
+                "AND sparse_format_version != ?",
+                (SPARSE_FORMAT_VERSION,),
+            ).fetchall()
+            sparse_format_version_mismatches = [
+                {"chunk_id": r[0], "stored_version": r[1], "config_version": SPARSE_FORMAT_VERSION} for r in rows
+            ]
+        except Exception:
+            sparse_format_version_mismatches = []
 
-    # document_tags pointing to a doc_id not in documents
-    try:
-        rows = conn.execute(
-            "SELECT DISTINCT doc_id FROM document_tags WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
-        ).fetchall()
-        orphaned_document_tags = [r[0] for r in rows]
-    except Exception:
-        orphaned_document_tags = []
+        in_chroma_not_docstore = chroma_ids - docstore_ids
+        in_docstore_not_chroma = docstore_ids - chroma_ids
 
-    # --- v1.19 frontmatter tag consistency ---
-    # Documents with domain/source_type/language/version fields but missing the
-    # corresponding derived tag (e.g., domain="sdmx" but no "domain:sdmx" tag).
-    docs_missing_derived_tags: list = []
-    try:
-        _prefixes = {
-            "domain": "domain:",
-            "source_type": "source_type:",
-            "language": "lang:",
-            "version": "version:",
+        # --- v3 metadata checks (documents / tags / document_tags) ---
+        # Documents with no chunks (orphaned document rows)
+        try:
+            rows = conn.execute(
+                "SELECT doc_id FROM documents WHERE doc_id NOT IN (SELECT DISTINCT doc_id FROM chunks)"
+            ).fetchall()
+            orphaned_documents = [r[0] for r in rows]
+        except Exception:
+            orphaned_documents = []
+
+        # Chunks whose doc_id has no matching documents row (only matters if migration ran)
+        try:
+            rows = conn.execute(
+                "SELECT DISTINCT doc_id FROM chunks WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
+            ).fetchall()
+            chunks_without_document = [r[0] for r in rows]
+        except Exception:
+            chunks_without_document = []
+
+        # document_tags pointing to a doc_id not in documents
+        try:
+            rows = conn.execute(
+                "SELECT DISTINCT doc_id FROM document_tags WHERE doc_id NOT IN (SELECT doc_id FROM documents)"
+            ).fetchall()
+            orphaned_document_tags = [r[0] for r in rows]
+        except Exception:
+            orphaned_document_tags = []
+
+        # --- v1.19 frontmatter tag consistency ---
+        # Documents with domain/source_type/language/version fields but missing the
+        # corresponding derived tag (e.g., domain="sdmx" but no "domain:sdmx" tag).
+        docs_missing_derived_tags: list = []
+        try:
+            _prefixes = {
+                "domain": "domain:",
+                "source_type": "source_type:",
+                "language": "lang:",
+                "version": "version:",
+            }
+            existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)").fetchall()}
+            if all(col in existing_cols for col in _prefixes):
+                rows = conn.execute("SELECT doc_id, domain, source_type, language, version FROM documents").fetchall()
+                for row in rows:
+                    _doc_id, _domain, _source_type, _lang, _ver = row
+                    _existing_tags = {
+                        r[0]
+                        for r in conn.execute(
+                            """
+                            SELECT t.name FROM tags t
+                            JOIN document_tags dt ON t.tag_id = dt.tag_id
+                            WHERE dt.doc_id = ?
+                            """,
+                            (_doc_id,),
+                        ).fetchall()
+                    }
+                    _missing = []
+                    if _domain and f"domain:{_domain.strip().lower()}" not in _existing_tags:
+                        _missing.append(f"domain:{_domain.strip().lower()}")
+                    if _source_type and f"source_type:{_source_type.strip().lower()}" not in _existing_tags:
+                        _missing.append(f"source_type:{_source_type.strip().lower()}")
+                    if _lang and f"lang:{_lang.strip().lower()}" not in _existing_tags:
+                        _missing.append(f"lang:{_lang.strip().lower()}")
+                    if _ver and f"version:{str(_ver).strip()}" not in _existing_tags:
+                        _missing.append(f"version:{str(_ver).strip()}")
+                    if _missing:
+                        docs_missing_derived_tags.append({"doc_id": _doc_id, "missing_tags": _missing})
+        except Exception:
+            docs_missing_derived_tags = []
+
+        # --- v4 ingest transaction checks ---
+        # Stale IN_PROGRESS runs (started > 30 min ago — likely crashed)
+        try:
+            rows = conn.execute(
+                "SELECT run_id, doc_id, started_at FROM ingest_runs "
+                "WHERE status = 'IN_PROGRESS' "
+                "AND started_at < datetime('now', '-30 minutes')"
+            ).fetchall()
+            stale_ingest_runs = [{"run_id": r[0], "doc_id": r[1], "started_at": r[2]} for r in rows]
+        except Exception:
+            stale_ingest_runs = []
+
+        # FAILED runs not yet rolled back
+        try:
+            rows = conn.execute(
+                "SELECT run_id, doc_id, started_at, error_message FROM ingest_runs WHERE status = 'FAILED'"
+            ).fetchall()
+            failed_ingest_runs = [
+                {"run_id": r[0], "doc_id": r[1], "started_at": r[2], "error_message": r[3]} for r in rows
+            ]
+        except Exception:
+            failed_ingest_runs = []
+
+        result = {
+            "docstore_count": len(docstore_ids),
+            "chroma_count": len(chroma_ids),
+            "fts_count": fts_count,
+            "fts_duplicate_chunk_ids": fts_duplicate_chunk_ids,
+            "sparse_blob_count": sparse_count,
+            "chroma_orphans": sorted(in_chroma_not_docstore),
+            "missing_from_chroma": sorted(in_docstore_not_chroma),
+            "duplicate_chunk_ids": duplicate_chunk_ids,
+            "model_version_mismatches": model_version_mismatches,
+            "embedding_dim_mismatches": embedding_dim_mismatches,
+            "sparse_format_version_mismatches": sparse_format_version_mismatches,
+            "orphaned_documents": orphaned_documents,
+            "chunks_without_document": chunks_without_document,
+            "orphaned_document_tags": orphaned_document_tags,
+            "docs_missing_derived_tags": docs_missing_derived_tags,
+            "stale_ingest_runs": stale_ingest_runs,
+            "failed_ingest_runs": failed_ingest_runs,
+            "missing_model_metadata_count": missing_meta_count,
+            "repaired": False,
+            "fts_repaired": False,
+            "metadata_repaired": False,
         }
-        existing_cols = {row[1] for row in conn.execute("PRAGMA table_info(documents)").fetchall()}
-        if all(col in existing_cols for col in _prefixes):
-            rows = conn.execute("SELECT doc_id, domain, source_type, language, version FROM documents").fetchall()
+
+        if not quiet:
+            _print_report(result, len(docstore_ids))
+
+        if do_repair and in_chroma_not_docstore:
+            assert collection is not None
+            ids_to_delete = list(in_chroma_not_docstore)
+            collection.delete(ids=ids_to_delete)
+            result["repaired"] = True
+            if not quiet:
+                print(f"  ✓ Removed {len(ids_to_delete)} orphaned IDs from ChromaDB")
+                sep = "─" * 50
+                print(f"{sep}\n")
+
+        if repair_fts and fts_duplicate_chunk_ids:
+            # Rebuild chunks_fts for affected doc_ids: delete all rows for those
+            # chunk_ids, then re-insert exactly once from the chunks table.
+            affected = fts_duplicate_chunk_ids
+            placeholders = ", ".join("?" * len(affected))
+            # Collect (chunk_id, doc_id, text) from the canonical chunks table
+            rows = conn.execute(
+                f"SELECT chunk_id, doc_id, text FROM chunks WHERE chunk_id IN ({placeholders})",
+                affected,
+            ).fetchall()
+            conn.execute(f"DELETE FROM chunks_fts WHERE chunk_id IN ({placeholders})", affected)
             for row in rows:
-                _doc_id, _domain, _source_type, _lang, _ver = row
-                _existing_tags = {
-                    r[0]
-                    for r in conn.execute(
-                        """
-                        SELECT t.name FROM tags t
-                        JOIN document_tags dt ON t.tag_id = dt.tag_id
-                        WHERE dt.doc_id = ?
-                        """,
-                        (_doc_id,),
-                    ).fetchall()
-                }
-                _missing = []
-                if _domain and f"domain:{_domain.strip().lower()}" not in _existing_tags:
-                    _missing.append(f"domain:{_domain.strip().lower()}")
-                if _source_type and f"source_type:{_source_type.strip().lower()}" not in _existing_tags:
-                    _missing.append(f"source_type:{_source_type.strip().lower()}")
-                if _lang and f"lang:{_lang.strip().lower()}" not in _existing_tags:
-                    _missing.append(f"lang:{_lang.strip().lower()}")
-                if _ver and f"version:{str(_ver).strip()}" not in _existing_tags:
-                    _missing.append(f"version:{str(_ver).strip()}")
-                if _missing:
-                    docs_missing_derived_tags.append({"doc_id": _doc_id, "missing_tags": _missing})
-    except Exception:
-        docs_missing_derived_tags = []
+                conn.execute("INSERT INTO chunks_fts(chunk_id, doc_id, text) VALUES (?, ?, ?)", row)
+            conn.commit()
+            result["fts_repaired"] = True
+            result["fts_duplicate_chunk_ids"] = []
+            result["fts_count"] = conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0]
+            if not quiet:
+                sep = "─" * 50
+                print(f"  ✓ Removed {len(affected)} FTS5 duplicate chunk_id(s)")
+                print(f"{sep}\n")
 
-    # --- v4 ingest transaction checks ---
-    # Stale IN_PROGRESS runs (started > 30 min ago — likely crashed)
-    try:
-        rows = conn.execute(
-            "SELECT run_id, doc_id, started_at FROM ingest_runs "
-            "WHERE status = 'IN_PROGRESS' "
-            "AND started_at < datetime('now', '-30 minutes')"
-        ).fetchall()
-        stale_ingest_runs = [{"run_id": r[0], "doc_id": r[1], "started_at": r[2]} for r in rows]
-    except Exception:
-        stale_ingest_runs = []
+        if repair_metadata and missing_meta_count > 0:
+            from rag_lab.config import EMBEDDING_MODEL as _EMBEDDING_MODEL
 
-    # FAILED runs not yet rolled back
-    try:
-        rows = conn.execute(
-            "SELECT run_id, doc_id, started_at, error_message FROM ingest_runs WHERE status = 'FAILED'"
-        ).fetchall()
-        failed_ingest_runs = [{"run_id": r[0], "doc_id": r[1], "started_at": r[2], "error_message": r[3]} for r in rows]
-    except Exception:
-        failed_ingest_runs = []
+            # Back-fill embedding_model_name / embedding_model_version for chunks that
+            # have a valid embedding_dim and sparse_tokens but no model metadata.
+            # Safe without re-embedding: pre-v2 chunks were fully processed with the
+            # current model; only the metadata columns were never recorded.
+            conn.execute(
+                "UPDATE chunks "
+                "SET embedding_model_name = ?, embedding_model_version = ? "
+                "WHERE (embedding_model_name IS NULL OR embedding_model_name = '') "
+                "AND embedding_dim = ? "
+                "AND sparse_tokens IS NOT NULL",
+                (_EMBEDDING_MODEL, EMBEDDING_MODEL_VERSION, EMBEDDING_DIM),
+            )
+            conn.commit()
+            result["metadata_repaired"] = True
+            result["missing_model_metadata_count"] = 0
+            if not quiet:
+                sep = "─" * 50
+                print(f"  ✓ Back-filled model metadata for {missing_meta_count} chunk(s)")
+                print(f"{sep}\n")
 
-    result = {
-        "docstore_count": len(docstore_ids),
-        "chroma_count": len(chroma_ids),
-        "fts_count": fts_count,
-        "fts_duplicate_chunk_ids": fts_duplicate_chunk_ids,
-        "sparse_blob_count": sparse_count,
-        "chroma_orphans": sorted(in_chroma_not_docstore),
-        "missing_from_chroma": sorted(in_docstore_not_chroma),
-        "duplicate_chunk_ids": duplicate_chunk_ids,
-        "model_version_mismatches": model_version_mismatches,
-        "embedding_dim_mismatches": embedding_dim_mismatches,
-        "sparse_format_version_mismatches": sparse_format_version_mismatches,
-        "orphaned_documents": orphaned_documents,
-        "chunks_without_document": chunks_without_document,
-        "orphaned_document_tags": orphaned_document_tags,
-        "docs_missing_derived_tags": docs_missing_derived_tags,
-        "stale_ingest_runs": stale_ingest_runs,
-        "failed_ingest_runs": failed_ingest_runs,
-        "missing_model_metadata_count": missing_meta_count,
-        "repaired": False,
-        "fts_repaired": False,
-        "metadata_repaired": False,
-    }
-
-    if not quiet:
-        _print_report(result, len(docstore_ids))
-
-    if do_repair and in_chroma_not_docstore:
-        assert collection is not None
-        ids_to_delete = list(in_chroma_not_docstore)
-        collection.delete(ids=ids_to_delete)
-        result["repaired"] = True
-        if not quiet:
-            print(f"  ✓ Removed {len(ids_to_delete)} orphaned IDs from ChromaDB")
-            sep = "─" * 50
-            print(f"{sep}\n")
-
-    if repair_fts and fts_duplicate_chunk_ids:
-        # Rebuild chunks_fts for affected doc_ids: delete all rows for those
-        # chunk_ids, then re-insert exactly once from the chunks table.
-        affected = fts_duplicate_chunk_ids
-        placeholders = ", ".join("?" * len(affected))
-        # Collect (chunk_id, doc_id, text) from the canonical chunks table
-        rows = conn.execute(
-            f"SELECT chunk_id, doc_id, text FROM chunks WHERE chunk_id IN ({placeholders})",
-            affected,
-        ).fetchall()
-        conn.execute(f"DELETE FROM chunks_fts WHERE chunk_id IN ({placeholders})", affected)
-        for row in rows:
-            conn.execute("INSERT INTO chunks_fts(chunk_id, doc_id, text) VALUES (?, ?, ?)", row)
-        conn.commit()
-        result["fts_repaired"] = True
-        result["fts_duplicate_chunk_ids"] = []
-        result["fts_count"] = conn.execute("SELECT COUNT(*) FROM chunks_fts").fetchone()[0]
-        if not quiet:
-            sep = "─" * 50
-            print(f"  ✓ Removed {len(affected)} FTS5 duplicate chunk_id(s)")
-            print(f"{sep}\n")
-
-    if repair_metadata and missing_meta_count > 0:
-        from rag_lab.config import EMBEDDING_MODEL as _EMBEDDING_MODEL
-
-        # Back-fill embedding_model_name / embedding_model_version for chunks that
-        # have a valid embedding_dim and sparse_tokens but no model metadata.
-        # Safe without re-embedding: pre-v2 chunks were fully processed with the
-        # current model; only the metadata columns were never recorded.
-        conn.execute(
-            "UPDATE chunks "
-            "SET embedding_model_name = ?, embedding_model_version = ? "
-            "WHERE (embedding_model_name IS NULL OR embedding_model_name = '') "
-            "AND embedding_dim = ? "
-            "AND sparse_tokens IS NOT NULL",
-            (_EMBEDDING_MODEL, EMBEDDING_MODEL_VERSION, EMBEDDING_DIM),
-        )
-        conn.commit()
-        result["metadata_repaired"] = True
-        result["missing_model_metadata_count"] = 0
-        if not quiet:
-            sep = "─" * 50
-            print(f"  ✓ Back-filled model metadata for {missing_meta_count} chunk(s)")
-            print(f"{sep}\n")
-
-    ds.close()
-    return result
+        return result
+    finally:
+        for store in (vector_store, ds):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
 
 def _print_report(result: dict, docstore_count: int) -> None:

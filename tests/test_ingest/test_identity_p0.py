@@ -48,6 +48,7 @@ def env(tmp_path, monkeypatch):
     vs = VectorStore(storage_path=tmp_path / "chroma")
     vs.initialize()
     yield {"ds": ds, "fts": fts, "vs": vs, "tmp": tmp_path}
+    vs.close()
     ds.close()
     fts.close()
 

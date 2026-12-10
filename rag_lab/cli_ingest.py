@@ -237,90 +237,94 @@ def ingest_main(
     n_workers = workers if workers is not None else config.INGEST_MAX_WORKERS
     device = "cpu" if cpu_embedding else config.EMBEDDING_DEVICE
     doc_store = _open_doc_store()
-    vector_store = _open_vector_store()
-
+    vector_store = None
     try:
-        versioning.recover_pending_ops(doc_store._conn, vector_store)
-    except Exception as exc:
-        console.print(f"[red]Aborting ingest: pending version operations could not be recovered:[/red] {exc}")
-        doc_store.close()
-        raise typer.Exit(1)
+        vector_store = _open_vector_store()
+        try:
+            versioning.recover_pending_ops(doc_store._conn, vector_store)
+        except Exception as exc:
+            console.print(f"[red]Aborting ingest: pending version operations could not be recovered:[/red] {exc}")
+            raise typer.Exit(1)
 
-    if resume:
-        batch_id = IngestBatchStore(doc_store._conn).get_latest_incomplete()
-        if batch_id is None:
-            console.print("[yellow]No incomplete batch found. Checking for stale IN_PROGRESS runs...[/yellow]")
-            _handle_legacy_resume_retry(
-                doc_store=doc_store,
-                vector_store=vector_store,
-                device=device,
-                strict=strict,
-                workers=n_workers,
-                resume=True,
-                retry_failed=False,
-            )
-        else:
-            resumable = IngestDocumentStore(doc_store._conn).list_resumable(batch_id)
-            if not resumable:
-                console.print(f"[green]Batch {batch_id} has no pending documents.[/green]")
+        if resume:
+            batch_id = IngestBatchStore(doc_store._conn).get_latest_incomplete()
+            if batch_id is None:
+                console.print("[yellow]No incomplete batch found. Checking for stale IN_PROGRESS runs...[/yellow]")
+                _handle_legacy_resume_retry(
+                    doc_store=doc_store,
+                    vector_store=vector_store,
+                    device=device,
+                    strict=strict,
+                    workers=n_workers,
+                    resume=True,
+                    retry_failed=False,
+                )
             else:
-                console.print(f"[yellow]Resuming batch {batch_id}: {len(resumable)} document(s) pending[/yellow]")
+                resumable = IngestDocumentStore(doc_store._conn).list_resumable(batch_id)
+                if not resumable:
+                    console.print(f"[green]Batch {batch_id} has no pending documents.[/green]")
+                else:
+                    console.print(f"[yellow]Resuming batch {batch_id}: {len(resumable)} document(s) pending[/yellow]")
+                    summary = _run_batch_ingest(
+                        paths=[Path(r["path"]) for r in resumable],
+                        doc_store=doc_store,
+                        vector_store=vector_store,
+                        force=True,
+                        device=device,
+                        strict=strict,
+                        workers=n_workers,
+                        resume_batch_id=batch_id,
+                    )
+                    _print_batch_summary(summary)
+            return
+
+        if retry_failed:
+            failed_docs = IngestDocumentStore(doc_store._conn).list_failed()
+            if not failed_docs:
+                console.print(
+                    "[yellow]No failed documents in ingest_documents. Checking legacy ingest_runs...[/yellow]"
+                )
+                _handle_legacy_resume_retry(
+                    doc_store=doc_store,
+                    vector_store=vector_store,
+                    device=device,
+                    strict=strict,
+                    workers=n_workers,
+                    resume=False,
+                    retry_failed=True,
+                )
+            else:
+                console.print(f"[yellow]Re-ingesting {len(failed_docs)} failed document(s)...[/yellow]")
                 summary = _run_batch_ingest(
-                    paths=[Path(r["path"]) for r in resumable],
+                    paths=[Path(r["path"]) for r in failed_docs],
                     doc_store=doc_store,
                     vector_store=vector_store,
                     force=True,
                     device=device,
                     strict=strict,
                     workers=n_workers,
-                    resume_batch_id=batch_id,
                 )
                 _print_batch_summary(summary)
-        doc_store.close()
-        return
+            return
 
-    if retry_failed:
-        failed_docs = IngestDocumentStore(doc_store._conn).list_failed()
-        if not failed_docs:
-            console.print("[yellow]No failed documents in ingest_documents. Checking legacy ingest_runs...[/yellow]")
-            _handle_legacy_resume_retry(
-                doc_store=doc_store,
-                vector_store=vector_store,
-                device=device,
-                strict=strict,
-                workers=n_workers,
-                resume=False,
-                retry_failed=True,
-            )
-        else:
-            console.print(f"[yellow]Re-ingesting {len(failed_docs)} failed document(s)...[/yellow]")
+        paths = _collect_paths(doc)
+        if paths:
             summary = _run_batch_ingest(
-                paths=[Path(r["path"]) for r in failed_docs],
+                paths=paths,
                 doc_store=doc_store,
                 vector_store=vector_store,
-                force=True,
+                force=force,
                 device=device,
                 strict=strict,
                 workers=n_workers,
+                source_desc=doc or "SOURCES",
             )
             _print_batch_summary(summary)
-        doc_store.close()
-        return
-
-    paths = _collect_paths(doc)
-    if paths:
-        summary = _run_batch_ingest(
-            paths=paths,
-            doc_store=doc_store,
-            vector_store=vector_store,
-            force=force,
-            device=device,
-            strict=strict,
-            workers=n_workers,
-            source_desc=doc or "SOURCES",
-        )
-        _print_batch_summary(summary)
-    doc_store.close()
+    finally:
+        for store in (vector_store, doc_store):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
 
 def _render_table(title: str, columns: tuple[str, ...], rows: Sequence[tuple[str, ...]]) -> None:
@@ -433,10 +437,16 @@ def ingest_rollback(
 ) -> None:
     """Roll back a FAILED or stale IN_PROGRESS run (compensation delete)."""
     ds = _open_doc_store()
-    run = _require_run_for_mutation(ds, run_id, force, "roll back")
-    vs = _open_vector_store()
-    result = versioning.admin_rollback(run_id, ds._conn, vs)
-    ds.close()
+    vs = None
+    try:
+        run = _require_run_for_mutation(ds, run_id, force, "roll back")
+        vs = _open_vector_store()
+        result = versioning.admin_rollback(run_id, ds._conn, vs)
+    finally:
+        for store in (vs, ds):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
     if result["status"] in ("error", "refused"):
         color = "red" if result["status"] == "error" else "yellow"
@@ -459,18 +469,24 @@ def ingest_retry(
     setup_logging("INFO")
     device = "cpu" if cpu_embedding else config.EMBEDDING_DEVICE
     ds = _open_doc_store()
-    run = _require_run_for_mutation(ds, run_id, force, "retry")
-    vs = _open_vector_store()
+    vs = None
+    try:
+        run = _require_run_for_mutation(ds, run_id, force, "retry")
+        vs = _open_vector_store()
 
-    if run["status"] in ("FAILED", "IN_PROGRESS"):
-        result = versioning.admin_rollback(run_id, ds._conn, vs)
-        if result["status"] == "refused":
-            console.print(f"[yellow]{result['reason']}[/yellow]")
+        if run["status"] in ("FAILED", "IN_PROGRESS"):
+            result = versioning.admin_rollback(run_id, ds._conn, vs)
+            if result["status"] == "refused":
+                console.print(f"[yellow]{result['reason']}[/yellow]")
 
-    source_path = Path(run["source_path"]) if run["source_path"] else None
-    if not source_path or not source_path.exists():
-        console.print(f"[red]Source file not found: {run['source_path']!r}. Cannot retry.[/red]")
-        raise typer.Exit(1)
+        source_path = Path(run["source_path"]) if run["source_path"] else None
+        if not source_path or not source_path.exists():
+            console.print(f"[red]Source file not found: {run['source_path']!r}. Cannot retry.[/red]")
+            raise typer.Exit(1)
 
-    _ingest_one(source_path=source_path, doc_store=ds, vector_store=vs, force=True, device=device, strict=strict)
-    ds.close()
+        _ingest_one(source_path=source_path, doc_store=ds, vector_store=vs, force=True, device=device, strict=strict)
+    finally:
+        for store in (vs, ds):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()

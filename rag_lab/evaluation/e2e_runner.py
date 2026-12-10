@@ -62,19 +62,25 @@ class EvalRunner:
         if self._stores_initialized:
             return
         self._vector_store = VectorStore()
-        self._vector_store.initialize()
         self._fts_store = FTSStore()
-        self._fts_store.initialize()
         self._doc_store = DocStore()
-        self._doc_store.initialize()
+        try:
+            self._vector_store.initialize()
+            self._fts_store.initialize()
+            self._doc_store.initialize()
+        except Exception:
+            self._close_stores()
+            raise
         self._stores_initialized = True
         logger.info("EvalRunner: stores initialized")
 
     def _close_stores(self) -> None:
-        if hasattr(self, "_doc_store"):
-            self._doc_store.close()
-        if hasattr(self, "_fts_store"):
-            self._fts_store.close()
+        for attr in ("_vector_store", "_doc_store", "_fts_store"):
+            store = getattr(self, attr, None)
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
+        self._stores_initialized = False
 
     def run_single(self, sample: EvalSample) -> EvalResult:
         """Run one sample through the full pipeline.

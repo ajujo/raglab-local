@@ -35,10 +35,15 @@ class TestBenchmarks:
         vector_store = VectorStore()
         doc_store = DocStore()
         fts_store = FTSStore()
-        vector_store.initialize()
-        doc_store.initialize()
-        fts_store.initialize()
-        return vector_store, doc_store, fts_store
+        try:
+            vector_store.initialize()
+            doc_store.initialize()
+            fts_store.initialize()
+            yield vector_store, doc_store, fts_store
+        finally:
+            vector_store.close()
+            doc_store.close()
+            fts_store.close()
 
     def _run_query(self, question: str, stores, use_hyde=False) -> str:
         """Ejecutar una consulta completa y devolver la respuesta."""

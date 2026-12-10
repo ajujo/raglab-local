@@ -238,6 +238,7 @@ def batch_env(tmp_path, monkeypatch):
     vs = VectorStore(storage_path=tmp_path / "chroma")
     vs.initialize()
     yield {"ds": d, "vs": vs, "tmp": tmp_path}
+    vs.close()
     d.close()
 
 
@@ -326,6 +327,7 @@ def test_filter_fails_closed_when_docstore_unopened(tmp_path):
         filter_spec=FilterSpec(source_id="missing", status=None),
     )
     assert out == []
+    vs.close()
     fts.close()
 
 

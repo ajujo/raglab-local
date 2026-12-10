@@ -217,11 +217,14 @@ def docs_delete(
         ds2.close()
 
     vs = VectorStore(storage_path=config.get_vector_store_path())
-    vs.initialize()
-    collection = vs._collection
-    if collection is None:
-        raise RuntimeError("VectorStore collection is not initialized")
-    collection.delete(where=cast("Where", {"doc_id": {"$eq": doc_id}}))
+    try:
+        vs.initialize()
+        collection = vs._collection
+        if collection is None:
+            raise RuntimeError("VectorStore collection is not initialized")
+        collection.delete(where=cast("Where", {"doc_id": {"$eq": doc_id}}))
+    finally:
+        vs.close()
 
     console.print(f"Deleted {doc_id}: {deleted_chunks} chunks from SQLite, vectors removed from ChromaDB.")
 

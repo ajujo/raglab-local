@@ -59,6 +59,7 @@ def env(tmp_path, monkeypatch):
 
     yield {"ds": ds, "fts": fts, "vs": vs, "tmp": tmp_path}
 
+    vs.close()
     ds.close()
     fts.close()
 

@@ -84,98 +84,104 @@ def query(
     vector_store = VectorStore()
     fts_store = FTSStore()
     doc_store = DocStore()
-    vector_store.initialize()
-    fts_store.initialize()
-    doc_store.initialize()
-
-    request = QueryRequest(
-        question=question,
-        hyde=hyde,
-        rewrite=rewrite,
-        fast=fast,
-        retrieval_top_k=top_k * 2,
-        rerank_top_k=top_k * 2,
-        context_top_k=RERANK_TOP_K,
-        embedding_device=emb_device,
-        reranker_device=rerank_device,
-        use_cache=not no_cache,
-        cache_namespace="cli",
-        profile=profile,
-        raise_on_verification_error=False,
-    )
-    stores = QueryStores(
-        vector_store=vector_store,
-        fts_store=fts_store,
-        doc_store=doc_store,
-    )
-
     try:
-        result = run_query(request, stores)
-    except LLMConnectionError as e:
-        console.print(f"[bold red]LLM Error:[/bold red] {e}")
-        return
-    except LLMContextOverflowError as e:
-        console.print(f"[bold red]Context Error:[/bold red] {e}")
-        return
-    except RAGLabError as e:
-        console.print(f"[bold red]RAG-Lab Error:[/bold red] {e}")
-        return
-    except Exception as e:
-        console.print(f"[bold red]Unexpected Error:[/bold red] {e}")
-        return
+        vector_store.initialize()
+        fts_store.initialize()
+        doc_store.initialize()
 
-    if result.cache_hit:
-        cache_key_short = result.cache_key[:12] if result.cache_key else ""
-        console.print(f"[dim]cache hit · key={cache_key_short}… · corpus={result.corpus_fingerprint}[/dim]")
-
-    if not result.retrieved_chunks:
-        console.print("[bold yellow]⚠️ No results found.[/bold yellow]")
-        return
-
-    if not result.response:
-        console.print("\n[bold yellow]⚠️ El LLM no devolvió respuesta.[/bold yellow]")
-        return
-
-    if result.verification_error is not None or result.verification is None:
-        console.print(f"\n[bold green]🤖 Response:[/bold green]\n{result.response}")
-        if result.verification_error is not None:
-            console.print(
-                f"\n[bold yellow]⚠️ Error en la capa de verificación: {result.verification_error}[/bold yellow]"
-            )
-        return
-
-    verification = result.verification
-    console.print(f"\n[bold green]🤖 Response:[/bold green]\n{verification.response}")
-
-    for warning in verification.get_warnings():
-        console.print(f"[bold yellow]⚠️ {warning}[/bold yellow]")
-
-    console.print(f"\n{verification.format_verification_block()}")
-
-    _print_feedback_hints(
-        question,
-        result.chunks,
-        result.cache_hit,
-        result.cache_key,
-    )
-
-    if profile:
-        console.print(f"\n{generate_report(result.phase_durations)}")
-        save_report_json(result.phase_durations)
-
-    if not no_feedback:
-        _collect_feedback(
+        request = QueryRequest(
             question=question,
-            rewritten_query=None,
-            hyde_used=hyde,
-            chunks=result.chunks,
-            final_score=verification.score_result.final_score,
-            score_level=verification.score_result.confidence_level.value,
-            pipeline_variant="fast" if fast else ("hyde" if hyde else "standard"),
-            cache_hit=result.cache_hit,
-            cache_key=result.cache_key,
-            corpus_fingerprint=result.corpus_fingerprint or "",
+            hyde=hyde,
+            rewrite=rewrite,
+            fast=fast,
+            retrieval_top_k=top_k * 2,
+            rerank_top_k=top_k * 2,
+            context_top_k=RERANK_TOP_K,
+            embedding_device=emb_device,
+            reranker_device=rerank_device,
+            use_cache=not no_cache,
+            cache_namespace="cli",
+            profile=profile,
+            raise_on_verification_error=False,
         )
+        stores = QueryStores(
+            vector_store=vector_store,
+            fts_store=fts_store,
+            doc_store=doc_store,
+        )
+
+        try:
+            result = run_query(request, stores)
+        except LLMConnectionError as e:
+            console.print(f"[bold red]LLM Error:[/bold red] {e}")
+            return
+        except LLMContextOverflowError as e:
+            console.print(f"[bold red]Context Error:[/bold red] {e}")
+            return
+        except RAGLabError as e:
+            console.print(f"[bold red]RAG-Lab Error:[/bold red] {e}")
+            return
+        except Exception as e:
+            console.print(f"[bold red]Unexpected Error:[/bold red] {e}")
+            return
+
+        if result.cache_hit:
+            cache_key_short = result.cache_key[:12] if result.cache_key else ""
+            console.print(f"[dim]cache hit · key={cache_key_short}… · corpus={result.corpus_fingerprint}[/dim]")
+
+        if not result.retrieved_chunks:
+            console.print("[bold yellow]⚠️ No results found.[/bold yellow]")
+            return
+
+        if not result.response:
+            console.print("\n[bold yellow]⚠️ El LLM no devolvió respuesta.[/bold yellow]")
+            return
+
+        if result.verification_error is not None or result.verification is None:
+            console.print(f"\n[bold green]🤖 Response:[/bold green]\n{result.response}")
+            if result.verification_error is not None:
+                console.print(
+                    f"\n[bold yellow]⚠️ Error en la capa de verificación: {result.verification_error}[/bold yellow]"
+                )
+            return
+
+        verification = result.verification
+        console.print(f"\n[bold green]🤖 Response:[/bold green]\n{verification.response}")
+
+        for warning in verification.get_warnings():
+            console.print(f"[bold yellow]⚠️ {warning}[/bold yellow]")
+
+        console.print(f"\n{verification.format_verification_block()}")
+
+        _print_feedback_hints(
+            question,
+            result.chunks,
+            result.cache_hit,
+            result.cache_key,
+        )
+
+        if profile:
+            console.print(f"\n{generate_report(result.phase_durations)}")
+            save_report_json(result.phase_durations)
+
+        if not no_feedback:
+            _collect_feedback(
+                question=question,
+                rewritten_query=None,
+                hyde_used=hyde,
+                chunks=result.chunks,
+                final_score=verification.score_result.final_score,
+                score_level=verification.score_result.confidence_level.value,
+                pipeline_variant="fast" if fast else ("hyde" if hyde else "standard"),
+                cache_hit=result.cache_hit,
+                cache_key=result.cache_key,
+                corpus_fingerprint=result.corpus_fingerprint or "",
+            )
+    finally:
+        for store in (vector_store, fts_store, doc_store):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
 
 @app.command()

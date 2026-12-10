@@ -102,8 +102,8 @@ def check_docstore() -> CheckResult:
 
 def check_chromadb() -> CheckResult:
     """Verify ChromaDB opens and the collection is reachable."""
+    vs = VectorStore()
     try:
-        vs = VectorStore()
         vs.initialize()
         collection = vs._collection
         if collection is None:
@@ -114,6 +114,10 @@ def check_chromadb() -> CheckResult:
         return CheckResult("chromadb", "OK", f"{count} vectors")
     except Exception as e:
         return CheckResult("chromadb", "FAIL", str(e))
+    finally:
+        close_fn = getattr(vs, "close", None)
+        if callable(close_fn):
+            close_fn()
 
 
 def check_fts5() -> CheckResult:
@@ -282,12 +286,12 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
 
     def _run(device: str):
         ds = DocStore()
-        ds.initialize()
         vs = VectorStore()
-        vs.initialize()
         fts = FTSStore()
-        fts.initialize()
         try:
+            ds.initialize()
+            vs.initialize()
+            fts.initialize()
             dense_emb, sparse_dict = encode_chunks(
                 [{"text": query, "chunk_id": "__doctor_query__"}],
                 batch_size=1,
@@ -306,8 +310,10 @@ def check_test_query(query: str = "What is SDMX?") -> CheckResult:
                 top_k=3,
             )
         finally:
-            fts.close()
-            ds.close()
+            for store in (fts, vs, ds):
+                close_fn = getattr(store, "close", None)
+                if callable(close_fn):
+                    close_fn()
 
     try:
         from rag_lab.config import EMBEDDING_DEVICE

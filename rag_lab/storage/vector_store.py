@@ -165,13 +165,20 @@ class VectorStore:
         from config.py (VECTOR_HNSW_SPACE, VECTOR_HNSW_M,
         VECTOR_HNSW_CONSTRUCTION_EF, VECTOR_HNSW_SEARCH_EF).
         """
+        self.close()
         try:
             import chromadb
-            client = chromadb.PersistentClient(
-                path=str(self.storage_path)
+        except ImportError:
+            raise ImportError(
+                "chromadb is not installed. Install with: pip install chromadb"
             )
-            self._client = client
 
+        client = chromadb.PersistentClient(
+            path=str(self.storage_path)
+        )
+        self._client = client
+
+        try:
             existing_names = [c.name for c in client.list_collections()]
 
             if self.collection_name in existing_names:
@@ -196,10 +203,29 @@ class VectorStore:
                 VECTOR_HNSW_SEARCH_EF,
                 VECTOR_HNSW_SPACE,
             )
-        except ImportError:
-            raise ImportError(
-                "chromadb is not installed. Install with: pip install chromadb"
-            )
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self) -> None:
+        """Close the ChromaDB client and release underlying resources."""
+        client = self._client
+        try:
+            if client is not None:
+                close_fn = getattr(client, "close", None)
+                if callable(close_fn):
+                    close_fn()
+        finally:
+            self._client = None
+            self._collection = None
+
+    def __enter__(self) -> VectorStore:
+        """Return self for context-manager usage."""
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        """Ensure the underlying ChromaDB client is closed on exit."""
+        self.close()
 
     def add(
         self,

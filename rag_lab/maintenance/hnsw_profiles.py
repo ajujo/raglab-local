@@ -67,6 +67,13 @@ HNSW_PROFILES: Dict[str, dict] = {
 N_QUERY_ITERS = 50  # repetitions per profile for latency measurement
 TOP_K = 50  # matches production benchmark top_k
 COLLECTION_NAME = "sdmx_rag"
+_TEMP_CLIENTS: dict[int, object] = {}
+
+
+def _close_client(client: object) -> None:
+    close_fn = getattr(client, "close", None)
+    if callable(close_fn):
+        close_fn()
 
 
 def _load_production_embeddings(
@@ -76,18 +83,21 @@ def _load_production_embeddings(
     import chromadb
 
     client = chromadb.PersistentClient(path=str(production_path))
-    col = client.get_collection(COLLECTION_NAME)
-    total = col.count()
+    try:
+        col = client.get_collection(COLLECTION_NAME)
+        total = col.count()
 
-    result = col.get(
-        include=["embeddings", "documents", "metadatas"],
-        limit=total,
-    )
-    ids = result["ids"]
-    embeddings = np.array(result["embeddings"], dtype=np.float32)
-    documents = result["documents"]
-    metadatas = result["metadatas"]
-    return ids, embeddings, documents, metadatas
+        result = col.get(
+            include=["embeddings", "documents", "metadatas"],
+            limit=total,
+        )
+        ids = result["ids"]
+        embeddings = np.array(result["embeddings"], dtype=np.float32)
+        documents = result["documents"]
+        metadatas = result["metadatas"]
+        return ids, embeddings, documents, metadatas
+    finally:
+        _close_client(client)
 
 
 def _build_temp_collection(
@@ -103,20 +113,25 @@ def _build_temp_collection(
     import chromadb
 
     client = chromadb.PersistentClient(path=str(tmp_dir))
-    col = client.create_collection(
-        name=f"profile_{profile_name}",
-        metadata=profile_meta,
-    )
+    try:
+        col = client.create_collection(
+            name=f"profile_{profile_name}",
+            metadata=profile_meta,
+        )
 
-    t0 = time.perf_counter()
-    col.add(
-        ids=ids,
-        embeddings=embeddings.tolist(),
-        documents=documents,
-        metadatas=metadatas,
-    )
-    build_ms = (time.perf_counter() - t0) * 1000
-    return col, build_ms
+        t0 = time.perf_counter()
+        col.add(
+            ids=ids,
+            embeddings=embeddings.tolist(),
+            documents=documents,
+            metadatas=metadatas,
+        )
+        build_ms = (time.perf_counter() - t0) * 1000
+        _TEMP_CLIENTS[id(col)] = client
+        return col, build_ms
+    except Exception:
+        _close_client(client)
+        raise
 
 
 def _measure_query_latency(
@@ -182,51 +197,56 @@ def run_profile_benchmark() -> List[dict]:
     print(f"  {n_vectors} vectors loaded (dim={embeddings.shape[1]})")
 
     prod_client = chromadb.PersistentClient(path=str(production_path))
-    prod_col = prod_client.get_collection(COLLECTION_NAME)
-
     results = []
+    try:
+        prod_col = prod_client.get_collection(COLLECTION_NAME)
 
-    with tempfile.TemporaryDirectory(prefix="hnsw_profile_") as tmp_root:
-        for profile_name, profile_meta in HNSW_PROFILES.items():
-            print(
-                f"\n[{profile_name}] M={profile_meta['hnsw:M']} "
-                f"ef_c={profile_meta['hnsw:construction_ef']} "
-                f"ef_s={profile_meta['hnsw:search_ef']}"
-            )
+        with tempfile.TemporaryDirectory(prefix="hnsw_profile_") as tmp_root:
+            for profile_name, profile_meta in HNSW_PROFILES.items():
+                print(
+                    f"\n[{profile_name}] M={profile_meta['hnsw:M']} "
+                    f"ef_c={profile_meta['hnsw:construction_ef']} "
+                    f"ef_s={profile_meta['hnsw:search_ef']}"
+                )
 
-            tmp_dir = Path(tmp_root) / profile_name
+                tmp_dir = Path(tmp_root) / profile_name
 
-            col, build_ms = _build_temp_collection(
-                tmp_dir,
-                profile_name,
-                profile_meta,
-                ids,
-                embeddings,
-                documents,
-                metadatas,
-            )
-            print(f"  build: {build_ms:.0f}ms")
+                col, build_ms = _build_temp_collection(
+                    tmp_dir,
+                    profile_name,
+                    profile_meta,
+                    ids,
+                    embeddings,
+                    documents,
+                    metadatas,
+                )
+                try:
+                    print(f"  build: {build_ms:.0f}ms")
 
-            p50, p95, p99 = _measure_query_latency(col, top_k=TOP_K)
-            print(f"  latency: p50={p50:.2f}ms p95={p95:.2f}ms p99={p99:.2f}ms")
+                    p50, p95, p99 = _measure_query_latency(col, top_k=TOP_K)
+                    print(f"  latency: p50={p50:.2f}ms p95={p95:.2f}ms p99={p99:.2f}ms")
 
-            recall = _compute_recall(prod_col, col, top_k=TOP_K)
-            print(f"  recall vs production: {recall:.4f}")
+                    recall = _compute_recall(prod_col, col, top_k=TOP_K)
+                    print(f"  recall vs production: {recall:.4f}")
 
-            results.append(
-                {
-                    "profile": profile_name,
-                    "M": profile_meta["hnsw:M"],
-                    "construction_ef": profile_meta["hnsw:construction_ef"],
-                    "search_ef": profile_meta["hnsw:search_ef"],
-                    "n_vectors": n_vectors,
-                    "build_ms": round(build_ms, 1),
-                    "p50_ms": round(p50, 2),
-                    "p95_ms": round(p95, 2),
-                    "p99_ms": round(p99, 2),
-                    "recall_vs_production": round(recall, 4),
-                }
-            )
+                    results.append(
+                        {
+                            "profile": profile_name,
+                            "M": profile_meta["hnsw:M"],
+                            "construction_ef": profile_meta["hnsw:construction_ef"],
+                            "search_ef": profile_meta["hnsw:search_ef"],
+                            "n_vectors": n_vectors,
+                            "build_ms": round(build_ms, 1),
+                            "p50_ms": round(p50, 2),
+                            "p95_ms": round(p95, 2),
+                            "p99_ms": round(p99, 2),
+                            "recall_vs_production": round(recall, 4),
+                        }
+                    )
+                finally:
+                    _close_client(_TEMP_CLIENTS.pop(id(col), None))
+    finally:
+        _close_client(prod_client)
 
     return results
 

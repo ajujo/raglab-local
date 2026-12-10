@@ -324,6 +324,7 @@ class TestIngestValidationGate:
 
         assert n == 0
         mock_add.assert_not_called()
+        vs.close()
         ds.close()
 
     def test_ingest_continues_on_warn_normal_mode(self, tmp_path, monkeypatch):
@@ -366,6 +367,7 @@ class TestIngestValidationGate:
 
         # Should NOT return 0 — warns don't block in normal mode
         assert n > 0
+        vs.close()
         ds.close()
 
     def test_ingest_blocks_on_warn_strict_mode(self, tmp_path):
@@ -394,6 +396,7 @@ class TestIngestValidationGate:
 
         assert n == 0
         mock_add.assert_not_called()
+        vs.close()
         ds.close()
 
     def test_ingest_cli_blocks_on_error(self, tmp_path):

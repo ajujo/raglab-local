@@ -34,6 +34,7 @@ class TestMultiDocSearch:
         results = store.query(query_emb, top_k=10, doc_ids=["doc1"])
         for meta in results["metadatas"]:
             assert meta["doc_id"] == "doc1"
+        store.close()
 
     def test_hybrid_search_with_doc_ids(self, tmp_path):
         """Test que hybrid_search pasa doc_ids a vector_store."""
@@ -74,6 +75,7 @@ class TestMultiDocSearch:
         # Filtro explícito vacío → ninguno (RAG-03)
         results_empty = store.query(query_emb, top_k=10, doc_ids=[])
         assert len(results_empty["ids"]) == 0
+        store.close()
 
 
 class TestMultiDocCitations:

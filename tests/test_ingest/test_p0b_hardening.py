@@ -66,6 +66,7 @@ def stores(tmp_path, monkeypatch):
 
     monkeypatch.setattr("rag_lab.embedding.encoder.encode_chunks", encode)
     yield d, vs, tmp_path
+    vs.close()
     d.close()
 
 

@@ -101,12 +101,16 @@ def diagnose(
 
     # --- ChromaDB ---
     chroma_count: int | str
+    vs = VectorStore()
     try:
-        vs = VectorStore()
         vs.initialize()
         chroma_count = vs.count()
     except Exception as e:
         chroma_count = f"ERROR: {e}"
+    finally:
+        close_fn = getattr(vs, "close", None)
+        if callable(close_fn):
+            close_fn()
 
     # --- Print ---
     print("\n  DocStore (SQLite):")
@@ -244,6 +248,8 @@ def _run_test_query(
     filter_spec: FilterSpec | None = None,
 ) -> None:
     """Run a retrieval test and print five-score details."""
+    vs = None
+    fts = None
     try:
         from rag_lab.config import EMBEDDING_DEVICE
         from rag_lab.embedding.encoder import encode_chunks
@@ -320,10 +326,13 @@ def _run_test_query(
                 _print_explain(chunk)
             print(f"       {chunk.get('text', '')[:80].strip()}...")
 
-        fts.close()
-
     except Exception as e:
         print(f"  Query test failed: {e}")
+    finally:
+        for store in (fts, vs):
+            close_fn = getattr(store, "close", None)
+            if callable(close_fn):
+                close_fn()
 
 
 def _print_explain(chunk: dict) -> None:
