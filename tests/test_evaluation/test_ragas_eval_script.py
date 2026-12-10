@@ -722,3 +722,194 @@ def test_help_documents_max_workers_default(
     help_text = capsys.readouterr().out
     assert "--max-workers" in help_text
     assert "default: 3" in help_text
+    assert "--base-url" in help_text
+    assert "--judge-model" in help_text
+
+
+def _clear_judge_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in (
+        "RAGAS_JUDGE_BASE_URL",
+        "RAGAS_JUDGE_API_KEY",
+        "OPENCODE_API_KEY",
+        "OPENROUTER_API_KEY",
+        "RAGAS_JUDGE_MODEL",
+        "OPENROUTER_JUDGE_MODEL",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+
+def test_resolve_judge_config_defaults_to_openrouter(monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _load_script_module()
+    _clear_judge_env(monkeypatch)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-test-key")
+
+    cfg = mod.resolve_judge_config()
+
+    assert cfg.base_url == "https://openrouter.ai/api/v1"
+    assert cfg.api_key == "or-test-key"
+    assert cfg.model == "deepseek/deepseek-v4-flash"
+    assert cfg.provider_label == "OpenRouter"
+
+
+def test_resolve_judge_config_opencode_via_cli_base_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    mod = _load_script_module()
+    _clear_judge_env(monkeypatch)
+    monkeypatch.setenv("RAGAS_JUDGE_BASE_URL", "https://ignored.example/v1")
+    monkeypatch.setenv("OPENCODE_API_KEY", "oc-test-key")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-test-key")
+
+    cfg = mod.resolve_judge_config(
+        base_url="https://opencode.ai/zen/go/v1",
+        judge_model="deepseek-v4.1-flash",
+    )
+
+    assert cfg.base_url == "https://opencode.ai/zen/go/v1"
+    assert cfg.api_key == "oc-test-key"
+    assert cfg.model == "deepseek-v4.1-flash"
+    assert cfg.provider_label == "OpenCode"
+
+
+def test_resolve_judge_config_env_base_url_and_api_key_priority(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mod = _load_script_module()
+    _clear_judge_env(monkeypatch)
+    monkeypatch.setenv("RAGAS_JUDGE_BASE_URL", "https://opencode.ai/zen/go/v1")
+    monkeypatch.setenv("OPENCODE_API_KEY", "oc-test-key")
+    monkeypatch.setenv("RAGAS_JUDGE_API_KEY", "override-test-key")
+    monkeypatch.setenv("RAGAS_JUDGE_MODEL", "deepseek-v4.1-flash")
+
+    cfg = mod.resolve_judge_config()
+
+    assert cfg.base_url == "https://opencode.ai/zen/go/v1"
+    assert cfg.api_key == "override-test-key"
+    assert cfg.model == "deepseek-v4.1-flash"
+    assert cfg.provider_label == "OpenCode"
+
+
+def test_resolve_judge_config_missing_key_raises_clear_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mod = _load_script_module()
+    _clear_judge_env(monkeypatch)
+
+    with pytest.raises(ValueError, match="OPENROUTER_API_KEY"):
+        mod.resolve_judge_config()
+
+    with pytest.raises(ValueError, match="OPENCODE_API_KEY"):
+        mod.resolve_judge_config(base_url="https://opencode.ai/zen/go/v1")
+
+
+def test_get_judge_llm_wires_opencode_and_openrouter_headers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    mod = _load_script_module()
+    _clear_judge_env(monkeypatch)
+
+    captured_calls: list[dict[str, Any]] = []
+    langchain_openai_mod = types.ModuleType("langchain_openai")
+
+    class _FakeChatOpenAI:
+        def __init__(self, **kwargs: Any) -> None:
+            captured_calls.append(kwargs)
+
+    langchain_openai_mod.ChatOpenAI = _FakeChatOpenAI  # type: ignore[attr-defined]
+
+    ragas_llms_mod = types.ModuleType("ragas.llms")
+
+    class _FakeWrapper:
+        def __init__(self, llm: Any) -> None:
+            self.llm = llm
+
+    ragas_llms_mod.LangchainLLMWrapper = _FakeWrapper  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "langchain_openai", langchain_openai_mod)
+    monkeypatch.setitem(sys.modules, "ragas.llms", ragas_llms_mod)
+
+    monkeypatch.setenv("OPENROUTER_API_KEY", "or-key")
+    mod.get_judge_llm()
+    assert captured_calls[-1]["base_url"] == "https://openrouter.ai/api/v1"
+    assert "default_headers" in captured_calls[-1]
+
+    monkeypatch.setenv("OPENCODE_API_KEY", "oc-key")
+    mod.get_judge_llm(base_url="https://opencode.ai/zen/go/v1", model="deepseek-v4.1-flash")
+    assert captured_calls[-1]["base_url"] == "https://opencode.ai/zen/go/v1"
+    assert captured_calls[-1]["api_key"] == "oc-key"
+    assert captured_calls[-1]["model"] == "deepseek-v4.1-flash"
+    assert "default_headers" not in captured_calls[-1]
+
+
+def test_main_cli_base_url_and_judge_model_end_to_end(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    mod = _load_script_module()
+    _clear_judge_env(monkeypatch)
+    harness = _FakeRagasHarness()
+    harness.install(monkeypatch)
+    monkeypatch.setattr(mod, "load_env", lambda: None)
+
+    captured_calls: list[dict[str, Any]] = []
+    langchain_openai_mod = types.ModuleType("langchain_openai")
+
+    class _FakeChatOpenAI:
+        def __init__(self, **kwargs: Any) -> None:
+            captured_calls.append(kwargs)
+
+    langchain_openai_mod.ChatOpenAI = _FakeChatOpenAI  # type: ignore[attr-defined]
+    ragas_llms_mod = types.ModuleType("ragas.llms")
+
+    class _FakeWrapper:
+        def __init__(self, llm: Any) -> None:
+            self.llm = llm
+
+    ragas_llms_mod.LangchainLLMWrapper = _FakeWrapper  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "langchain_openai", langchain_openai_mod)
+    monkeypatch.setitem(sys.modules, "ragas.llms", ragas_llms_mod)
+    monkeypatch.setenv("OPENCODE_API_KEY", "oc-e2e-key")
+
+    jsonl_path = tmp_path / "run.jsonl"
+    out_path = tmp_path / "out.json"
+    _write_jsonl(
+        jsonl_path,
+        [
+            {
+                "query_id": "q001",
+                "question": "What is SDMX?",
+                "answer": "SDMX is a standard.",
+                "answer_for_eval": "SDMX is a standard.",
+                "contexts": ["SDMX stands for Statistical Data and Metadata eXchange."],
+                "category": "definition",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "ragas_eval.py",
+            "--input",
+            str(jsonl_path),
+            "--metrics",
+            "faithfulness",
+            "--queries-yaml",
+            "none",
+            "--base-url",
+            "https://opencode.ai/zen/go/v1",
+            "--judge-model",
+            "deepseek-v4.1-flash",
+            "--output",
+            str(out_path),
+        ],
+    )
+
+    mod.main()
+
+    assert len(captured_calls) == 1
+    assert captured_calls[0]["base_url"] == "https://opencode.ai/zen/go/v1"
+    assert captured_calls[0]["api_key"] == "oc-e2e-key"
+    assert captured_calls[0]["model"] == "deepseek-v4.1-flash"
+    payload = json.loads(out_path.read_text(encoding="utf-8"))
+    assert payload["judge_model"] == "deepseek-v4.1-flash"
+    assert "Judge: deepseek-v4.1-flash via OpenCode" in capsys.readouterr().out

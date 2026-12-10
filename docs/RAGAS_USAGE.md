@@ -108,6 +108,9 @@ python scripts/ragas_eval.py \
 | `--queries-yaml` | `data/benchmark_queries.yaml` | YAML para splitting de aplicabilidad e hidratación de `expected_answer`. Pasar `none` para desactivar. |
 | `--embedding-model` | `BAAI/bge-small-en-v1.5` | Modelo de embeddings HuggingFace en CPU usado por `answer_relevancy` y `answer_correctness`. |
 | `--no-hydrate-reference` | `False` | Desactiva la hidratación automática de `expected_answer` desde `benchmark_queries.yaml`. |
+| `--base-url URL` | `https://openrouter.ai/api/v1` | URL base OpenAI-compatible para el juez LLM (fallback a `RAGAS_JUDGE_BASE_URL`). |
+| `--judge-model MODEL` | `deepseek/deepseek-v4-flash` | Slug del modelo juez (fallback a `RAGAS_JUDGE_MODEL` y `OPENROUTER_JUDGE_MODEL`). |
+| `--max-workers N` | `3` | Peticiones concurrentes máximas al juez RAGAS (`RunConfig`). Bajar a `1–2` si el proveedor devuelve 402 o timeouts. |
 
 **Compatibilidad con JSONL antiguos:** si el fichero no contiene `answer_for_eval` (generado
 antes de v1.21 eval), `ragas_eval.py` cae automáticamente a usar `answer`. Si el JSONL no tiene
@@ -129,14 +132,41 @@ Cuando hay filas con `expected_answer`, `scripts/ragas_eval.py` ejecuta dos pasa
 ### Configuración del juez LLM
 
 RAGAS usa un LLM externo para evaluar las métricas (`faithfulness`, `answer_relevancy`,
-`answer_correctness`, `context_recall`, `context_precision`). El juez está configurado en `.env`:
+`answer_correctness`, `context_recall`, `context_precision`). El juez es deliberadamente
+**distinto** al LLM generador local para evitar *self-preference bias*.
+
+#### Opción A — OpenRouter (por defecto)
 
 ```bash
+# En .env o en el shell
 OPENROUTER_API_KEY=sk-or-v1-...
 OPENROUTER_JUDGE_MODEL=deepseek/deepseek-v4.1-flash
 ```
 
-El juez es deliberadamente **distinto** al LLM generador local para evitar *self-preference bias*.
+#### Opción B — OpenCode Go (o cualquier proveedor OpenAI-compatible)
+
+`scripts/ragas_eval.py` soporta cualquier endpoint OpenAI-compatible mediante `--base-url`
+(o la variable de entorno `RAGAS_JUDGE_BASE_URL`).
+
+```bash
+# En .env o en el shell
+OPENCODE_API_KEY=...
+```
+
+```bash
+conda activate ragas
+CUDA_VISIBLE_DEVICES="" python scripts/ragas_eval.py \
+  --input data/eval_runs/v1.22_reference_baseline.jsonl \
+  --metrics auto \
+  --base-url https://opencode.ai/zen/go/v1 \
+  --judge-model deepseek-v4.1-flash \
+  --output data/eval_runs/v1.22_reference_baseline_ragas.json
+```
+
+**Orden de resolución de credenciales y configuración:**
+1. **Base URL:** `--base-url` → `RAGAS_JUDGE_BASE_URL` → `https://openrouter.ai/api/v1`.
+2. **Modelo:** `--judge-model` → `RAGAS_JUDGE_MODEL` → `OPENROUTER_JUDGE_MODEL` → `deepseek/deepseek-v4-flash`.
+3. **API key:** `RAGAS_JUDGE_API_KEY` → si la URL contiene `opencode.ai`, `OPENCODE_API_KEY` → en caso contrario, `OPENROUTER_API_KEY`.
 
 ---
 
@@ -345,3 +375,44 @@ Las 3 responden: *"No encuentro esta información en los documentos proporcionad
 puede responder es más peligroso que uno que admite ignorancia. El `no_answer_correctness=1.0`
 confirma que el pipeline reconoce los límites del corpus cuando la información está
 genuinamente ausente, sin necesidad de ajuste de prompts ni de umbrales ad hoc.
+
+---
+
+## Guía completa de interpretación de métricas
+
+Todas las métricas de calidad tienen rango **`0.0–1.0`** (mayor es mejor, salvo la latencia en ms/s).
+Los valores de referencia corresponden al cierre de **`v1.22-G06`** (`Control-A`, `LLM_CONTEXT_WINDOW=32768`,
+`PROMPT_STRATEGY=baseline`, `8.00/8` chunks en prompt).
+
+### 1. Capa RAGAS sin referencia (*reference-free*, `62` queries oficiales)
+
+| Métrica | Rango | Qué mide | Diferencia `applicable` vs `all` | Referencia `v1.22-G06` |
+|---|---|---|---|---|
+| `faithfulness` | `0.0–1.0` | Fracción de afirmaciones de la respuesta respaldadas por los contextos recuperados (detecta alucinación). | `all` cubre las `62q` oficiales; `applicable` (`55q`) excluye las `7q` no aplicables de la suite oficial (`24` totales menos `3` negativas ya separadas). | `0.9348` (`applicable`, `53/55` no nulos, cota inferior `>= 0.9008`) · `0.9196` (`all`) |
+| `answer_relevancy` | `0.0–1.0` | Grado en que la respuesta (`answer_for_eval`) aborda directamente la pregunta formulada mediante preguntas sintéticas. | `all` (`62q`) incluye preguntas estructuralmente no evaluables (`meta_synthesis`, `ragas_evaluator_limitation`, `ambiguity_test`) y sirve para histórico; **`applicable` (`55q`) es el indicador principal de calidad**. | **`0.9532`** (`applicable`, `0/55` ceros, gate `>= 0.85`) · `0.9037` (`all`) |
+
+### 2. Capa RAGAS con referencia (*reference-based*, `24` queries anotadas)
+
+Evaluada sobre el subconjunto oficial con `expected_answer` (`19` EN + `5` ES) usando `scripts/ragas_eval.py --metrics auto`.
+
+| Métrica | Rango | Qué mide | Referencia `v1.22-G06` |
+|---|---|---|---|
+| `answer_correctness` | `0.0–1.0` | Combinación ponderada de factualidad (`0.75`) y similitud semántica (`0.25`) frente a `expected_answer`. | `0.5911` (`+0.0871` vs `v1.22` `0.5040`; `EN=0.6110`, `ES=0.5156`) |
+| `context_recall` | `0.0–1.0` | Fracción de las sentencias de `expected_answer` atribuibles a los contextos entregados al generador. | `0.5937` (`+0.2951` vs `v1.22` `0.2986`, gate `>= 0.55`) |
+| `context_precision` | `0.0–1.0` | Precisión ordenada de los contextos recuperados frente a `expected_answer`. | `0.7116` (`+0.0033` vs `v1.22` `0.7083`, gate `>= 0.70`) |
+
+### 3. Capa de Retrieval (`rag-lab benchmark`, sin LLM)
+
+| Métrica | Rango | Qué mide | Referencia `v1.21.1` (62q) |
+|---|---|---|---|
+| `R@5` | `0.0–1.0` | Proporción de queries cuyo documento relevante aparece entre los `5` primeros chunks recuperados. | `0.812` (`v1.11` 65q: `0.821`) |
+| `MRR` | `0.0–1.0` | Media del inverso de la posición del primer chunk relevante (`1.0` = siempre en posición 1). | `0.944` (`v1.11` 65q: `0.939`) |
+
+### 4. Capa de Pipeline interno (auto-evaluación y telemetría)
+
+| Métrica | Rango / Unidad | Qué mide | Referencia `v1.22-G06` |
+|---|---|---|---|
+| `no_answer_correctness` | `0.0–1.0` | Proporción de queries de `suite: negative` (`3q`) en las que el pipeline se abstiene correctamente sin inventar respuesta. | `1.000` (`3/3`) |
+| `trust_score` | `0.0–1.0` | Confianza interna ponderada (`citation 35% + retrieval 30% + consistency 25% + coverage 10%`). | `0.845` en `v1.22` (`8192`); `0.797` en `v1.22-G06` (`90%` HIGH, `10%` MEDIUM, `0%` LOW; pendiente de re-medición tras `B-46`) |
+| `n_used_chunks` | `0–8` chunks | Chunks de los `8` rerankeados que entran efectivamente en la ventana de contexto del prompt. | `8.00 / 8` (vs `2.63 / 8` con `8192`) |
+| Latencia `avg` / `p50` / `p95` | ms / s | Tiempo total E2E por query en el generador local (`mtplx-qwen38-27b-optimized-quality-fp16` en Mac Studio FP16). | `avg = 31 985 ms`, `p50 = 28 959 ms`, `p95 = 45 002 ms` |

@@ -29,11 +29,11 @@ La documentacion tecnica extensa — especificaciones de mas de mil paginas, glo
 
 | Campo | Valor |
 |-------|-------|
-| Version | v1.22 |
+| Version | v1.22 (cerrada — 4 oleadas `G-01`–`G-07` y `B-45`–`B-47` completadas; P0-C cerrado) |
 | Estado | Estable, en uso local controlado |
-| Pruebas (`./scripts/check-all.sh`) | 1282 aprobadas, 1 omitida (requiere un servidor LLM) y 0 fallos |
-| Corpus | 610 chunks en produccion |
-| Python | 3.11 (entorno Conda `rag`) |
+| Pruebas (`./scripts/check-all.sh`) | 1449 aprobadas, 1 omitida (requiere un servidor LLM) y 0 fallos |
+| Corpus | 581 chunks activos en ChromaDB (`LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks) |
+| Python | 3.11 (entorno Conda `rag`; entorno separado `ragas` para `scripts/ragas_*.py`) |
 | GPU recomendada | RTX 5090 (modo CPU disponible) |
 
 ---
@@ -285,29 +285,39 @@ Ver documentacion completa: [docs/FRONTMATTER.es.md](docs/FRONTMATTER.es.md)
 
 ## 12. Benchmark
 
-El benchmark mide la calidad del retrieval sobre 65 queries curadas con relevancia ground-truth. **No mide la calidad de las respuestas completas del LLM.**
+El benchmark mide la calidad del retrieval sobre queries curadas con relevancia ground-truth. La calidad E2E de las respuestas se evalua aparte con RAGAS (`scripts/ragas_eval.py`).
 
-### Resultados oficiales (baseline v1.11)
+### Resultados oficiales de retrieval (`v1.21.1` vs baseline `v1.11`)
 
-Suite: official | 65 queries | variante: full | sin cache | corpus: 610 chunks
+Suite: official | 62 queries (`v1.21.1`, 3 negativas separadas) | variante: full | sin cache | corpus: 581 chunks activos
 
-| Metrica | Valor |
-|---------|-------|
-| Recall@5 | 0.821 |
-| Recall@10 | 0.896 |
-| Recall@30 | 0.978 |
-| MRR | 0.939 |
-| nDCG@10 | 0.837 |
-### Calidad de respuesta — RAGAS (v1.21, 65 queries, juez externo: DeepSeek v4 Flash)
+| Metrica | `v1.21.1` (62q) | `v1.11` ref (65q) |
+|---------|-----------------|-------------------|
+| Recall@5 | **0.812** | 0.821 |
+| Recall@10 | **0.891** | 0.896 |
+| Recall@30 | **0.977** | 0.978 |
+| MRR | **0.944** | 0.939 |
+| nDCG@10 | **0.839** | 0.837 |
 
-Métricas reference-free — no requieren respuestas de referencia anotadas.
+### Calidad de respuesta — RAGAS (`v1.22-G06` Control-A, `LLM_CONTEXT_WINDOW=32768`, juez externo: DeepSeek v4.1 Flash)
 
-| Métrica | Valor | Qué mide |
-|---------|-------|----------|
-| `faithfulness` | **0.9123** | Fracción de afirmaciones respaldadas por los contextos recuperados (anti-alucinación) |
-| `answer_relevancy` | **0.7624** | Grado en que la respuesta aborda directamente la pregunta formulada |
+Metricas reference-free (`62` queries oficiales / `55` aplicables):
 
-Historial completo: [docs/BENCHMARK_HISTORY.md](docs/BENCHMARK_HISTORY.md)
+| Metrica | Valor | Alcance | Que mide |
+|---------|-------|---------|----------|
+| `faithfulness` | **0.9348** | Aplicables (`53/55` no nulos; `all`: `0.9196`) | Fraccion de afirmaciones respaldadas por los contextos recuperados (anti-alucinacion) |
+| `answer_relevancy` | **0.9532** | Aplicables (`0/55` ceros; `all`: `0.9037`) | Indicador principal de calidad — grado en que la respuesta aborda la pregunta |
+
+Metricas reference-based (`24` queries anotadas: `19` EN, `5` ES) y suite negativa (`3` queries):
+
+| Metrica | Valor | Alcance |
+|---------|-------|---------|
+| `answer_correctness` | **0.5911** | `n=24` (`+0.0871` vs `v1.22` `8192`) |
+| `context_recall` | **0.5937** | `n=24` (`+0.2951` vs `v1.22` `8192`) |
+| `context_precision` | **0.7116** | `n=24` (`+0.0033` vs `v1.22` `8192`) |
+| `no_answer_correctness` | **1.000** | `3/3` abstenciones correctas (`suite: negative`) |
+
+Historial completo: [docs/BENCHMARK_HISTORY.md](docs/BENCHMARK_HISTORY.md) · Estado actual de benchmarks: [docs/BENCHMARK_STATUS.md](docs/BENCHMARK_STATUS.md) · Guia RAGAS y metricas: [docs/RAGAS_USAGE.md](docs/RAGAS_USAGE.md)
 
 | P50 latencia | 334 ms |
 | P95 latencia | 384 ms |
@@ -382,6 +392,12 @@ El feedback se recoge pero no se usa para modificar rankings. Esta congelado exp
 | Documento | Contenido |
 |-----------|-----------|
 | [README.en.md](README.en.md) | Guia completa en ingles |
+| [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) | Estado del proyecto, cierre v1.22 y validacion post-v1.22 |
+| [docs/BENCHMARK_STATUS.md](docs/BENCHMARK_STATUS.md) | Estado actual de benchmarks y resultados `v1.22-G06` |
+| [docs/RAGAS_USAGE.md](docs/RAGAS_USAGE.md) | Guia RAGAS (OpenRouter / OpenCode Go) e interpretacion de metricas |
+| [docs/ROADMAP.es.md](docs/ROADMAP.es.md) | Hoja de ruta y mejoras a corto plazo post-v1.22 |
+| [docs/P0C_CIERRE.md](docs/P0C_CIERRE.md) | Informe de cierre P0-C y contrato de propiedad documental |
+| [FEATURE_MAP.md](FEATURE_MAP.md) · [BACKLOG.md](BACKLOG.md) | Mapa de modulos y tablero de tickets |
 | [docs/BENCHMARKS.en.md](docs/BENCHMARKS.en.md) | Benchmarks detallados, historial de baselines, variantes |
 | [docs/FRONTMATTER.es.md](docs/FRONTMATTER.es.md) | Contrato YAML completo con todos los campos |
 | [docs/OPERATIONS.es.md](docs/OPERATIONS.es.md) | Guia operacional: doctor, reconcile, diagnose, mantenimiento |

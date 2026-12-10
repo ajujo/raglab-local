@@ -7,14 +7,26 @@
 
 ## Estado actual
 
-- **Versión** v1.22
+- **Versión** v1.22 (cerrada — `G-01`–`G-07` y `B-45`–`B-47` completadas)
 - **Estado** Sistema estable, en uso local activo. [P0-C cerrado](P0C_CIERRE.md)
-- **Corpus** 610 chunks de documentación SDMX
-- **Pruebas** `./scripts/check-all.sh` en Conda `rag` con 1282 aprobadas, 1 omitida porque requiere un servidor LLM y 0 fallos.
-- **Retrieval (referencia v1.11)** R@5=0.821, R@10=0.896, MRR=0.939, nDCG@10=0.837
+- **Corpus** 581 chunks activos de documentación SDMX en ChromaDB (`LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks)
+- **Pruebas** `./scripts/check-all.sh` en Conda `rag` con 1437+ pruebas aprobadas, 1 omitida (requiere LLM) y 0 fallos.
+- **Retrieval (referencia v1.21.1, 62q)** R@5=0.812, R@10=0.891, MRR=0.944, nDCG@10=0.839
+- **Calidad E2E (`v1.22-G06` Control-A)** `answer_relevancy_applicable=0.9532` (`0/55` ceros), `faithfulness_applicable=0.9348`, `context_recall=0.5937`, `context_precision=0.7116`, `answer_correctness=0.5911`, `no_answer_correctness=1.000` (`3/3`)
 
 El sistema está completo para su uso actual como herramienta CLI local sobre un corpus Markdown
 de documentación técnica SDMX. Las tareas pendientes se registran en el [backlog](../BACKLOG.md).
+
+---
+
+## Validación operativa y mejoras a corto plazo (post-v1.22)
+
+Con `v1.22` cerrada (`G-01`–`G-07`, `B-46` y `B-47` integradas), las prioridades inmediatas son:
+
+1. **Validación de inferencia acelerada en GPU dedicada:** medir la caída de latencia en RTX 5090 / Arch Linux con `Qwen3.8-27B Q6` frente a Mac Studio FP16 y verificar el `trust_score` real tras `B-46` (propagación de `context_window` a `verify_and_score()` / `consistency_check`).
+2. **Calibración opcional de `LLM_TOKENIZER_MODEL` en `.env`:** configurar el tokenizador exacto del modelo generador para que `prompt_tokens` refleje el conteo exacto de tokens en lugar de la cota conservadora por bytes UTF-8.
+3. **Higiene del repositorio Git:** limpieza y archivo de ramas históricas previas a `v1.22`.
+4. **Evolución v2 a corto plazo:** exposición de `rag-lab` como servidor **MCP** o API REST ligera para integración directa con Open WebUI, Claude Code y flujos diarios de normalización estadística (ISTAC), además de ampliación controlada del corpus.
 
 ---
 

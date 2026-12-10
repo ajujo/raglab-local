@@ -1,26 +1,33 @@
 """RAGAS evaluator — runs in the 'ragas' conda env, NOT in rag-lab.
 
 Reads a JSONL file produced by `rag-lab eval run` and evaluates it with
-RAGAS metrics using an external LLM-as-judge (DeepSeek via OpenRouter).
+RAGAS metrics using an external LLM-as-judge (OpenRouter by default, or any
+OpenAI-compatible endpoint such as OpenCode Go).
 
 Usage (from ragas env):
     python scripts/ragas_eval.py --input data/eval_runs/v1.21_baseline.jsonl
     python scripts/ragas_eval.py --input /tmp/f3_smoke.jsonl --metrics faithfulness
     python scripts/ragas_eval.py --input FILE --metrics faithfulness,answer_relevancy
+    python scripts/ragas_eval.py --input FILE --base-url https://opencode.ai/zen/go/v1 --judge-model deepseek-v4.1-flash
 
-Environment variables required (in .env or shell):
-    OPENROUTER_API_KEY          API key for OpenRouter
-    OPENROUTER_JUDGE_MODEL      Model slug (default: deepseek/deepseek-v4-flash)
+Environment variables (in .env or shell):
+    RAGAS_JUDGE_BASE_URL        Optional judge API base URL (default: https://openrouter.ai/api/v1)
+    RAGAS_JUDGE_API_KEY         Optional API key overriding provider-specific keys
+    OPENCODE_API_KEY            API key when base URL points to opencode.ai
+    OPENROUTER_API_KEY          API key for OpenRouter (default provider)
+    RAGAS_JUDGE_MODEL           Optional judge model slug
+    OPENROUTER_JUDGE_MODEL      Legacy/default model slug (default: deepseek/deepseek-v4-flash)
 """
 
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 # Force embeddings to CPU — GPU is occupied by the local LLM server
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
@@ -35,6 +42,17 @@ if str(_REPO_ROOT) not in sys.path:
 # in_flight_budget_exhausted (and sometimes TimeoutError) when too many
 # 8-chunk prompts are judged at once.
 DEFAULT_MAX_WORKERS = 3
+DEFAULT_JUDGE_BASE_URL = "https://openrouter.ai/api/v1"
+DEFAULT_JUDGE_MODEL = "deepseek/deepseek-v4-flash"
+
+
+class JudgeConfig(NamedTuple):
+    """Resolved connection settings for the RAGAS judge LLM."""
+
+    base_url: str
+    api_key: str
+    model: str
+    provider_label: str
 
 
 def _positive_int(value: str) -> int:
@@ -60,27 +78,99 @@ def load_env() -> None:
                     os.environ.setdefault(k.strip(), v.strip())
 
 
-def get_judge_llm():
-    """Build a ragas-compatible LLM wrapper pointing at OpenRouter/DeepSeek."""
+def _provider_label_for_url(base_url: str) -> str:
+    lower = base_url.lower()
+    if "opencode.ai" in lower:
+        return "OpenCode"
+    if "openrouter.ai" in lower:
+        return "OpenRouter"
+    return f"OpenAI-compatible ({base_url})"
+
+
+def resolve_judge_config(
+    base_url: str | None = None,
+    judge_model: str | None = None,
+    api_key: str | None = None,
+) -> JudgeConfig:
+    """Resolve judge base_url, API key, and model from CLI args and environment.
+
+    Resolution order:
+    - ``base_url``: CLI ``--base-url`` -> ``RAGAS_JUDGE_BASE_URL`` -> OpenRouter default.
+    - ``api_key``: explicit arg -> ``RAGAS_JUDGE_API_KEY`` -> ``OPENCODE_API_KEY``
+      (when URL contains ``opencode.ai``) -> ``OPENROUTER_API_KEY``.
+    - ``model``: CLI ``--judge-model`` -> ``RAGAS_JUDGE_MODEL`` -> ``OPENROUTER_JUDGE_MODEL`` -> default.
+    """
+    resolved_base_url = (
+        base_url.strip()
+        if base_url and base_url.strip()
+        else os.environ.get("RAGAS_JUDGE_BASE_URL", "").strip() or DEFAULT_JUDGE_BASE_URL
+    )
+    resolved_model = (
+        judge_model.strip()
+        if judge_model and judge_model.strip()
+        else os.environ.get("RAGAS_JUDGE_MODEL", "").strip()
+        or os.environ.get("OPENROUTER_JUDGE_MODEL", "").strip()
+        or DEFAULT_JUDGE_MODEL
+    )
+
+    resolved_key = api_key.strip() if api_key and api_key.strip() else ""
+    if not resolved_key:
+        resolved_key = os.environ.get("RAGAS_JUDGE_API_KEY", "").strip()
+    if not resolved_key:
+        if "opencode.ai" in resolved_base_url.lower():
+            resolved_key = os.environ.get("OPENCODE_API_KEY", "").strip()
+            if not resolved_key:
+                raise ValueError(
+                    "Missing API key for OpenCode judge. Set RAGAS_JUDGE_API_KEY or OPENCODE_API_KEY in .env or shell."
+                )
+        else:
+            resolved_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+            if not resolved_key:
+                if "openrouter.ai" in resolved_base_url.lower():
+                    raise ValueError(
+                        "Missing API key for OpenRouter judge. "
+                        "Set RAGAS_JUDGE_API_KEY or OPENROUTER_API_KEY in .env or shell."
+                    )
+                raise ValueError(
+                    "Missing API key for OpenAI-compatible judge. "
+                    "Set RAGAS_JUDGE_API_KEY or OPENROUTER_API_KEY in .env or shell."
+                )
+
+    return JudgeConfig(
+        base_url=resolved_base_url,
+        api_key=resolved_key,
+        model=resolved_model,
+        provider_label=_provider_label_for_url(resolved_base_url),
+    )
+
+
+def get_judge_llm(
+    base_url: str | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+) -> Any:
+    """Build a ragas-compatible LLM wrapper pointing at an OpenAI-compatible judge."""
     from langchain_openai import ChatOpenAI
     from ragas.llms import LangchainLLMWrapper
 
-    api_key = os.environ.get("OPENROUTER_API_KEY")
-    model = os.environ.get("OPENROUTER_JUDGE_MODEL", "deepseek/deepseek-v4-flash")
+    try:
+        cfg = resolve_judge_config(base_url=base_url, judge_model=model, api_key=api_key)
+    except ValueError as exc:
+        sys.exit(f"ERROR: {exc}")
 
-    if not api_key:
-        sys.exit("ERROR: OPENROUTER_API_KEY not set. Add it to .env or export it.")
-
-    chat_llm = ChatOpenAI(
-        base_url="https://openrouter.ai/api/v1",
-        api_key=api_key,
-        model=model,
-        temperature=0,
-        default_headers={
+    kwargs: dict[str, Any] = {
+        "base_url": cfg.base_url,
+        "api_key": cfg.api_key,
+        "model": cfg.model,
+        "temperature": 0,
+    }
+    if "openrouter.ai" in cfg.base_url.lower():
+        kwargs["default_headers"] = {
             "HTTP-Referer": "https://github.com/ajujo/raglab-local",
             "X-Title": "RAG-Lab evaluation",
-        },
-    )
+        }
+
+    chat_llm = ChatOpenAI(**kwargs)
     return LangchainLLMWrapper(chat_llm)
 
 
@@ -222,6 +312,19 @@ def main() -> None:
             "Lower it if OpenRouter returns 402 in_flight_budget_exhausted or TimeoutError."
         ),
     )
+    parser.add_argument(
+        "--base-url",
+        default=None,
+        help=(
+            "OpenAI-compatible base URL for the RAGAS judge LLM "
+            f"(env: RAGAS_JUDGE_BASE_URL, default: {DEFAULT_JUDGE_BASE_URL})."
+        ),
+    )
+    parser.add_argument(
+        "--judge-model",
+        default=None,
+        help=(f"Judge model slug (env: RAGAS_JUDGE_MODEL / OPENROUTER_JUDGE_MODEL, default: {DEFAULT_JUDGE_MODEL})."),
+    )
     args = parser.parse_args()
 
     load_env()
@@ -275,9 +378,21 @@ def main() -> None:
     print(f"Metrics: {all_metrics}")
 
     # Build judge LLM
-    judge = get_judge_llm()
-    model_name = os.environ.get("OPENROUTER_JUDGE_MODEL", "deepseek/deepseek-v4-flash")
-    print(f"Judge: {model_name} via OpenRouter")
+    resolved_base_url = (
+        (args.base_url or "").strip() or os.environ.get("RAGAS_JUDGE_BASE_URL", "").strip() or DEFAULT_JUDGE_BASE_URL
+    )
+    model_name = (
+        (args.judge_model or "").strip()
+        or os.environ.get("RAGAS_JUDGE_MODEL", "").strip()
+        or os.environ.get("OPENROUTER_JUDGE_MODEL", "").strip()
+        or DEFAULT_JUDGE_MODEL
+    )
+    provider_label = _provider_label_for_url(resolved_base_url)
+    if len(inspect.signature(get_judge_llm).parameters) == 0 or (args.base_url is None and args.judge_model is None):
+        judge = get_judge_llm()
+    else:
+        judge = get_judge_llm(base_url=args.base_url, model=args.judge_model)
+    print(f"Judge: {model_name} via {provider_label}")
 
     # Check answer_for_eval availability
     answer_field = args.answer_field

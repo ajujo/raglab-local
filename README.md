@@ -12,11 +12,9 @@ RAG-Lab is a local, CLI-only Retrieval-Augmented Generation system for querying 
 
 ## Current state
 
-Version **v1.22 (P0-C cerrado)** — integridad de datos verificada por auditoría
-adversarial independiente. Production corpus: 610 chunks,
-coherentes entre SQLite, FTS5 y ChromaDB.
+Version **v1.22** (all 4 roadmap waves `G-01`–`G-07` and `B-45`–`B-47` closed; **P0-C cerrado**) — data integrity verified by independent adversarial audit. Active production corpus: **581 chunks** in ChromaDB, consistent across SQLite, FTS5, and ChromaDB (`LLM_CONTEXT_WINDOW=32768`, `8.00/8` chunks in prompt).
 
-The quick test suite (`./scripts/check-all.sh`) reported **1282 passed, 1 skipped
+The quick test suite (`./scripts/check-all.sh`) reported **1449 passed, 1 skipped
 (requires an LLM server), and 0 failures**.
 
 El contrato de propiedad documental (`rag_lab/ingest/ownership.py`) decide de
@@ -56,28 +54,38 @@ Run `rag-lab doctor` after setup to verify all components are healthy.
 
 ## Benchmark results
 
-### Retrieval quality — official suite, 65 queries, variant `full`, no cache
+### Retrieval quality — official suite, 62 queries (`v1.21.1`), variant `full`, no cache
 
-| Metric | Value |
-|--------|-------|
-| R@5 | 0.821 |
-| R@10 | 0.896 |
-| R@30 | 0.978 |
-| MRR | 0.939 |
-| nDCG@10 | 0.837 |
+| Metric | `v1.21.1` (62q) | `v1.11` ref (65q) |
+|--------|-----------------|-------------------|
+| R@5 | **0.812** | 0.821 |
+| R@10 | **0.891** | 0.896 |
+| R@30 | **0.977** | 0.978 |
+| MRR | **0.944** | 0.939 |
+| nDCG@10 | **0.839** | 0.837 |
 
-### Answer quality — RAGAS (v1.21, 65 queries, external judge: DeepSeek v4 Flash)
+### Answer quality — RAGAS (`v1.22-G06` Control-A, `LLM_CONTEXT_WINDOW=32768`, external judge: DeepSeek v4.1 Flash)
 
-Reference-free metrics — no annotated ground truth required.
+Reference-free metrics (`62` official queries / `55` applicable):
 
-| Metric | Value | What it measures |
-|--------|-------|-----------------|
-| `faithfulness` | **0.9123** | Fraction of answer statements supported by retrieved contexts (anti-hallucination) |
-| `answer_relevancy` | **0.7624** | How directly the answer addresses the question asked |
+| Metric | Value | Scope | What it measures |
+|--------|-------|-------|-----------------|
+| `faithfulness` | **0.9348** | Applicable (`53/55` non-null; `all`: `0.9196`) | Fraction of answer statements supported by retrieved contexts (anti-hallucination) |
+| `answer_relevancy` | **0.9532** | Applicable (`0/55` zeros; `all`: `0.9037`) | Primary quality metric — how directly the answer addresses the question asked |
+
+Reference-based metrics (`24` annotated queries: `19` EN, `5` ES) and negative suite (`3` queries):
+
+| Metric | Value | Scope |
+|--------|-------|-------|
+| `answer_correctness` | **0.5911** | `n=24` (`+0.0871` vs `v1.22` `8192`) |
+| `context_recall` | **0.5937** | `n=24` (`+0.2951` vs `v1.22` `8192`) |
+| `context_precision` | **0.7116** | `n=24` (`+0.0033` vs `v1.22` `8192`) |
+| `no_answer_correctness` | **1.000** | `3/3` correct abstentions (`suite: negative`) |
 
 Full benchmark history and reproduction commands: [docs/BENCHMARK_HISTORY.md](docs/BENCHMARK_HISTORY.md)
-System status and improvement roadmap: [docs/BENCHMARK_STATUS.md](docs/BENCHMARK_STATUS.md)
-RAGAS usage guide: [docs/RAGAS_USAGE.md](docs/RAGAS_USAGE.md)
+System status and benchmark summary: [docs/BENCHMARK_STATUS.md](docs/BENCHMARK_STATUS.md)
+Project status & post-v1.22 roadmap: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) · [docs/ROADMAP.es.md](docs/ROADMAP.es.md)
+RAGAS usage & metrics guide: [docs/RAGAS_USAGE.md](docs/RAGAS_USAGE.md)
 
 ## Documentation
 
@@ -90,6 +98,8 @@ RAGAS usage guide: [docs/RAGAS_USAGE.md](docs/RAGAS_USAGE.md)
 - [Benchmarks (en)](docs/BENCHMARKS.en.md) · [Benchmarks (es)](docs/BENCHMARKS.es.md)
 - [Frontmatter contract (es)](docs/FRONTMATTER.es.md) · [Frontmatter contract (en)](docs/FRONTMATTER.en.md)
 - [Roadmap (en)](docs/ROADMAP.en.md) · [Hoja de ruta (es)](docs/ROADMAP.es.md)
+- [Project status](docs/PROJECT_STATUS.md) · [Benchmark status](docs/BENCHMARK_STATUS.md) · [RAGAS usage & metrics guide](docs/RAGAS_USAGE.md)
+- [Feature map](FEATURE_MAP.md) · [Backlog](BACKLOG.md) · [v1.22 relevancy plan](docs/V1.22_RELEVANCY_PLAN.md)
 - [Development history (en)](docs/DEVELOPMENT_HISTORY.en.md)
 - [CLI reference (en)](docs/API_REFERENCE.en.md) · [Referencia CLI (es)](docs/API_REFERENCE.es.md)
 
